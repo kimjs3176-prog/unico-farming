@@ -23,10 +23,10 @@
 .book-cell .em { font-size: 30px; }
 .book-cell .bk-ic { display: block; line-height: 1; margin-bottom: 2px; }
 .book-cell .bk-ic .ico:is(.em, .it) { width: 1.2em; height: 1.2em; line-height: 1.2em; }
-.book-cell small { color: #777; font-size: 11px; }
+.book-cell small { color: #777; font-size: 12px; }
 /* 힌트는 두 줄까지 (칸 아래가 잘리지 않게) */
 .book-cell .bk-hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.book-cell .bk-tier { font-size: 11px; letter-spacing: -1px; }
+.book-cell .bk-tier { font-size: 12px; letter-spacing: -1px; }
 .book-cell.locked { opacity: 0.55; filter: grayscale(1); }
 .book-grid .book-cell.locked .bk-ic { opacity: 1; filter: none; }
 /* 가방: 셈 배지가 붙은 칸 격자 (PC 5칸 · 폰 4칸) */
@@ -58,7 +58,7 @@
 .bag-slot .nm { display: none; }
 @media (min-width: 601px) {
   .seed-grid .bag-slot { flex-direction: column; gap: 0; }
-  .bag-slot .nm { display: block; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.2; margin-top: 1px; }
+  .bag-slot .nm { display: block; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; margin-top: 1px; }
 }
 /* 도감 보상 카드 (bookRewardCard): 받은 것 한 줄씩 + 칭호 배지 + 확인 */
 .book-reward .br-rows { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 10px; }

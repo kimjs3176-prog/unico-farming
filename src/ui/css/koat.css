@@ -41,7 +41,7 @@
 .koat-stamps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .koat-stamps .stamp { background: #fff; color: var(--ink); box-shadow: none; border: 3px dashed #ddd; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; font-size: 13px; }
 .koat-stamps .stamp .em { font-size: 30px; }
-.koat-stamps .stamp small { color: #777; font-size: 11px; font-weight: 600; }
+.koat-stamps .stamp small { color: #777; font-size: 12px; font-weight: 600; }
 .koat-stamps .stamp.got { border: 3px solid var(--div); background: color-mix(in srgb, var(--div) 10%, white); }
 @media (max-width: 600px) { .koat-stamps { grid-template-columns: repeat(2, 1fr); } .koat-match { grid-template-columns: 1fr; } .koat-match .arrow { display: none; } }
 .koat-stars { font-size: 36px; }

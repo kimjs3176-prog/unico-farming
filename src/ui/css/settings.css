@@ -3,7 +3,7 @@
 .gfx-fps { margin-left: auto; font-size: 13px; color: var(--brown); opacity: 0.75; font-weight: normal; }
 .gfx-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .gfx-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; background: var(--cream); color: var(--brown); border: 2px solid var(--panel-edge); }
-.gfx-preset small { font-size: 11px; opacity: 0.8; }
+.gfx-preset small { font-size: 12px; opacity: 0.8; }
 .gfx-preset.on { background: var(--teal-t, #17736b); color: #fff; border-color: var(--teal-d); }
 .gfx-desc { margin: 6px 2px 0; font-size: 13px; opacity: 0.85; }
 .gfx-row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; font-size: 15px; }

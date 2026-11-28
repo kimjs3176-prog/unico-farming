@@ -564,7 +564,9 @@ export class RanchView {
         lab.append(inp, h('span', 'pen', '✏️'));
         lab.querySelector('.pen').setAttribute('aria-hidden', 'true');
         const line = h('span', 'barn-st');
-        line.append(h('span', 'hearts', `<span aria-hidden="true">${'♥'.repeat(H)}${'♡'.repeat(5 - H)}</span><span class="sr">하트 ${H}/5</span>`));
+        const hearts = h('span', 'hearts', `${'♥'.repeat(H)}${'♡'.repeat(5 - H)}`);
+        hearts.setAttribute('role', 'img'); hearts.setAttribute('aria-label', `하트 ${H}/5`);
+        line.append(hearts);
         line.append(h('span', `st-chip ${cls}`, st));
         if (brush) line.append(h('span', 'st-chip need', '🪮 빗질 가능'));
         nm.append(lab, line);

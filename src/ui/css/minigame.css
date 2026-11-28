@@ -18,7 +18,7 @@
 .pad-steer, .pad-pedals { display: flex; gap: 10px; }
 .pad-pedals { flex-direction: column; }
 .pad-btn { width: 74px; height: 74px; border-radius: 22px; font-size: 26px; background: rgba(35,25,22,0.78); color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; touch-action: none; user-select: none; }
-.pad-btn small { font-size: 11px; margin-top: 3px; }
+.pad-btn small { font-size: 12px; margin-top: 3px; }
 .pad-btn.gas { background: var(--teal); box-shadow: 0 4px 0 var(--teal-d); }
 .pad-btn.on { transform: translateY(3px); box-shadow: none; filter: brightness(1.15); }
 .pad-extra { display: flex; gap: 8px; margin-bottom: 6px; }

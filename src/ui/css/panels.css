@@ -34,7 +34,7 @@
 /* 건물 등급 창: 지금 등급은 금빛 테두리·'지금' 표, 다음 등급 단추에 값·레벨, 최고 등급은 축하 띠 */
 .tier-row.now { border: 2px solid var(--gold, #f2c14e) !important; background: linear-gradient(180deg, #fffbea, #fff1c6) !important; box-shadow: 0 0 0 2px #ffe08a; }
 .tier-row.done { opacity: 0.7; }
-.tier-now { display: inline-block; font-size: 11px; font-weight: 800; color: #4a2f12; background: var(--gold, #f2c14e); border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
+.tier-now { display: inline-block; font-size: 12px; font-weight: 800; color: #4a2f12; background: var(--gold, #f2c14e); border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
 .tier-done { flex: none; font-size: 12px; font-weight: 800; color: #2f7d4f; white-space: nowrap; }
 .tier-row .tier-why { color: #a14a2a; }
 .tier-row button.tier-buy { white-space: nowrap; }
@@ -127,7 +127,6 @@ body.panel-see #ui > .scrim { display: none; }
 .st-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 10px; background: #fff; border: 2px solid #e6dccb; color: var(--brown); }
 .st-chip.need { border-color: #f0a24a; background: #fff4e3; }
 .st-chip.grow { border-color: #9fd5c9; background: #ecf8f5; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* 켜고 끄는 줄 (씨앗 고르기의 '퇴비도 함께 주기'): 줄 어디를 눌러도 바뀌고, 오른쪽에 큰 스위치 */
 .switch-row { cursor: pointer; }
 .switch-tx { font-size: 13px; min-width: 1.6em; text-align: right; color: var(--teal-t, #17736b); }

@@ -85,7 +85,7 @@
   border: 2px solid color-mix(in srgb, var(--tint) 55%, #e8d7b8); box-shadow: 0 3px 0 rgba(107, 74, 46, 0.12); overflow: hidden; }
 .mk-tile { height: 84px; border-radius: 14px; display: grid; place-items: center; font-size: 46px; line-height: 1;
   background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--tint) 35%, #fff) 0%, color-mix(in srgb, var(--tint) 70%, #fff) 70%); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.06); }
-.mk-rib { position: absolute; z-index: 1; top: 10px; left: -30px; width: 108px; transform: rotate(-35deg); text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+.mk-rib { position: absolute; z-index: 1; top: 10px; left: -30px; width: 108px; transform: rotate(-35deg); text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 1px;
   color: #fff; background: #c2410c; padding: 2px 0; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.18); }
 .mk-card.owned .mk-rib { background: #2f7d4f; letter-spacing: 0; }
 .mk-cinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
