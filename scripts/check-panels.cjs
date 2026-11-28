@@ -107,7 +107,10 @@ srv.listen(0, async () => {
     // 6) 닫기 버튼이 보이고 눌리는지
     const c = panel.querySelector('.close');
     if (c) { const r = c.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (!top || !(top === c || c.contains(top))) issues.push('닫기 버튼 가려짐/화면 밖'); }
-    return { n: vis.length, issues: [...new Set(issues)].slice(0, 40) };
+    // 7) 작은 글자 (참고용, 문제로 세지 않음): 실제 그려지는 크기(글자 배율·zoom 포함)가 TINY_PX 미만인 글
+    const TINY_PX = 12, tiny = new Map();
+    for (const x of boxes) { if (!visibleIn(x.el, x.r) || underHeader(x)) continue; const px = parseFloat(getComputedStyle(x.el).fontSize) * (x.el.currentCSSZoom ?? 1); if (px < TINY_PX - 0.05 && !tiny.has(x.t)) tiny.set(x.t, Math.round(px * 10) / 10); }
+    return { n: vis.length, issues: [...new Set(issues)].slice(0, 40), tiny: [...tiny].slice(0, 30).map(([t, px]) => `${t} ${px}px`) };
   });
 
   const PANELS = [
@@ -166,6 +169,8 @@ srv.listen(0, async () => {
     } catch (e) { report[id] = { error: String(e.message || e).slice(0, 160) }; }
   }
   fs.writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 1));
+  const tinyN = Object.values(report).reduce((n, r) => n + (r.tiny?.length || 0), 0);
+  console.log(`작은 글자(12px 미만, 참고): ${tinyN}곳 — report.json 의 tiny`);
   const bad = Object.entries(report).filter(([, r]) => r.error || r.missing || r.issues?.length);
   console.log(`${NAME}: ${Object.keys(report).length} checks, ${bad.length} with issues`);
   for (const [k, r] of bad) console.log(' -', k, r.error || (r.missing ? 'no panel' : r.issues.join(' | ')));

@@ -114,3 +114,30 @@ body.panel-see #ui > .scrim { display: none; }
 .pwa-row button .ico { width: 22px; height: 22px; vertical-align: 0; }
 .pwa-row .pwa-tip { margin: 0; font-size: 13px; line-height: 1.5; }
 .pwa-row small { font-size: 12px; opacity: 0.85; }
+/* '제목 — 설명' 의 설명 줄 (ui.openPanel): 머리띠 바로 아래 작은 글씨 */
+.panel > .panel-sub { margin: -4px 0 10px; font-size: 14px; color: var(--brown); opacity: 0.85; }
+/* 우리 목장: 동물 줄 — 그림 크게, 이름은 ✏️ 붙은 고칠 수 있는 칸, 상태는 그림+글 칩 (돌봄 필요 = 주황 테두리) */
+.barn-row .ani { font-size: 28px; line-height: 1; flex: none; width: 36px; text-align: center; }
+.barn-row .nm { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.name-edit { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+.name-edit .pen { font-size: 13px; opacity: 0.75; }
+.name-edit:focus-within .pen { opacity: 1; }
+.barn-st { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 400; font-size: 13px; }
+.barn-st .hearts { color: #b8324f; letter-spacing: 1px; }
+.st-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 10px; background: #fff; border: 2px solid #e6dccb; color: var(--brown); }
+.st-chip.need { border-color: #f0a24a; background: #fff4e3; }
+.st-chip.grow { border-color: #9fd5c9; background: #ecf8f5; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 켜고 끄는 줄 (씨앗 고르기의 '퇴비도 함께 주기'): 줄 어디를 눌러도 바뀌고, 오른쪽에 큰 스위치 */
+.switch-row { cursor: pointer; }
+.switch-tx { font-size: 13px; min-width: 1.6em; text-align: right; color: var(--teal-t, #17736b); }
+input.switch { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: #cfc6b8; position: relative; cursor: pointer; transition: background 0.15s; }
+input.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.25); transition: transform 0.15s; }
+input.switch:checked { background: var(--teal, #2bb3a3); }
+input.switch:checked::after { transform: translateX(20px); }
+input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { input.switch, input.switch::after { transition: none; } }
+/* 결과 창 (ui.result): 글은 조금 크게, 보상 줄은 금빛 큰 글씨, 확인은 가운데 넓게 */
+.result-panel .row { font-size: 16px; line-height: 1.45; }
+.result-panel .row.reward { justify-content: center; font-family: var(--display); font-size: 22px; background: #fff3c4 !important; border: 2px solid #f1cf6b; color: var(--brown); }
+.result-panel .result-ok { display: block; margin: 14px auto 2px; min-width: min(220px, 70%); min-height: 44px; font-size: 17px; }

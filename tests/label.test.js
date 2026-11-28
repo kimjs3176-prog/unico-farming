@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { makeLabel, whenFontReady, LABELS, registerLabel, overlapFade, visibleLabels, declutterLabels, setHeroLabel, labelRect, LABEL_FADE, LABEL_OCC, setLabelOccluders, segHitsBox } from '../src/game/label.js';
+import { makeLabel, whenFontReady, LABELS, registerLabel, overlapFade, visibleLabels, declutterLabels, setHeroLabel, labelRect, LABEL_FADE, LABEL_OCC, setLabelOccluders, segHitsBox, setLabelDim, LABEL_MENU } from '../src/game/label.js';
 
 // 가짜 캔버스: 글꼴을 받기 전에는 글자 폭이 좁고(대체 글꼴), 받은 뒤에는 넓어짐
 function fakeDom({ loaded = false, check = true } = {}) {
@@ -263,4 +263,29 @@ test('겹침 정리: 사각형은 주어진 객체에 채우고, overlapFade 는
   for (let i = 0; i < 5; i++) declutterLabels(ls, cam, 1200, 800, 1 / 60);
   for (const l of ls) l.userData.dispose();
   delete globalThis.document;
+});
+
+test('상세창이 떠 있으면 겹치지 않은 이름표도 흐려지고(LABEL_MENU), 창을 닫으면 다시 또렷', () => {
+  // 준비
+  fakeDom({ loaded: true });
+  const cam = new THREE.PerspectiveCamera(45, 1.5, 0.1, 100);
+  cam.position.set(0, 2, 8); cam.lookAt(0, 2, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const scene = new THREE.Scene(), dog = new THREE.Group();
+  scene.add(dog);
+  const tag = makeLabel('📣 안내 강아지');
+  dog.add(tag); tag.position.set(0, 2.2, 0); scene.updateMatrixWorld(true);
+  try {
+    // 실행: 창 열림 0.5초
+    setLabelDim(true);
+    for (let i = 0; i < 30; i++) declutterLabels([tag], cam, 1200, 800, 1 / 60);
+    // 확인
+    assert.ok(Math.abs(tag.userData.fadeMul - LABEL_MENU.mul) < 0.01, `창 열림 배율 ${tag.userData.fadeMul}`);
+    setLabelDim(false);
+    for (let i = 0; i < 30; i++) declutterLabels([tag], cam, 1200, 800, 1 / 60);
+    assert.ok(tag.userData.fadeMul > 0.98, `창 닫힘 배율 ${tag.userData.fadeMul}`);
+  } finally {
+    setLabelDim(false);
+    tag.userData.dispose();
+    delete globalThis.document;
+  }
 });

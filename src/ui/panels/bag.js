@@ -228,8 +228,12 @@ export const BagPanel = {
     let useFert = fert > 0;
     if (fert > 0) {
       const tg = h('label', 'row', `<span>${this.itemIcon('compost', { size: 22 })}</span><span class="nm">퇴비도 함께 주기 <span class="qty">보유 ${fert}</span><br><small>30% 빨리 자라고 품질 ↑</small></span>`);
-      const cb = h('input'); cb.type = 'checkbox'; cb.checked = true; cb.onchange = () => { useFert = cb.checked; };
-      tg.append(cb);
+      // 줄 전체가 누르는 곳(label), 오른쪽은 큰 스위치 + '켬/끔' 글자 (색만으로 알리지 않게)
+      tg.classList.add('switch-row');
+      const cb = h('input'); cb.type = 'checkbox'; cb.checked = true; cb.className = 'switch'; cb.setAttribute('role', 'switch');
+      const on = h('b', 'switch-tx', '켬');
+      cb.onchange = () => { useFert = cb.checked; on.textContent = cb.checked ? '켬' : '끔'; };
+      tg.append(on, cb);
       const wrap = h('div', 'rows'); wrap.append(tg); p.append(wrap);
     }
     const grid = h('div', 'seed-grid');

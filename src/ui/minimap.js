@@ -328,7 +328,7 @@ export class Minimap {
     const g = this.game, ui = g.ui;
     if (ui.panel?.dataset.kind === 'map') return ui.closePanel();
     if (g.busy?.()) return ui.toast(BUSY_TRAVEL, BUSY_TOAST);
-    const p = ui.openPanel(`${ico('map')} 지도 — 가고 싶은 곳을 누르세요`);
+    const p = ui.openPanel(`${ico('map')} 지도`);
     p.dataset.kind = 'map';
     p.classList.add('map-panel');
     const cv = document.createElement('canvas');

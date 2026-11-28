@@ -77,3 +77,9 @@ body.cine .tip-card { opacity: 0; pointer-events: none; }
   #ui:has(> .smart-panel) > .toasts { right: auto; top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); align-items: flex-start; }
   #ui:has(> .smart-panel) .toast, #ui:has(> .smart-panel) > .event-banner { max-width: max(150px, calc(100vw / var(--ui-zoom, 1) - 452px - var(--sal) - var(--sar))); }
 }
+/* 창이 떠 있으면 축제·시세 배너는 숨김 (창 머리띠에 깔리고 폰에서는 3줄로 화면 가운데를 가림 — 장터 창 안에 같은 표시가 있음) */
+body.panel-open #ui > .event-banner { display: none; }
+/* 세로 폰 + 창: 알림은 창(10) 위, 위 HUD 바로 아래 (창 뒤로 잘리지 않게. 배너 자리 계산은 무시) */
+@media (max-width: 600px) {
+  body.panel-open:not(.panel-see) #ui > .toasts { top: calc(var(--hud-b, 40px) + 4px) !important; z-index: 11; }
+}

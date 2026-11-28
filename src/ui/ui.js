@@ -1,5 +1,6 @@
 import { h } from './dom.js';
 import { armScrim } from './scrim.js';
+import { setLabelDim } from '../game/label.js';
 import { HudUI } from './hud.js';
 import { ObjectiveUI } from './objective.js';
 import { PromptUI } from './prompt.js';
@@ -43,6 +44,7 @@ export class UI {
     this.game.input.enabled = true;
     this.game.player.unhold?.('panel');
     document.body.classList.remove('panel-open', 'panel-see');
+    setLabelDim(false);
     if (p && animate) { clearTimeout(this._closeSnd); this._closeSnd = setTimeout(() => this.game.audio?.play('close'), 0); } // 곧바로 다른 창이 열리면 openPanel 이 취소
     for (const n of [p, scrim]) {
       if (!n) continue;
@@ -74,14 +76,22 @@ export class UI {
     // 누름이 배경막에서 시작했을 때만 닫음 (말풍선·대화창을 누른 손가락의 뒤늦은 click 무시)
     const scrim = keep || armScrim(h('div', 'scrim'), () => this.dismiss(true));
     const p = h('div', had ? 'panel instant' : 'panel'); // 바꿔 열 때는 등장 애니메이션 없이
-    const head = h('h2', '', `${title} <button class="ghost close" aria-label="닫기">✕</button>`);
+    // '제목 — 설명' 은 제목만 머리띠에, 설명은 그 아래 한 줄로 (폰에서 머리띠가 두 줄로 꺾여 본문 자리를 먹지 않게)
+    const cut = String(title).indexOf(' — ');
+    const head = h('h2', '', `${cut < 0 ? title : title.slice(0, cut)} <button class="ghost close" aria-label="닫기">✕</button>`);
     head.querySelector('.close').onclick = () => this.dismiss();
     p.append(head);
+    if (cut >= 0) p.append(h('p', 'panel-sub', title.slice(cut + 3)));
     if (keep) this.root.append(p); else this.root.append(scrim, p);
     this.panel = p; this._scrim = scrim;
     document.body.classList.add('panel-open');
     // 부르는 쪽이 돌려받은 뒤 클래스를 붙이므로(옷장·꾸미기) 그림 그리기 전에 한 번 더 봄
-    queueMicrotask(() => { if (this.panel === p && p.matches('.wardrobe, .decor')) document.body.classList.add('panel-see'); });
+    queueMicrotask(() => {
+      if (this.panel !== p) return;
+      const see = p.matches('.wardrobe, .decor');
+      if (see) document.body.classList.add('panel-see');
+      setLabelDim(!see); // 머리 위 이름표를 흐리게 (뒤를 보며 고르는 창은 그대로)
+    });
     if (!had) this.game.audio?.play('open');
     return p;
   }
@@ -89,9 +99,10 @@ export class UI {
   result(title, lines) {
     const p = this.openPanel(title);
     p.dataset.kind = 'result'; // 오토플레이 중에는 잠시 보여 준 뒤 자동으로 닫음
-    p.append(h('div', 'rows', lines.map((t) => `<div class="row">${t}</div>`).join('')));
-    const b = h('button', '', '확인');
-    b.style.marginTop = '10px';
+    p.classList.add('result-panel');
+    // 보상 줄(코인·보상)은 크게 강조, 확인은 아래 가운데 넓은 단추
+    p.append(h('div', 'rows', lines.map((t) => `<div class="row${/🪙|^보상/.test(String(t)) ? ' reward' : ''}">${t}</div>`).join('')));
+    const b = h('button', 'gold result-ok', '확인');
     b.onclick = () => this.closePanel();
     p.append(b);
   }

@@ -232,6 +232,10 @@ function updateOcclusion(shown, camera) {
  * 겹치면 150ms 동안 0.3 으로, 비키면 다시 1. 내 이름표가 이미 흐리면(주민 뒤를 가릴 때, npcs.js) 자리를 잡지 않음.
  * 건물 같은 큰 고정 물체 뒤에 있는 이름표는 0.35 (0.2초마다 잼)
  */
+/** 창(상세창)이 떠 있는 동안 머리 위 글자를 흐리게 (창 제목보다 크게 시선을 끌지 않게). 옷장·꾸미기처럼 뒤를 보는 창은 그대로 */
+export const LABEL_MENU = { mul: 0.35 };
+let MENU_DIM = false;
+export function setLabelDim(on) { MENU_DIM = !!on; }
 const _rects = [], _pool = [];
 export function declutterLabels(shown, camera, W, H, dt) {
   const k = 1 - Math.exp(-Math.max(0, dt) / LABEL_FADE.tau), rects = _rects;
@@ -252,7 +256,7 @@ export function declutterLabels(shown, camera, W, H, dt) {
   for (const r of rects) { r.s.userData.faded = r.fade && r.s !== HERO; r.s = null; r.group = null; }
   rects.length = 0;
   for (const s of shown) {
-    const u = s.userData, want = Math.min(u.faded ? LABEL_FADE.mul : 1, u.occ ? LABEL_OCC.mul : 1), m = u.fadeMul ?? 1;
+    const u = s.userData, want = Math.min(u.faded ? LABEL_FADE.mul : 1, u.occ ? LABEL_OCC.mul : 1, MENU_DIM ? LABEL_MENU.mul : 1), m = u.fadeMul ?? 1;
     u.fadeMul = Math.abs(want - m) < 0.005 ? want : m + (want - m) * k;
   }
 }

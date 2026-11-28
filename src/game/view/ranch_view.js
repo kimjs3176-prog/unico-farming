@@ -542,15 +542,32 @@ export class RanchView {
       const nx = RANCH_LEVELS[S.level];
       body.append(h('div', 'chip', `🪙 ${eco.money.toLocaleString()} · 목장 숙련도 Lv.${S.level}${nx ? ` (${S.xp}/${nx})` : ''} · 여물통 ${S.trough}/${TROUGH_MAX}`));
       body.append(h('p', 'map-tip', '매일 사료·빗질·쓰다듬기로 돌봐 주면 하트가 올라요. ♥3: 생산물 2개 · ♥4~5: 가끔 황금 달걀·특급 우유·고급 양털'));
-      const rows = h('div', 'rows');
-      for (const a of S.animals) {
-        const baby = S.isBaby(a), H = S.hearts(a), act = S.actionFor(a, g.world.day);
-        const st = baby ? `${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람` : a.product ? `${PRODUCTS[a.product].emoji} 수확 가능` : a.fedTimer > 0 ? `생산 중 ${Math.ceil(a.fedTimer)}초` : '배고파요';
-        const r = h('div', 'row', `<span>${ANIMALS[a.type].emoji}</span>`);
+      const rows = h('div', 'rows barn-rows');
+      // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로, 상태는 그림+글 칩으로 (색만으로 알리지 않음)
+      const info = S.animals.map((a) => {
+        const baby = S.isBaby(a), act = S.actionFor(a, g.world.day);
+        const brush = act.type === 'brush';
+        const [ord, cls, st] = baby ? [3, 'grow', `🍼 ${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람`]
+          : a.product ? [1, 'need', `${PRODUCTS[a.product].emoji} 수확 가능`]
+          : a.fedTimer > 0 ? [brush ? 2 : 4, 'ok', `⏳ 생산 중 ${Math.ceil(a.fedTimer)}초`]
+          : [0, 'need', '🌾 배고파요'];
+        return { a, ord, cls, st, brush };
+      }).sort((x, y) => x.ord - y.ord);
+      for (const { a, cls, st, brush } of info) {
+        const H = S.hearts(a);
+        const r = h('div', 'row barn-row', `<span class="ani" aria-hidden="true">${ANIMALS[a.type].emoji}</span>`);
         const nm = h('span', 'nm');
+        const lab = h('label', 'name-edit');
         const inp = h('input'); inp.value = a.name; inp.maxLength = 8; inp.className = 'name-input';
+        inp.setAttribute('aria-label', `${a.name} 이름 바꾸기`);
         inp.onchange = () => { if (S.rename(a, inp.value)) { this.ents.find((e) => e.a === a).tagText = null; g.audio.play('pop'); } };
-        nm.append(inp, h('small', '', `<br>${'♥'.repeat(H)}${'♡'.repeat(5 - H)} · ${st}${act.type === 'brush' ? ' · 빗질 가능' : ''}`));
+        lab.append(inp, h('span', 'pen', '✏️'));
+        lab.querySelector('.pen').setAttribute('aria-hidden', 'true');
+        const line = h('span', 'barn-st');
+        line.append(h('span', 'hearts', `<span aria-hidden="true">${'♥'.repeat(H)}${'♡'.repeat(5 - H)}</span><span class="sr">하트 ${H}/5</span>`));
+        line.append(h('span', `st-chip ${cls}`, st));
+        if (brush) line.append(h('span', 'st-chip need', '🪮 빗질 가능'));
+        nm.append(lab, line);
         r.append(nm);
         rows.append(r);
       }
