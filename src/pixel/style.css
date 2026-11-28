@@ -116,6 +116,7 @@ body:not(.started) #ui { visibility: hidden; }
 .pbtn span { font-size: 0.75em; line-height: 1.2; }
 .pbtn .k { position: absolute; right: calc(var(--fw) * -0.6); top: calc(var(--fw) * -0.6); font-size: 0.65em; min-width: 0; }
 .pbtn:hover::before { background: var(--navy3); }
+.pbtn.on::before { background: #7a2434; }
 .pbtn:hover, .pbtn:active { transform: translateY(calc(var(--u) * -1)); }
 
 /* 씨앗 칸 (단축 슬롯) */

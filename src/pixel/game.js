@@ -30,6 +30,7 @@ import { initFestival, FestivalMethods } from './festival.js';
 import { initProgress, progressSave, progressLoad, ProgressMethods } from './progress.js';
 import { initEncounter, encounterSave, encounterLoad, EncounterMethods } from './encounter.js';
 import { REPEL_PRICE } from './encounter_sim.js';
+import { BikeMethods } from './bike.js';
 import { initDecor, decorSave, decorLoad, DecorMethods } from './decor.js';
 
 const T = 32;
@@ -239,6 +240,7 @@ export class Game {
     const frz = frozen || this.encounterT > 0;
     if (this.tr.driving) this.drive(dt, busy); else this.movePlayer(dt, frz);
     this.encounterTick(dt, frz);
+    this.bikeTick(dt);
     if (this.threshing && !busy) this.threshTick(dt);
     this.moveDog(dt);
     // 집 안 문간을 밟으면 밖으로
@@ -266,7 +268,7 @@ export class Game {
   /** 주인공 몸 상자 (발 주변 14×9px) 가 막힌 칸이나 주민·가축과 겹치는지 */
   boxBlocked(px, py) {
     const x0 = Math.floor((px - 7) / T), x1 = Math.floor((px + 6) / T), y0 = Math.floor((py - 8) / T), y1 = Math.floor((py + 1) / T);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (this.blocked(x, y) && !this.swimOK(x, y)) return true;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (this.bikeBlocks(x, y)) return true; if (this.blocked(x, y) && !this.swimOK(x, y)) return true; }
     return false;
   }
   /** 두 점 사이를 몸 상자가 막힘 없이 지나갈 수 있나 (6px 간격으로 확인) */
@@ -321,7 +323,10 @@ export class Game {
     const wading = pi >= 0 && this.rice.paddies[pi].water > 0.5;
     if (this.swimming) { top = MOVE.WALK * 0.55; if (p.speed > 20) { this.splashT = (this.splashT || 0) - dt; if (this.splashT <= 0) { this.splashT = 0.35; this.audio.play('splash', 0.12); } } }
     if (wading) { top *= 0.62; if (p.speed > 20) { this.splashT = (this.splashT || 0) - dt; if (this.splashT <= 0) { this.splashT = 0.2; for (let k = 0; k < 3; k++) this.parts.push({ kind: 'drop', x: p.wx + (Math.random() - 0.5) * 12, y: p.wy - 4, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 20, grav: 260, life: 0.4, decay: 2.4 }); } } }
-    const k = len > 0.05 ? MOVE.ACCEL : MOVE.DECEL;
+    this._ax = ax; this._ay = ay;
+    const bp = this.moveParams(len); // 자전거: 빠르고 관성 있게 (bike.js)
+    if (bp) top = bp.top * (wading ? 0.5 : 1);
+    const k = bp ? bp.k : len > 0.05 ? MOVE.ACCEL : MOVE.DECEL;
     const a = 1 - Math.exp(-k * dt);
     p.vx += (ax * top - p.vx) * a; p.vy += (ay * top - p.vy) * a;
     if (Math.abs(p.vx) < 0.5 && !ax) p.vx = 0;
@@ -342,7 +347,7 @@ export class Game {
     else this.stuckT = 0;
     if (this.stuckT > 0.6 && this.path) { this.path = null; this.pathAct = null; }
     // 달릴 때 흙먼지
-    if (this.run && p.speed > MOVE.WALK) { this.puffT -= dt; if (this.puffT <= 0) { this.puffT = 0.12; this.puff(p.wx, p.wy, 1); } }
+    if (this.run && !this.biking && p.speed > MOVE.WALK) { this.puffT -= dt; if (this.puffT <= 0) { this.puffT = 0.12; this.puff(p.wx, p.wy, 1); } }
     // 지나온 길 기록 (2px 마다)
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(last.x - p.px, last.y - p.py) >= 2) { this.trail.push({ x: p.px, y: p.py }); if (this.trail.length > 120) this.trail.shift(); }
@@ -488,8 +493,12 @@ export class Game {
   }
   /** 앞 칸에 할 게 없으면 서 있는 논 (논 안에 들어가 일하기) */
   target() { if (this.swimming) return this.diving ? null : this.swimTarget(); const pe = this.pestNear(); if (pe) return { label: `${josaW(pe.name, '와/과')} 배틀! (쫓아내기)`, run: () => this.startBattle(pe) }; const bu = this.bugNear(); if (bu) return { label: `곤충채로 잡기 · ${this.book.entries[bu.kind] ? ITEMS[bu.kind].name : '처음 보는 곤충!'}`, run: () => this.catchBug(bu) }; const [x, y] = this.facing(); const t = this.targetInfo(x, y); if (t) return t; const pd = paddyAt(this.player.x, this.player.y); return pd >= 0 ? this.paddyInfo(pd) : null; }
-  hintText() { if (this.decorMode) return `${this.decorMode.move !== undefined ? '옮겨 놓기' : '놓기'} · R 뒤집기 · Esc 그만`; if (this.player.speed > 70) return null; return this.target()?.label || null; }
-  interact() { const t = this.target(); if (t) t.run(); }
+  hintText() { if (this.biking) { const t = this.player.speed < 60 && this.target(); return t ? `${t.label} (내려서)` : this.bikeHint(); } if (this.decorMode) return `${this.decorMode.move !== undefined ? '옮겨 놓기' : '놓기'} · R 뒤집기 · Esc 그만`; if (this.player.speed > 70) return null; return this.target()?.label || null; }
+  interact() {
+    const t = this.target();
+    if (this.biking) { if (!t) { this.ringBell(); return; } this.hopOff(); } // 자전거: 할 일이 있으면 폴짝 내려서, 없으면 따르릉
+    if (t) t.run();
+  }
 
   report(ev, n = 1, opt = {}) {
     this.challengeReport(ev, n, opt);
@@ -877,7 +886,7 @@ export class Game {
     const qs = this.quests.active().filter((q) => SUPPORTED.has(q.event));
     return {
       season: this.season, day: this.day, clock: `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}`, night: this.night > 0.5, raining: this.raining, festival: !!this.econ.festival,
-      money: this.econ.money, level: this.level, stars: this.townStars || 0, quest: qs[0], seed: { id: this.seed, name: CROPS[this.seed].name, n: this.econ.inventory.seeds[this.seed] || 0 },
+      money: this.econ.money, level: this.level, stars: this.townStars || 0, bike: this.biking ? 'on' : this.flags.bikeOwned ? 'own' : '', quest: qs[0], seed: { id: this.seed, name: CROPS[this.seed].name, n: this.econ.inventory.seeds[this.seed] || 0 },
       sound: !this.audio.enabled ? '✕' : this.audio.musicOn ? '♪' : '♩',
     };
   }
@@ -917,11 +926,18 @@ export class Game {
       }
       return out.concat(this.drawOthers());
     }
+    // 자전거 (포켓몬처럼 탄 모습 4방향 × 페달 4프레임) · 타고 내릴 때 폴짝
+    const hop = this.bikeHop ? Math.round(Math.sin(Math.min(1, this.bikeHop.t / 0.28) * Math.PI) * 12) : 0;
+    if (this.biking) {
+      const img = S.bikeRider(p.dir, this.bikeFrame());
+      out.push({ img, x: p.wx - 24, y: p.wy - 58 - hop, sy: p.wy, shadow: 'm', sx: p.wx, shy: p.wy - 1, player: true, bubble: this.bellT > 0 ? 'note' : this.wildBang ? '!' : null });
+      return out.concat(this.drawOthers());
+    }
     const busyHands = this.fish || this.fight || this.act;
     const pImg = S.char('player', { scarf: 'scarf' }, p.dir, busyHands ? 0 : p.frame);
     const body = this.actBody();
     this.pushActDrawables(out);
-    out.push({ img: pImg, x: p.wx - 20 + body.dx, y: p.wy - 50 + body.dy, sy: p.wy, shadow: 'm', sx: p.wx, shy: p.wy - 1, player: true, bubble: this.fish?.state === 'bite' || this.wildBang ? '!' : null });
+    out.push({ img: pImg, x: p.wx - 20 + body.dx, y: p.wy - 50 + body.dy - hop, sy: p.wy, shadow: 'm', sx: p.wx, shy: p.wy - 1, player: true, bubble: this.fish?.state === 'bite' || this.wildBang ? '!' : null });
     return out.concat(this.drawOthers());
   }
   drawOthers() {
@@ -1070,6 +1086,7 @@ Object.assign(Game.prototype, RideMethods);
 Object.assign(Game.prototype, FestivalMethods);
 Object.assign(Game.prototype, ProgressMethods);
 Object.assign(Game.prototype, EncounterMethods);
+Object.assign(Game.prototype, BikeMethods);
 Object.assign(Game.prototype, DecorMethods);
 /** 도감: 종 수 퀘스트 + 카테고리 완성 보상 (3D 판과 같은 Collection) */
 Game.prototype.checkBook = function () {

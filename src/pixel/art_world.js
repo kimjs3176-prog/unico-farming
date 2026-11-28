@@ -401,6 +401,7 @@ export function icon(id) {
     case 'note': s.vline(10, 2, 11, 'purple', 3); s.vline(11, 2, 6, 'purple', 3); s.hline(10, 13, 2, 'purple', 3); s.ell(7.5, 12, 3, 2.2, 'purple', { lo: 1 }); break;
     case 'save': s.rect(2, 2, 12, 12, 'roofb', 2); s.rect(5, 2, 6, 4, 'silver', 3); s.rect(4, 9, 8, 5, 'cream', 3); s.hline(5, 10, 11, 'roofb', 1); break;
     case 'cube': s.poly([8, 2, 14, 5, 8, 8, 2, 5], 'glass', { level: 3 }); s.poly([2, 5, 8, 8, 8, 14, 2, 11], 'glass', { level: 1 }); s.poly([8, 8, 14, 5, 14, 11, 8, 14], 'glass', { level: 2 }); break;
+    case 'bike': for (const cx of [4, 12]) { s.ell(cx, 11, 3.2, 3.2, 'iron', { level: 1 }); s.ell(cx, 11, 1.8, 1.8, 'silver', { level: 3 }); } s.line(4, 11, 8, 6, 'scarf', 2); s.line(8, 6, 12, 11, 'scarf', 2); s.line(6, 6, 10, 6, 'scarf', 3); s.line(11, 4, 12, 11, 'scarf', 2); s.hline(10, 13, 4, 'iron', 2); s.hline(5, 7, 5, 'fdark', 2); break;
     case 'gift': s.rect(3, 6, 10, 9, 'rose', 2); s.rect(2, 5, 12, 3, 'rose', 3); s.vline(8, 5, 14, 'gold', 3); s.ell(6, 3.5, 2, 1.5, 'gold', { lo: 2 }); s.ell(10, 3.5, 2, 1.5, 'gold', { lo: 2 }); break;
     default: {
       if (id.startsWith('fish_')) return icon('fish');

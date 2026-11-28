@@ -1,6 +1,6 @@
 import { villager } from './art_villagers.js';
 import * as DA from './art_decor.js';
-import { bikeStack, cartStack, RIDE_ANCHOR } from './art_rides.js';
+import { bikeStack, cartStack, RIDE_ANCHOR, bikeRider } from './art_rides.js';
 import { definePalette } from './palette.js';
 import { Spr } from './pxl.js';
 import * as C from './art_chars.js';
@@ -88,6 +88,9 @@ export function buildSprites() {
   const rcache = { bike: [], cart: [], cartBody: [], cartRoof: [] };
   S.ride = (kind, k) => (rcache[kind][k] ||= cv(kind === 'bike' ? bikeStack((k / 32) * Math.PI * 2) : cartStack((k / 32) * Math.PI * 2, kind === 'cartBody' ? 'body' : kind === 'cartRoof' ? 'roof' : 'all')));
   S.rideAnchor = RIDE_ANCHOR;
+  // 자전거 탄 유니코 (방향 4 × 페달 4)
+  const riderCache = {};
+  S.bikeRider = (dir, f) => (riderCache[dir + f] ||= cv(bikeRider(dir, f, C.unico(dir === 'left' ? 'right' : dir, 0, { scarf: 'scarf' }))));
   // 새 지역
   S.greenhouse = cv(W.greenhouse());
   S.sensor = [0, 1, 2].map((f) => cv(W.sensorPole(f * 3)));

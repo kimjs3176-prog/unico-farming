@@ -22,6 +22,7 @@ export class UI {
       <div class="hud-right">
         <button class="pbtn" data-act="bag" aria-label="가방 (I)"><img src="${S.iconURL('bag')}" alt=""><span>가방</span><kbd class="k">I</kbd></button>
         <button class="pbtn" data-act="quests" aria-label="퀘스트 (J)"><img src="${S.iconURL('quest')}" alt=""><span>퀘스트</span><kbd class="k">J</kbd></button>
+        <button class="pbtn bikebtn hidden" data-act="bike" aria-label="자전거 타기·내리기 (C)"><img src="${S.iconURL('bike')}" alt=""><span>자전거</span><kbd class="k">C</kbd></button>
         <button class="pbtn" data-act="menu" aria-label="메뉴 (Esc)"><b class="burger">☰</b><span>메뉴</span><kbd class="k">Esc</kbd></button>
       </div>
       <div class="seedbar" data-act="seed" aria-label="씨앗 바꾸기 (Q)"><div class="slot"><img class="ico"><i class="cnt"></i></div><div class="slabel"><b class="sn"></b><span><kbd class="k">Q</kbd> 바꾸기</span></div></div>
@@ -62,6 +63,7 @@ export class UI {
     const coins = this.q('.coins');
     if (coins.dataset.v !== String(s.money)) { coins.dataset.v = s.money; coins.textContent = s.money.toLocaleString(); coins.classList.remove('bump'); void coins.offsetWidth; coins.classList.add('bump'); }
     this.q('.lv').textContent = `Lv.${s.level}`;
+    const bb = this.q('.bikebtn'); if (bb.dataset.v !== `${s.bike}`) { bb.dataset.v = `${s.bike}`; bb.classList.toggle('hidden', !s.bike); bb.classList.toggle('on', s.bike === 'on'); }
     const st = this.q('.stars'); if (st.dataset.v !== String(s.stars)) { st.dataset.v = s.stars; st.innerHTML = `${'<i class="on">★</i>'.repeat(s.stars)}${'<i>★</i>'.repeat(5 - s.stars)} <span>마을</span>`; }
     const qp = this.q('.quest');
     // 목표: 대화·메뉴 중에는 숨김 (화면을 가리지 않게)
