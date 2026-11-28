@@ -35,6 +35,7 @@ ui.onAction = (a) => {
   else if (a === 'menu') systemMenu();
   else if (a === 'decor') game.decorMenu();
   else if (a === 'town') game.townMenu();
+  else if (a === 'bike') game.toggleBike();
 };
 
 /** ☰ 메뉴: 자주 안 쓰는 설정은 여기로 모아 HUD 를 가볍게 (game-ui-design 스킬) */
@@ -81,6 +82,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyJ') game.questMenu();
   else if (e.code === 'KeyR') { if (game.decorMode) game.decorKey('rot'); else ui.onAction('weather'); }
   else if (e.code === 'KeyB') game.decorMenu();
+  else if (e.code === 'KeyC') game.toggleBike();
   else if (e.code === 'KeyF') ui.onAction('fx');
   else if (e.code === 'KeyM') audio.cycle();
 });

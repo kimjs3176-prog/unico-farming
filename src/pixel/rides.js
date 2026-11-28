@@ -38,13 +38,13 @@ export function initRides(game) {
   ];
   game.tr = { ride: null, plowDown: true, runPlowed: 0, engineT: 0, backT: 0, clock: 0, regrowT: 0 };
 }
-export const rideSave = (game) => ({ rides: game.rides.map((r) => ({ kind: r.kind, x: +r.v.x.toFixed(2), z: +r.v.z.toFixed(2), h: +r.v.heading.toFixed(3) })), clock: Math.round(game.tr.clock), plowed: Array.from(game.field.plowedAt), total: game.field.total });
+export const rideSave = (game) => ({ rides: game.rides.map((r) => ({ kind: r.kind, x: +r.v.x.toFixed(2), z: +r.v.z.toFixed(2), h: +r.v.heading.toFixed(3), away: !!r.away })), clock: Math.round(game.tr.clock), plowed: Array.from(game.field.plowedAt), total: game.field.total });
 export function rideLoad(game, d) {
   if (!d) return;
   for (const s of d.rides || []) {
     const r = game.rides.find((q) => q.kind === s.kind);
     const tx = Math.floor(s.x / 2), ty = Math.floor(s.z / 2);
-    if (r && Number.isFinite(s.x) && Number.isFinite(s.z) && tx > 0 && ty > 0 && tx < MW && ty < OUT && !game.solid(tx, ty)) Object.assign(r.v, { x: s.x, z: s.z, heading: s.h || 0 });
+    if (r && Number.isFinite(s.x) && Number.isFinite(s.z) && tx > 0 && ty > 0 && tx < MW && ty < OUT && !game.solid(tx, ty)) { Object.assign(r.v, { x: s.x, z: s.z, heading: s.h || 0 }); r.away = !!s.away; }
   }
   game.tr.clock = d.clock || 0;
   if (Array.isArray(d.plowed) && d.plowed.length === game.field.plowedAt.length) game.field.plowedAt.set(d.plowed.map((t) => (Number.isFinite(t) ? t : -1)));
@@ -53,13 +53,16 @@ export function rideLoad(game, d) {
 
 export const RideMethods = {
   /** 칸 (x,y) 에 세워 둔 탈것 */
-  rideAt(x, y) { return this.rides.find((r) => r !== this.tr.ride && Math.floor(r.v.x * M / T) === x && Math.floor(r.v.z * M / T) === y) || null; },
+  rideAt(x, y) { return this.rides.find((r) => r !== this.tr.ride && !r.away && Math.floor(r.v.x * M / T) === x && Math.floor(r.v.z * M / T) === y) || null; },
   rideTarget(x, y) {
     const r = this.rideAt(x, y);
+    if (r?.kind === 'bike') return { label: '자전거 타기 (가방에 넣고 C 로 어디서나)', run: () => this.bikeFromParked(r) };
     return r && { label: `${r.name} 타기${r.plow ? ' (쟁기로 밭갈이)' : ''}`, run: () => this.mount(r) };
   },
   mount(r) {
     if (this.indoors || this.swimming) return;
+    if (r.kind === 'bike') return this.bikeFromParked(r);
+    if (this.biking) this.hopOff(true);
     Object.assign(this.tr, { ride: r, backT: 0, runPlowed: 0, plowDown: true });
     this.tr.driving = true;
     this.held = []; this.path = null; this.pathAct = null;
@@ -171,6 +174,7 @@ export const RideMethods = {
   pushRideDrawables(out) {
     const S = this.S, now = performance.now();
     for (const r of this.rides) {
+      if (r.away) continue; // 가방에 넣은 자전거
       const v = r.v, vx = v.x * M, vy = v.z * M;
       const ai = ((Math.round((v.heading / (Math.PI * 2)) * 32) % 32) + 32) % 32;
       const riding = r === this.tr.ride;
