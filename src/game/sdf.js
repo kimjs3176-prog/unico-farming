@@ -108,14 +108,22 @@ export function rotAbout(f, c, m) {
 }
 
 /**
- * 2~3등신 팔 (막대처럼 안 보이게): 어깨 a → 팔꿈치(가운데 + bend) → 손목, 손은 손목보다 굵은 둥근 벙어리장갑
- *  - 위팔은 어깨 굵기 r0 에서 팔꿈치 elbow·r0 로 살짝 가늘어지고, 아래팔은 손목 wrist·r1 까지
- *  - 손: 반지름 paw·r1 공 (손목보다 굵어 끝이 둥글게 맺힘)
- *  - bend: 팔꿈치를 옮기는 양 (밖·뒤로 살짝 → 곧은 막대 대신 부드러운 곡선)
+ * 2~3등신 팔 (막대처럼 안 보이게, 어깨에 단차 없이): 어깨 a → 팔꿈치(가운데 + bend) → 손목, 손은 손목보다 굵은 둥근 벙어리장갑
+ *  - root: 어깨 쪽 굵기 배율 (r0 × root), 위팔은 팔꿈치 elbow 배까지만 가늘어짐 → 굵은 윗팔
+ *  - cap: 어깨 덮개 — 팔 뿌리에서 팔 방향으로 capAt 만큼 나간 곳에 반지름 r0·root·cap 공. 팔은 몸통과 따로 뽑는 닫힌 표면이라
+ *    몸통 어깨 공과 만나는 곳에 고리(단차)가 생기는데, 이 둥근 덮개가 그 자리를 매끈하게 덮고 팔과 함께 돎
+ *  - 아래팔은 손목 wrist·r1 까지, 손: 반지름 paw·r1 공
+ *  - bend: 팔꿈치를 옮기는 양, k: 조각끼리 녹이는 폭 (클수록 팔꿈치·어깨가 매끈)
  * 한 뼈(팔)에 붙는 한 덩어리 SDF — 관절 뼈를 늘리지 않음
  */
-export function chibiArm(a, hand, r0, r1, { bend = [0, 0, 0], elbow = 0.84, wrist = 0.9, paw = 1.25, k = 0.03 } = {}) {
+export function chibiArm(a, hand, r0, r1, { bend = [0, 0, 0], elbow = 0.84, wrist = 0.9, paw = 1.25, k = 0.03, root = 1, cap = 0, capAt = 0.02 } = {}) {
+  const R = r0 * root, d = [hand[0] - a[0], hand[1] - a[1], hand[2] - a[2]], L = Math.hypot(...d) || 1;
   const m = [(a[0] + hand[0]) / 2 + bend[0], (a[1] + hand[1]) / 2 + bend[1], (a[2] + hand[2]) / 2 + bend[2]];
-  const up = rcone(a, m, r0, r0 * elbow), lo = rcone(m, hand, r0 * elbow, r1 * wrist), pw = sph(hand, r1 * paw);
-  return (x, y, z) => smin(smin(up(x, y, z), lo(x, y, z), k), pw(x, y, z), k);
+  const up = rcone(a, m, R, R * elbow), lo = rcone(m, hand, R * elbow, r1 * wrist), pw = sph(hand, r1 * paw);
+  const cp = cap > 0 ? sph([a[0] + d[0] / L * capAt, a[1] + d[1] / L * capAt, a[2] + d[2] / L * capAt], R * cap) : null;
+  return (x, y, z) => {
+    let v = smin(smin(up(x, y, z), lo(x, y, z), k), pw(x, y, z), k * 0.6);
+    if (cp) v = smin(v, cp(x, y, z), k);
+    return v;
+  };
 }
