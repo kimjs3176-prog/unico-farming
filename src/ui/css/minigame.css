@@ -171,3 +171,13 @@
   .rice-panel .opt, .rice-panel .lbl-row { display: none; }
 }
 
+/* 드론 방제: 터치 화면의 뿌리기 단추는 캔버스 아래 (밭을 가리지 않게), 누르는 동안 청록 */
+.drone-wrap { grid-auto-flow: row; align-content: center; gap: 12px; }
+.drone-wrap .drone-spray { justify-self: center; width: 150px; height: 84px; flex-direction: row; gap: 8px; font-size: 30px; }
+.drone-wrap .drone-spray small { font-size: 16px; }
+.drone-wrap .drone-spray.on { background: #1d7f74; transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+/* 스마트팜 미니게임 고르기 */
+.sf-choose .sf-pick { display: flex; align-items: center; gap: 12px; width: 100%; margin: 6px 0; padding: 12px 14px; text-align: left; background: var(--cream, #fff8ea); color: var(--brown); border: 2px solid var(--panel-edge); box-shadow: none; }
+.sf-choose .sf-pick .ic { font-size: 32px; line-height: 1; }
+.sf-choose .sf-pick b { display: block; font-size: 18px; }
+.sf-choose .sf-pick small { display: block; font-size: 14px; color: #7d6a55; }

@@ -121,7 +121,7 @@ export const LAZY_PANELS = {
   bag: { load: () => import('./panels/bag.js').then((m) => m.BagPanel), names: ['openBook', 'refreshBook', 'bookRewardCard', 'openInventory', 'openSeedPicker'] },
   villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openVillager', 'openGiftPicker'] },
   settings: { load: () => import('./panels/settings.js').then((m) => m.SettingsPanel), names: ['openSettings', 'farmMoveSection', 'openKeepTip', 'openHelp'] },
-  koat: { load: () => import('./koat_ui.js').then((m) => { const F = function () {}; m.installKoatUI(F); return F.prototype; }), names: ['openKoatBooth', 'startKoatGame', 'koatResult', 'koatRun', 'koatMatch', 'koatStages', 'koatSort', 'koatSmart', 'koatInspect', 'koatCarbon', 'openKoatDesk'] },
+  koat: { load: () => import('./koat_ui.js').then((m) => { const F = function () {}; m.installKoatUI(F); return F.prototype; }), names: ['openKoatBooth', 'startKoatGame', 'koatResult', 'koatRun', 'koatMatch', 'koatStages', 'koatSort', 'koatSmart', 'koatInspect', 'koatCarbon', 'openKoatDesk', 'openTechBook'] },
 };
 const lazyReady = {};
 /** 그 창 모듈을 받아 UI 에 붙임 (한 번만). 쉬는 동안 미리 받아 둘 때도 씀 */

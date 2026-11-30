@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LAYOUT } from '../world.js';
 import { Unico, PALETTES } from '../unico.js';
 import { DIVISIONS, divisionById, StampBook } from '../sim/koat.js';
+import { TechBook } from '../sim/techbook.js';
 import { makeLabel } from '../label.js';
 
 /** 간판 텍스처 (캔버스) */
@@ -47,6 +48,7 @@ export class KoatView {
     this.game = game;
     const K = LAYOUT.koat, W = game.world;
     this.book = new StampBook();
+    this.tech = new TechBook(); // 농업기술 도감 (부스 통과마다 카드 한 장)
     // 본관
     this.hq = W.place('koat_hq', K.hq.x, K.hq.z, 0, 0.85); // 안쪽 부스 앞이 막히지 않게 조금 작게, 뒤로
     attachSign(this.hq, signTexture('한국농업기술진흥원 KOAT', '체험관 · 기획운영본부 · 홍보실', '#ffffff', '#1f6f69', 1536, 192));
@@ -160,11 +162,26 @@ export class KoatView {
     }
     else { g.audio.play('deny'); g.player.unico.playAction('think', 1.2); }
     if (r.newStamp) { g.onEvent('koatstamp', 1); g.onEvent('koatall', this.book.count); }
+    if (r.passed) r.card = this.tech.unlockNext(id); // 통과할 때마다 그 본부 기술 카드 한 장 (결과 창이 알려 줌)
     return r;
   }
 
-  toJSON() { return this.book.toJSON(); }
-  load(d) { this.book.load(d); }
+  /** 기술 카드 하나를 엶 (드론 방제 미니게임 등) → 새로 열렸으면 카드, 알림 */
+  unlockTech(id) {
+    const c = this.tech.unlock(id);
+    if (c) this.game.ui.toast(`🔬 기술 카드 「${c.icon} ${c.name}」 획득! KOAT 체험관 안내데스크의 농업기술 도감에서 퀴즈를 풀어 보세요`, { type: 'reward', key: 'techcard' });
+    return c;
+  }
+  /** 퀴즈 답하기: 처음 맞히면 코인·경험치 → 답 결과 */
+  answerTech(id, pick) {
+    const g = this.game, r = this.tech.answer(id, pick);
+    if (r?.reward) { g.economy.earn(r.reward.money); g.addXp?.(r.reward.xp, { float: false }); g.audio.play('coin'); g.saveTimer = Math.max(g.saveTimer || 0, 9); }
+    else if (r && !r.ok) g.audio.play('deny', 0.6);
+    return r;
+  }
+
+  toJSON() { return { ...this.book.toJSON(), tech: this.tech.toJSON() }; } // 예전 저장(스탬프만)과 같은 칸에 기술 도감을 더함
+  load(d) { this.book.load(d); this.tech.load(d?.tech); }
 }
 
 const OUTFIT = {

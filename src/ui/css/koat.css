@@ -127,3 +127,30 @@
   .koat-belt { height: 132px; }
   .koat-belt .seed { width: 40px; height: 40px; font-size: 24px; }
 }
+/* 농업기술 도감 (koat_ui openTechBook): 본부별 3칸, 잠긴 칸은 흐리게, 카드 보기는 설명 + 3지선다 */
+.techbook .tb-div { margin: 12px 0 6px; font-size: 15px; color: var(--brown); }
+.tb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tb-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; background: #fff; color: var(--brown); border: 3px solid var(--div, #30b6aa); box-shadow: none; text-align: center; min-height: 92px; }
+.tb-cell .tb-ic { font-size: 28px; line-height: 1.1; }
+.tb-cell b { font-size: 14px; line-height: 1.25; word-break: keep-all; }
+.tb-cell small { font-size: 12px; color: #7d6a55; }
+.tb-cell.locked { background: #f1ece3; border-color: #d9cfbf; cursor: default; }
+.tb-cell.done { background: #ecf8f5; }
+.tb-card { border: 3px solid var(--div, #30b6aa); border-radius: 18px; padding: 12px 14px; background: #fff; margin-top: 8px; }
+.tb-head { display: flex; align-items: center; gap: 10px; }
+.tb-head .tb-ic { font-size: 36px; line-height: 1; }
+.tb-head b { display: block; font-size: 18px; }
+.tb-head small { display: block; font-size: 13px; color: #7d6a55; }
+.tb-head .tb-ok { margin-left: auto; font-size: 14px; color: var(--teal-t, #17736b); }
+.tb-desc { font-size: 15px; line-height: 1.55; margin: 10px 0; color: var(--brown); }
+.tb-q { font-weight: 700; margin: 8px 0 6px; color: var(--brown); }
+.tb-opt { display: block; width: 100%; text-align: left; margin: 5px 0; padding: 10px 12px; min-height: 44px; font-size: 15px; color: var(--brown); background: var(--cream, #fff8ea); border: 2px solid #e6dccb; box-shadow: none; }
+.tb-opt.right { border-color: #2f9e8f; background: #e2f6f1; }
+.tb-opt.right::after { content: ' ⭕'; }
+.tb-opt.wrong { border-color: #d9534f; background: #fdeceb; }
+.tb-opt.wrong::after { content: ' ❌'; }
+.tb-fb { min-height: 1.4em; margin: 6px 0; font-weight: 700; color: var(--brown); }
+.tb-back { margin-top: 4px; }
+.koat-techgot { display: block; width: 100%; margin: 6px 0; color: var(--teal-t, #17736b); }
+.koat-techbtn small { display: block; font-size: 13px; font-weight: 400; }
+@media (max-width: 600px) { .tb-grid { gap: 6px; } .tb-cell b { font-size: 13px; } }

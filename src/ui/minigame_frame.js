@@ -22,6 +22,7 @@ export const GRADE = ['아쉬워요', '좋아요!', '훌륭해요!', '완벽해�
 export const MINIGAMES = [
   { id: 'thresh', icon: '⚙️', title: '탈곡', unit: '%', th: [40, 70, 90] },
   { id: 'smart', icon: '📱', title: '스마트팜 환경 제어', unit: '점', th: [50, 70, 90] },
+  { id: 'drone', icon: '🚁', title: '드론 방제', unit: '점', th: [100, 200, 320] }, // sim/drone.js DRONE_STARS 와 같게 (tests/drone.test.js)
   { id: 'herd', icon: '🐑', title: '양 몰이', unit: '마리', th: [3, 5, 6] },
   { id: 'egg', icon: '🥚', title: '달걀 받기', unit: '점', th: [15, 30, 45] },
   { id: 'fest', icon: '🎪', title: '축제 놀이 (계절마다 달라요)', unit: '점', th: [15, 30, 45] }, // 달걀 받기 규칙에 계절 그림 (sim/festival.js)

@@ -4,6 +4,8 @@ import {
   makeInspectRound, makeCarbonRound, scoreRun, scoreConveyor, makeConveyor,
 } from '../game/sim/koat.js';
 import { touchUI } from '../game/input.js';
+import { TECH_CARDS, TECH_BY_ID, TECH_COMPLETE } from '../game/sim/techbook.js';
+import { DECOR_BY_ID } from '../game/sim/decor.js';
 import { reward } from '../game/reward.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -75,6 +77,11 @@ export function installKoatUI(UI) {
     p.append(st);
     const meta = h('div', 'koat-meta', r.passed ? (r.newStamp ? `🎉 ${d.name} 스탬프 획득! (${g.koat.book.count}/${DIVISIONS.length})` : '👍 통과!') : `조금만 더! ${PASS_SCORE}점 이상이면 스탬프를 받아요`);
     p.append(meta);
+    if (r.card) {
+      const tc = h('button', 'ghost koat-techgot', `🔬 기술 카드 「${r.card.icon} ${r.card.name}」 획득! 퀴즈 풀러 가기 →`);
+      tc.onclick = () => this.openTechBook(r.card.id);
+      p.append(tc);
+    }
     if (lines.length) p.append(h('div', 'rows koat-review', lines.map((t) => `<div class="row">${t}</div>`).join('')));
     const row = h('div', 'koat-btns');
     const again = h('button', 'ghost', '🔁 다시 하기'); again.onclick = () => this.startKoatGame(d);
@@ -391,6 +398,10 @@ export function installKoatUI(UI) {
       grid.append(cell);
     }
     p.append(grid);
+    const T = g.koat.tech;
+    const tb = h('button', 'gold koat-go koat-techbtn', `🔬 농업기술 도감 <small>카드 ${T.openCount}/${TECH_CARDS.length} · 익힘 ${T.masterCount}</small>`);
+    tb.onclick = () => this.openTechBook();
+    p.append(tb);
     p.append(h('div', 'koat-meta', `스탬프 ${book.count}/${DIVISIONS.length} · 모두 모으면 ${TOUR_REWARD.money}🪙 + ${TOUR_REWARD.xp}XP + 칭호 “${TOUR_REWARD.title}”`));
     if (book.complete) {
       const b = h('button', 'gold koat-go', book.rewarded ? `🏅 ${TOUR_REWARD.title}` : '🎁 투어 완주 보상 받기');
@@ -412,5 +423,84 @@ export function installKoatUI(UI) {
     }
     const go = h('div', 'koat-meta', `💡 ${touchUI() ? '부스를 누르면 걸어가서' : '부스 앞에서 E 를 누르거나 부스를 클릭하면'} 체험이 시작돼요. 출처: koat.or.kr 조직도·주요사업`);
     p.append(go);
+  };
+
+  // ---------------------------------------------------------- 농업기술 도감: 본부별 카드 3장, 열린 카드는 설명 + 퀴즈
+  /** focus: 이 카드를 펼친 채로 엶 */
+  UI.prototype.openTechBook = function (focus = null) {
+    const g = this.game, T = g.koat.tech;
+    const p = this.openPanel('🔬 농업기술 도감');
+    p.classList.add('koat', 'techbook'); p.style.setProperty('--div', '#30b6aa');
+    let cur = focus && T.isOpen(focus) ? focus : null;
+    const render = () => {
+      p.querySelectorAll('.tb-body').forEach((e) => e.remove());
+      const body = h('div', 'tb-body');
+      body.append(h('div', 'koat-meta', `카드 ${T.openCount}/${TECH_CARDS.length} · 익힘 ${T.masterCount}/${TECH_CARDS.length} — 부스 체험을 통과할 때마다 그 본부 카드가 한 장씩 열려요. 퀴즈를 맞히면 익힘! 처음 맞히면 40🪙`));
+      if (cur) {
+        const c = TECH_BY_ID[cur], d = DIVISIONS.find((x) => x.id === c.div);
+        const card = h('div', 'tb-card');
+        card.style.setProperty('--div', hex(d.color));
+        card.append(h('div', 'tb-head', `<span class="tb-ic" aria-hidden="true">${c.icon}</span><span><b>${c.name}</b><small>${d.emoji} ${d.name}</small></span>${T.isMastered(cur) ? '<span class="tb-ok">✅ 익힘</span>' : ''}`));
+        card.append(h('p', 'tb-desc', c.desc));
+        const q = h('div', 'tb-quiz');
+        q.append(h('p', 'tb-q', `❓ ${c.quiz.q}`));
+        const fb = h('p', 'tb-fb'); fb.setAttribute('aria-live', 'polite');
+        c.quiz.options.forEach((o, i) => {
+          const b = h('button', 'ghost tb-opt', `${'①②③'[i]} ${o}`);
+          if (T.isMastered(cur) && i === c.quiz.answer) b.classList.add('right');
+          b.onclick = () => {
+            const r = g.koat.answerTech(cur, i);
+            if (!r) return;
+            if (r.ok) {
+              b.classList.add('right');
+              fb.textContent = r.first ? `⭕ 정답! +${r.reward.money}🪙 +${r.reward.xp}XP` : '⭕ 정답!';
+              if (r.first) { reward(g, 1, { sound: null }); setTimeout(render, 900); }
+            } else { b.classList.add('wrong'); fb.textContent = '❌ 아쉬워요. 설명을 다시 읽고 골라 보세요'; }
+          };
+          q.append(b);
+        });
+        q.append(fb);
+        card.append(q);
+        const back = h('button', 'ghost tb-back', '← 카드 목록');
+        back.onclick = () => { cur = null; render(); };
+        card.append(back);
+        body.append(card);
+      } else {
+        for (const d of DIVISIONS) {
+          body.append(h('h3', 'tb-div', `${d.emoji} ${d.name}`));
+          const row = h('div', 'tb-grid');
+          for (const c of TECH_CARDS.filter((x) => x.div === d.id)) {
+            const open = T.isOpen(c.id), done = T.isMastered(c.id);
+            const b = h('button', `tb-cell${open ? '' : ' locked'}${done ? ' done' : ''}`, open
+              ? `<span class="tb-ic" aria-hidden="true">${c.icon}</span><b>${c.name}</b><small>${done ? '✅ 익힘' : '❓ 퀴즈'}</small>`
+              : `<span class="tb-ic" aria-hidden="true">🔒</span><b>???</b><small>${c.id === 'drone' ? '부스 통과 · 드론 방제 ★1' : '부스 체험 통과'}</small>`);
+            b.style.setProperty('--div', hex(d.color));
+            if (open) b.onclick = () => { cur = c.id; render(); };
+            else b.setAttribute('aria-disabled', 'true');
+            row.append(b);
+          }
+          body.append(row);
+        }
+        if (T.complete) {
+          const dn = DECOR_BY_ID[TECH_COMPLETE.decor];
+          const b = h('button', 'gold koat-go', T.rewarded ? '🏅 농업기술 도감 완성!' : `🎁 도감 완성 보상 받기 (${TECH_COMPLETE.money}🪙 + ${dn.icon} ${dn.name})`);
+          b.disabled = T.rewarded;
+          b.onclick = () => {
+            const r = T.claim();
+            if (!r) return;
+            g.economy.earn(r.money);
+            g.addXp?.(r.xp, { float: false });
+            g.decor?.sim?.give?.(r.decor, 1);
+            reward(g, 3);
+            this.toast(`🔬 농업기술 도감 완성! +${r.money}🪙 +${r.xp}XP · ${dn.icon} ${dn.name} (꾸미기 보관함)`);
+            g.saveTimer = Math.max(g.saveTimer || 0, 9);
+            render();
+          };
+          body.append(b);
+        }
+      }
+      p.append(body);
+    };
+    render();
   };
 }

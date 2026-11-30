@@ -1,6 +1,8 @@
 import { SmartFarmSim, SMART_TIME } from '../sim/smartfarm.js';
 import { LAYOUT } from '../world.js';
 import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
+import { DRONE_STARS, DRONE_TIME, SPREAD_AFTER } from '../sim/drone.js';
+import { h } from '../../ui/dom.js';
 
 /** 스마트팜: 센서 폴 근처에서 환경제어 미니게임 */
 export class SmartFarmView {
@@ -26,9 +28,50 @@ export class SmartFarmView {
     const S = LAYOUT.sensor;
     const ds = Math.hypot(S.x - playerPos.x, S.z - playerPos.z);
     if (ds < 3) {
-      return { d: ds, label: '스마트팜 환경 제어 (미니게임)', key: 'smart', onInteract: () => this.begin() };
+      return { d: ds, label: '스마트팜 미니게임 (환경 제어 · 드론 방제)', key: 'smart', onInteract: () => this.choose() };
     }
     return null;
+  }
+
+  /** 센서 앞: 두 미니게임 중 고르기 */
+  choose() {
+    const g = this.game, p = g.ui.openPanel('🌡️ 스마트팜 미니게임');
+    p.classList.add('sf-choose');
+    const pick = (ic, name, desc, fn) => {
+      const b = h('button', 'sf-pick', `<span class="ic" aria-hidden="true">${ic}</span><span><b>${name}</b><small>${desc}</small></span>`);
+      b.onclick = () => { g.ui.closePanel(false); fn(); };
+      return b;
+    };
+    p.append(pick('📱', '환경 제어', '온도·습도·CO₂ 를 초록 범위에 맞추기', () => this.begin()),
+      pick('🚁', '드론 방제', '드론으로 병해충만 골라 약 뿌리기', () => this.droneIntro()));
+  }
+
+  /** 드론 방제: 시작 카드 → 3·2·1 → 게임 (코드는 처음 할 때 받음) → 결과 */
+  droneIntro() {
+    mgIntro(this.game, {
+      id: 'drone', icon: '🚁', title: '드론 방제', unit: '점', th: DRONE_STARS,
+      rules: [['🐛', `${DRONE_TIME}초 동안 밭에 생기는 병해충 칸으로 날아가 약을 뿌려 고쳐요 (빨리 고치면 보너스)`],
+        ['⏱️', `그대로 두면 ${SPREAD_AFTER}초 뒤 옆 칸으로 번져요 — 고리가 빨개지면 급해요!`],
+        ['💧', '깨끗한 칸에 뿌리면 약 낭비로 감점 · 약통이 비면 충전대(H)에 내려앉아 채워요']],
+      controls: ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스', '터치: 끌어서 이동 + 💧 단추'],
+      onStart: () => this.drone(),
+    });
+  }
+
+  async drone() {
+    const g = this.game;
+    const { playDrone } = await import('../../ui/minigames/drone_spray.js');
+    const r = await playDrone(g);
+    if (!r.over) return;
+    g.economy.earn(r.coins);
+    g.audio.play('coin');
+    g.onEvent?.('drone', r.score);
+    if (r.score >= DRONE_STARS[0]) g.koat?.unlockTech?.('drone'); // 별 1개 이상: KOAT 농업기술 도감 '드론 방제' 카드
+    mgResult(g, {
+      id: 'drone', icon: '🚁', title: '드론 방제 결과', score: r.score, unit: '점', th: DRONE_STARS,
+      lines: [`🐛 고친 칸 ${r.cured} · 번진 칸 ${r.spreads} · 약 낭비 ${r.wasted}번`, `🪙 +${r.coins}`],
+      onRetry: () => this.droneIntro(),
+    });
   }
 
   begin() {
