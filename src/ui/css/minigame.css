@@ -181,3 +181,6 @@
 .sf-choose .sf-pick .ic { font-size: 32px; line-height: 1; }
 .sf-choose .sf-pick b { display: block; font-size: 18px; }
 .sf-choose .sf-pick small { display: block; font-size: 14px; color: #7d6a55; }
+/* 드론 방제 세로 판 (폰 세로): 470×700 캔버스, 아래 뿌리기 단추 자리(약 100px)를 빼고 화면 높이에 맞춤 */
+.drone-wrap.portrait .mg-box { width: min(96vw, 470px, calc((100vh - 150px) * 470 / 700)); width: min(96vw, 470px, calc((100dvh - 150px) * 470 / 700)); }
+.drone-wrap.portrait .mg-close { top: 64px; }

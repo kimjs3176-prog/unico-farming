@@ -11,19 +11,25 @@ import { mgTick } from '../minigame_frame.js';
  */
 export function playDrone(game) {
   return new Promise((resolve) => {
-    const W = 720, H = 460, TS = 64, OX = 36, OY = 96; // 캔버스 · 칸 크기 · 밭 왼쪽 위
+    // 세로 화면(폰)은 밭을 세로로 세워 크게 그림 (화면 x = 밭 y, 화면 y = 밭 x). 규칙(sim)은 그대로
+    const P = innerHeight > innerWidth * 1.1;
+    const W = P ? 470 : 720, H = P ? 700 : 460, TS = P ? 60 : 64, OX = P ? 85 : 36, OY = P ? 84 : 96; // 캔버스 · 칸 크기 · 밭 왼쪽 위
+    const FW = (P ? ROWS : COLS) * TS, FH = (P ? COLS : ROWS) * TS; // 화면에서 밭 너비·높이
     const T = touchUI();
     const sim = new DroneSim();
     const wrap = document.createElement('div');
-    wrap.className = 'mg-wrap drone-wrap';
-    wrap.innerHTML = `<div class="mg-box"><canvas width="${W}" height="${H}" aria-label="드론 방제 밭"></canvas><button class="mg-close" aria-label="그만하기">✕</button></div>${T ? '<button class="pad-btn drone-spray" aria-label="약 뿌리기 (누르고 있기)">💧<small>꾹 눌러 뿌리기</small></button>' : ''}`;
+    wrap.className = `mg-wrap drone-wrap${P ? ' portrait' : ''}`;
+    wrap.innerHTML = `<div class="mg-box"><canvas width="${W}" height="${H}" aria-label="드론 방제 밭"></canvas><button class="mg-close" aria-label="그만하기">✕</button></div>${T ? '<button class="pad-btn drone-spray" aria-label="약 뿌리기 (누르고 있기)">💧<small>뿌리기</small></button>' : ''}`;
     document.getElementById('ui').append(wrap);
     const cv = wrap.querySelector('canvas'), c = cv.getContext('2d');
     game.player.frozen = true;
     const keys = new Set(), fx = [], mist = [], tickRef = {};
     let raf = 0, last = performance.now(), spin = 0, emptyT = 0, closed = false, over = false;
 
-    const toField = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) * (W / r.width) - OX) / TS, y: ((e.clientY - r.top) * (H / r.height) - OY) / TS }; };
+    const toField = (e) => {
+      const r = cv.getBoundingClientRect(), sx = ((e.clientX - r.left) * (W / r.width) - OX) / TS, sy = ((e.clientY - r.top) * (H / r.height) - OY) / TS;
+      return P ? { x: sy, y: sx } : { x: sx, y: sy };
+    };
     let mouseSpray = false, btnSpray = false, keySpray = false;
     const spraySync = () => sim.setSpray(mouseSpray || btnSpray || keySpray);
     cv.addEventListener('pointermove', (e) => { const p = toField(e); sim.setTarget(p.x, p.y); });
@@ -45,30 +51,30 @@ export function playDrone(game) {
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
     wrap.querySelector('.mg-close').onclick = () => finish();
 
-    const X = (x) => OX + x * TS, Y = (y) => OY + y * TS;
+    const X = (x, y) => OX + (P ? y : x) * TS, Y = (x, y) => OY + (P ? x : y) * TS; // 밭 좌표 → 화면
     function step(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!over) {
         // 키보드: 목표를 드론 앞쪽으로 밀어 줌 (손을 떼면 그 자리에 멈춤)
         if (keys.size) {
           let dx = 0, dy = 0;
-          for (const k of keys) { dx += MOVE[k][0]; dy += MOVE[k][1]; }
+          for (const k of keys) { dx += MOVE[k][P ? 1 : 0]; dy += MOVE[k][P ? 0 : 1]; } // 세로 화면: 화면 위·아래 = 밭 x
           const n = Math.hypot(dx, dy) || 1;
           sim.setTarget(sim.drone.x + (dx / n) * 1.2, sim.drone.y + (dy / n) * 1.2);
         }
         if (sim.tick(dt)) { over = true; game.audio.play('win'); setTimeout(finish, 900); }
         mgTick(game, sim.left, tickRef);
         for (const e of sim.events) {
-          if (e.type === 'cure') { burst(X(e.x), Y(e.y), '#7fe0c9', 12); text(X(e.x), Y(e.y) - 18, `+${e.pts}`, '#1d7f74'); game.audio.play('catch', 1, { freq: 1180, dur: 0.12 }); }
-          else if (e.type === 'spread') { burst(X(e.x), Y(e.y), '#b5763a', 10); text(X(e.x), Y(e.y) - 18, `${e.pts} 번졌어요`, '#b5452f'); game.audio.play('deny', 0.6); }
-          else if (e.type === 'waste') text(X(e.x), Y(e.y) - 10, '약 낭비', '#a07e5c');
+          if (e.type === 'cure') { burst(X(e.x, e.y), Y(e.x, e.y), '#7fe0c9', 12); text(X(e.x, e.y), Y(e.x, e.y) - 18, `+${e.pts}`, '#1d7f74'); game.audio.play('catch', 1, { freq: 1180, dur: 0.12 }); }
+          else if (e.type === 'spread') { burst(X(e.x, e.y), Y(e.x, e.y), '#b5763a', 10); text(X(e.x, e.y), Y(e.x, e.y) - 18, `${e.pts} 번졌어요`, '#b5452f'); game.audio.play('deny', 0.6); }
+          else if (e.type === 'waste') text(X(e.x, e.y), Y(e.x, e.y) - 10, '약 낭비', '#a07e5c');
           else if (e.type === 'empty' && emptyT <= 0) { emptyT = 1.5; game.audio.play('deny', 0.5); }
         }
         sim.events.length = 0;
         emptyT -= dt;
       }
       spin += dt * 40;
-      if (sim.spray && sim.tank > 0) for (let i = 0; i < 3; i++) mist.push({ x: X(sim.drone.x) + (Math.random() - 0.5) * 26, y: Y(sim.drone.y) + 6, vy: 40 + Math.random() * 40, life: 0.45 });
+      if (sim.spray && sim.tank > 0) for (let i = 0; i < 3; i++) mist.push({ x: X(sim.drone.x, sim.drone.y) + (Math.random() - 0.5) * 26, y: Y(sim.drone.x, sim.drone.y) + 6, vy: 40 + Math.random() * 40, life: 0.45 });
       for (const m of mist) { m.y += m.vy * dt; m.life -= dt; }
       for (let i = mist.length - 1; i >= 0; i--) if (mist[i].life <= 0) mist.splice(i, 1);
       for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 200 * dt * (f.txt ? 0 : 1); f.life -= dt; }
@@ -83,10 +89,10 @@ export function playDrone(game) {
       // 배경: 논두렁·흙길
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#cfe9b0'); g.addColorStop(1, '#a9d28a');
       c.fillStyle = g; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#c9a46e'; c.fillRect(OX - 8, OY - 8, COLS * TS + 16, ROWS * TS + 16);
+      c.fillStyle = '#c9a46e'; c.fillRect(OX - 8, OY - 8, FW + 16, FH + 16);
       // 칸: 작물 줄 + 해충
       for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) {
-        const t = sim.tile(cx, cy), x = X(cx), y = Y(cy);
+        const t = sim.tile(cx, cy), x = X(cx, cy), y = Y(cx, cy);
         c.fillStyle = (cx + cy) % 2 ? '#7cc061' : '#86c96a'; c.fillRect(x + 1, y + 1, TS - 2, TS - 2);
         c.strokeStyle = 'rgba(40,90,30,0.35)'; c.lineWidth = 3;
         for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x + 10, y + 14 + k * 18); c.lineTo(x + TS - 10, y + 14 + k * 18); c.stroke(); }
@@ -102,15 +108,15 @@ export function playDrone(game) {
       }
       c.textBaseline = 'alphabetic';
       // 충전대
-      c.fillStyle = '#5b6b7a'; c.beginPath(); c.arc(X(PAD.x), Y(PAD.y), PAD.r * TS, 0, 7); c.fill();
-      c.fillStyle = '#f2c14e'; c.font = "30px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'center'; c.fillText('H', X(PAD.x), Y(PAD.y) + 11);
-      c.fillStyle = '#4a3b2a'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.fillText('충전대', X(PAD.x), Y(PAD.y) + PAD.r * TS + 18);
+      c.fillStyle = '#5b6b7a'; c.beginPath(); c.arc(X(PAD.x, PAD.y), Y(PAD.x, PAD.y), PAD.r * TS, 0, 7); c.fill();
+      c.fillStyle = '#f2c14e'; c.font = "30px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'center'; c.fillText('H', X(PAD.x, PAD.y), Y(PAD.x, PAD.y) + 11);
+      c.fillStyle = '#4a3b2a'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.fillText('충전대', X(PAD.x, PAD.y), Y(PAD.x, PAD.y) + PAD.r * TS + 18);
       // 약 안개
       c.fillStyle = 'rgba(190,240,255,0.55)';
       for (const m of mist) { c.globalAlpha = Math.max(0, m.life * 2); c.beginPath(); c.arc(m.x, m.y, 5, 0, 7); c.fill(); }
       c.globalAlpha = 1;
       // 드론 (위에서 본 모습) + 그림자
-      const dx = X(sim.drone.x), dy = Y(sim.drone.y);
+      const dx = X(sim.drone.x, sim.drone.y), dy = Y(sim.drone.x, sim.drone.y);
       c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.ellipse(dx + 10, dy + 16, 26, 12, 0, 0, 7); c.fill();
       c.strokeStyle = '#3d4a57'; c.lineWidth = 5;
       for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -128,19 +134,20 @@ export function playDrone(game) {
       }
       c.globalAlpha = 1;
       // 위 HUD: 점수 · 남은 시간 · 약통
-      c.fillStyle = 'rgba(255,250,240,0.94)'; c.beginPath(); c.roundRect(14, 14, 200, 46, 14); c.fill();
-      c.fillStyle = '#6b4a2e'; c.font = "22px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'left'; c.fillText(`🚁 ${sim.score}점`, 28, 45);
-      const left = sim.left;
-      c.fillStyle = 'rgba(255,250,240,0.94)'; c.beginPath(); c.roundRect(226, 14, 220, 46, 14); c.fill();
-      c.fillStyle = '#e8d6b8'; c.fillRect(240, 32, 140, 12); c.fillStyle = left < 10 ? '#e8495a' : '#30b6aa'; c.fillRect(240, 32, 140 * left / DRONE_TIME, 12);
-      c.fillStyle = '#6b4a2e'; c.textAlign = 'right'; c.fillText(`${Math.ceil(left)}초`, 436, 45);
-      const low = sim.tank < 20;
-      c.fillStyle = 'rgba(255,250,240,0.94)'; c.beginPath(); c.roundRect(458, 14, 190, 46, 14); c.fill();
-      c.fillStyle = '#e8d6b8'; c.fillRect(472, 32, 100, 12); c.fillStyle = low ? '#e8495a' : '#4a90d9'; c.fillRect(472, 32, 100 * sim.tank / TANK, 12);
-      c.fillStyle = low ? '#b5452f' : '#6b4a2e'; c.textAlign = 'left'; c.font = "17px 'Unico Coin', Jua, sans-serif"; c.fillText(low ? '충전대로!' : '💧 약통', 578, 43);
+      // 칸: [점수] [남은 시간] [약통] — 가로 판은 넓게, 세로 판은 좁게
+      const [b1, b2, b3] = P ? [[10, 140], [156, 170], [332, 128]] : [[14, 200], [226, 220], [458, 190]], HY = P ? 12 : 14, fs = P ? 20 : 22;
+      const box = ([x, w]) => { c.fillStyle = 'rgba(255,250,240,0.94)'; c.beginPath(); c.roundRect(x, HY, w, 46, 14); c.fill(); };
+      box(b1); c.fillStyle = '#6b4a2e'; c.font = `${fs}px 'Unico Coin', Jua, sans-serif`; c.textAlign = 'left'; c.fillText(`🚁 ${sim.score}점`, b1[0] + 12, HY + 31);
+      const left = sim.left, tw = b2[1] - 80;
+      box(b2); c.fillStyle = '#e8d6b8'; c.fillRect(b2[0] + 12, HY + 18, tw, 12); c.fillStyle = left < 10 ? '#e8495a' : '#30b6aa'; c.fillRect(b2[0] + 12, HY + 18, tw * left / DRONE_TIME, 12);
+      c.fillStyle = '#6b4a2e'; c.textAlign = 'right'; c.fillText(`${Math.ceil(left)}초`, b2[0] + b2[1] - 10, HY + 31);
+      const low = sim.tank < 20, kw = b3[1] - (P ? 58 : 90);
+      box(b3); c.fillStyle = '#e8d6b8'; c.fillRect(b3[0] + 12, HY + 18, kw, 12); c.fillStyle = low ? '#e8495a' : '#4a90d9'; c.fillRect(b3[0] + 12, HY + 18, kw * sim.tank / TANK, 12);
+      c.fillStyle = low ? '#b5452f' : '#6b4a2e'; c.textAlign = 'left'; c.font = `${P ? 16 : 17}px 'Unico Coin', Jua, sans-serif`;
+      c.fillText(low ? (P ? '충전!' : '충전대로!') : (P ? '💧' : '💧 약통'), b3[0] + kw + 18, HY + 29);
       // 아래 안내
       c.fillStyle = 'rgba(60,40,20,0.75)'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'center';
-      c.fillText(T ? '밭을 끌어 이동 · 아래 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
+      c.fillText(P ? '밭을 끌어 이동 · 💧 누르는 동안 뿌리기' : T ? '밭을 끌어 이동 · 아래 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
         : '마우스로 이동·꾹 눌러 뿌리기 · 방향키+스페이스 · 빈 약통은 H 에서 충전', W / 2, H - 14);
     }
 
