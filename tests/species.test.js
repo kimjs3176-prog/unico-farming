@@ -441,6 +441,30 @@ test('만세: 주민은 손이 머리 타원 밖 옆으로 (V 실루엣, 머리�
   }
 });
 
+test('번쩍 들기(lift)·손 흔들기(wave): 주민은 손이 머리 타원 밖 (볼에 손을 댄 \'으쓱\'·머리 뒤에 숨은 손이 되지 않게)', () => {
+  const cam = camAt(6), hc = new THREE.Vector3(), h = new THREE.Vector3();
+  for (const [pose, arms, t1] of [['lift', [0, 1], 0.5], ['wave', [1], 0.5]]) {
+    for (const sp of SPECIES_IDS) {
+      const u = new Unico(null, { species: sp });
+      u.playAction(pose, 3);
+      let worst = 9;
+      for (let t = 0; t < t1 + 0.6; t += 1 / 30) {
+        u.update(1 / 30, cam);
+        if (t < t1) continue; // 자세가 잡힌 뒤 (흔들기는 한 번 왕복하는 동안 가장 가까운 순간)
+        u.root.updateMatrixWorld(true);
+        const R = BIN[sp].full.meta.head, k = u.scale;
+        u.headG.getWorldPosition(hc).add(new THREE.Vector3(...R.c).multiplyScalar(k));
+        for (const i of arms) {
+          const sx = i === 0 ? -1 : 1;
+          u.arms[i].localToWorld(h.set(...armOut([sx * 0.16, -0.34, 0.045], sx)));
+          worst = Math.min(worst, Math.hypot((h.x - hc.x) / (R.r[0] * k), (h.y - hc.y) / (R.r[1] * k), (h.z - hc.z) / (R.r[2] * k)));
+        }
+      }
+      assert.ok(worst > 1.25, `${pose} ${sp}: 손이 머리 가까이 (${worst.toFixed(2)})`);
+    }
+  }
+});
+
 test('템플릿 미리 만들기: 닉네임 고르는 동안 한 번에 하나씩 (한가할 때), 두 번째는 할 일 없음', async () => {
   let n = 0;
   await prebuildTemplates(async () => { n++; });
@@ -545,4 +569,21 @@ test('시선: 옆 3m 대상을 1초 보면 고개가 그쪽으로 (몸은 그대
   u.lookTarget = null;
   for (let i = 0; i < 90; i++) u.update(1 / 60, camAt(6));
   assert.ok(Math.abs(u.lookYawApplied) < 0.05, `돌아옴 ${u.lookYawApplied}`);
+});
+
+test('손 인사: 카메라 쪽 팔로 흔듦 (먼 쪽 팔은 큰 머리 뒤로 숨음)', () => {
+  const h = new THREE.Vector3();
+  for (const camX of [-6, 6]) {
+    // 준비: 캐릭터는 +z(카메라 쪽)를 보고, 카메라는 옆으로 비껴 3/4 구도
+    const cam = new THREE.PerspectiveCamera(); cam.position.set(camX, 1.4, 6);
+    const u = new Unico(null, { species: 'cat' });
+    // 실행
+    u.playAction('wave', 3);
+    for (let t = 0; t < 0.6; t += 1 / 30) u.update(1 / 30, cam);
+    u.root.updateMatrixWorld(true);
+    // 확인: 위로 든 손(어깨보다 높은 손)이 카메라 쪽
+    const hands = u.arms.map((arm, i) => { const sx = i === 0 ? -1 : 1; arm.localToWorld(h.set(...armOut([sx * 0.16, -0.34, 0.045], sx))); return { x: h.x, y: h.y }; });
+    const up = hands[0].y > hands[1].y ? hands[0] : hands[1];
+    assert.ok(Math.sign(up.x) === Math.sign(camX), `카메라 x ${camX}: 든 손 x ${up.x.toFixed(2)}`);
+  }
 });

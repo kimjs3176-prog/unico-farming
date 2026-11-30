@@ -1806,6 +1806,12 @@ export class Unico {
     const low = charQ() === 'low';
     if (camera) {
       d = camera.position.distanceTo(this.group.position);
+      // 손 인사: 시작할 때 카메라 쪽 팔로 고름 (먼 쪽 팔은 큰 머리 뒤로 숨어 목을 긁는 것처럼 보였음)
+      if (this.action === 'wave' && this._waveFor !== this.actionUntil) {
+        this._waveFor = this.actionUntil;
+        const dx = camera.position.x - this.group.position.x, dz = camera.position.z - this.group.position.z;
+        this._waveL = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw) < 0; // 몸 기준 왼쪽(−x)에 카메라
+      }
       const hero = !!this.labelAlways;
       // 거리별 표현: 15m 넘으면 저해상도 몸, 24m 넘으면 그림자 끔, 40m 넘으면 얼굴 부품 생략 (경계에서 깜빡이지 않게 여유)
       // 낮음: 내 캐릭터가 아니면 9m 넘으면 저해상도 몸 (대화 구도 7m 안팎은 원본), 실제 그림자 대신 바닥 그림자만
@@ -2108,8 +2114,8 @@ export class Unico {
           break;
         }
         case 'wave': { // 손 흔들기
-          if (sp) { AR.rotation.set(-0.45, 0, 1.9 + Math.sin(a * 12) * 0.16); headRoll = -0.12; headPitch = -0.1; } // 주민 동물: 어깨보다 늘 높이 (머리 안 뚫는 한계 안)
-          else if (bp) { AR.rotation.set(-0.55, 0, 1.75 + Math.sin(a * 12) * 0.3); headRoll = -0.12; headPitch = -0.1; } // 머리 옆에서 손 흔들기
+          if (sp) { const L = this._waveL, s = L ? -1 : 1; (L ? AL : AR).rotation.set(-0.45, 0, s * (1.68 + Math.sin(a * 12) * 0.12)); headRoll = -0.12 * s; headPitch = -0.1; } // 주민 동물: 어깨보다 늘 높이, 손은 머리 옆 바깥 (1.9 는 3/4 각도에서 손이 머리 뒤로 숨었음)
+          else if (bp) { const L = this._waveL, s = L ? -1 : 1; (L ? AL : AR).rotation.set(-0.55, 0, s * (1.65 + Math.sin(a * 12) * 0.15)); headRoll = -0.12 * s; headPitch = -0.1; } // 머리 옆에서 손 흔들기 (1.75±0.3 은 손이 머리 뒤로 숨었음)
           else {
             bodyPitch = -0.38; bodyY += 0.12;
             legs[1].rotation.x = -1.4 + Math.sin(a * 12) * 0.35;
@@ -2224,7 +2230,7 @@ export class Unico {
         }
         case 'lift': { // 낚은 물고기를 머리 위로 번쩍
           bodyY += Math.abs(Math.sin(a * 6)) * 0.05; headPitch = -0.3;
-          if (bp) { AR.rotation.set(-0.4, 0, 2.2); AL.rotation.set(-0.4, 0, -2.2); }
+          if (bp) { AR.rotation.set(-0.2, 0, 1.75); AL.rotation.set(-0.2, 0, -1.75); } // 넓은 V: 손이 머리 타원 밖 (2.2 는 손이 볼에 붙어 '으쓱'처럼 보였음, tests/species.test.js)
           break;
         }
         // ---- 주민 동물 대기 동작 (머리 위 아이콘 없음) ----
