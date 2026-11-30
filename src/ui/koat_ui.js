@@ -5,6 +5,7 @@ import {
 } from '../game/sim/koat.js';
 import { touchUI } from '../game/input.js';
 import { TECH_CARDS, TECH_BY_ID, TECH_COMPLETE } from '../game/sim/techbook.js';
+import { TECH_TEXT } from '../game/sim/techbook_text.js';
 import { DECOR_BY_ID } from '../game/sim/decor.js';
 import { reward } from '../game/reward.js';
 
@@ -437,17 +438,17 @@ export function installKoatUI(UI) {
       const body = h('div', 'tb-body');
       body.append(h('div', 'koat-meta', `카드 ${T.openCount}/${TECH_CARDS.length} · 익힘 ${T.masterCount}/${TECH_CARDS.length} — 부스 체험을 통과할 때마다 그 본부 카드가 한 장씩 열려요. 퀴즈를 맞히면 익힘! 처음 맞히면 40🪙`));
       if (cur) {
-        const c = TECH_BY_ID[cur], d = DIVISIONS.find((x) => x.id === c.div);
+        const c = TECH_BY_ID[cur], tx = TECH_TEXT[cur], d = DIVISIONS.find((x) => x.id === c.div);
         const card = h('div', 'tb-card');
         card.style.setProperty('--div', hex(d.color));
         card.append(h('div', 'tb-head', `<span class="tb-ic" aria-hidden="true">${c.icon}</span><span><b>${c.name}</b><small>${d.emoji} ${d.name}</small></span>${T.isMastered(cur) ? '<span class="tb-ok">✅ 익힘</span>' : ''}`));
-        card.append(h('p', 'tb-desc', c.desc));
+        card.append(h('p', 'tb-desc', tx.desc));
         const q = h('div', 'tb-quiz');
-        q.append(h('p', 'tb-q', `❓ ${c.quiz.q}`));
+        q.append(h('p', 'tb-q', `❓ ${tx.q}`));
         const fb = h('p', 'tb-fb'); fb.setAttribute('aria-live', 'polite');
-        c.quiz.options.forEach((o, i) => {
+        tx.options.forEach((o, i) => {
           const b = h('button', 'ghost tb-opt', `${'①②③'[i]} ${o}`);
-          if (T.isMastered(cur) && i === c.quiz.answer) b.classList.add('right');
+          if (T.isMastered(cur) && i === c.answer) b.classList.add('right');
           b.onclick = () => {
             const r = g.koat.answerTech(cur, i);
             if (!r) return;

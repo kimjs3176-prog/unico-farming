@@ -5,7 +5,7 @@ import { josa } from './game/sim/josa.js';
 import { isTitleId, titleIdOf } from './game/sim/titles.js';
 import { HomeView, prefetchHomePanels } from './game/view/home_view.js';
 import { TownView } from './game/view/town_view.js';
-import { AutoPlay } from './game/autoplay.js';
+import { lazyAutoPlay } from './game/autoplay_lazy.js'; // 오토플레이 코드는 처음 켤 때 받음
 import * as THREE from 'three';
 import './game/assets.js'; // 모델 로더는 예전처럼 여기서 평가 (three·공유 청크 내용과 해시가 그대로 → 브라우저 캐시 재사용)
 import { World } from './game/world.js';
@@ -159,7 +159,7 @@ class Game {
     this.juice = new Juice();
     this.minimap = new Minimap(this, document.getElementById('ui'));
     this.pointer = new PointerNav(this);
-    this.autoplay = new AutoPlay(this);
+    this.autoplay = lazyAutoPlay(this);
     this.guide = new Guide(this);
     this.fx.onPop = (t, p) => this.ui.flyToBag(t, p); // 가방행은 pop 의 { to: 'bag' } 로만 (HUD 가 첫 프레임에 onCoin 도 연결)
     this.world.onNewDay = (day) => {
@@ -310,7 +310,7 @@ class Game {
     this.assets.loadDeferred?.().then(() => this.warmDeferred()).catch(() => {});
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
-    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); }, 3000); // 집·옷장·축제 창도
+    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); }, 3000); // 집·옷장·축제 창·오토플레이도
     // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
     setTimeout(() => this.checkAttendance?.(), 2500);
     setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);

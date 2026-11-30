@@ -98,7 +98,7 @@ async function runtime() {
           gc(); const heap0 = heap();
           // 측정 2: 오토플레이로 게임 시간 60초 (그리기는 생략) 후 메모리
           g.renderer.render = () => {}; if (g.postfx) g.postfx.render = () => {};
-          g.autoplay?.toggle?.(true);
+          await g.autoplay?.toggle?.(true); // 처음 켤 때 코드를 받음
           const auto = [];
           for (let i = 0; i < 1200; i++) { const t = performance.now(); g.loop(); auto.push(performance.now() - t); if (i % 4 === 0) await null; }
           g.autoplay?.toggle?.(false);
