@@ -1,8 +1,8 @@
 // 주민 동물 종의 모양(SDF)·칠하기·얼굴/옷 기준점 정의 — 굽기(scripts/build-unico-mesh.mjs)와 테스트에서만 씀. 게임 코드(src/)에서 import 금지
 // 좌표: 발바닥 y=0, 정면 +Z, 단위 m, 루트 기준·스케일 전. 숫자는 docs/CHARACTERS.md(아트 바이블)와 같음
 import * as THREE from 'three';
-import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm } from '../../src/game/sdf.js';
-import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
+import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm, armRoot } from '../../src/game/sdf.js';
+import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, SHOULDER_K, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
 
 export const SHAPES_VERSION = 3; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기)
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
@@ -56,8 +56,8 @@ function commonBody(push, paint, b, armX) {
     // 팔 방향은 어깨 기준으로 바깥으로 ARM_OUT 만큼 벌림 (팔 안쪽이 몸통에 묻히지 않게 — unico_mesh.js ARM_OUT)
     const J = [sx * armX, 0.82, 0.02], fromJ = (p) => add(J, armOut(sub(p, J), sx));
     const hand = fromJ([sx * (armX + 0.16), 0.485, 0.065]);
-    push(sph(J, arm[0] * 0.90), 0.13, 'body', 'body');
     const A = ARM_SHAPE(); // 굵고 한 방향으로만 가늘어지는 매끈한 팔 (두 발 유니코와 같은 모양)
+    push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기
     push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), 0.035, 'body', 'arm' + s);
     paint(sph(hand, arm[1] * A.tip + 0.012), 'hoof', 1, 0.014);
   }

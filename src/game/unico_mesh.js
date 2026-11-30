@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { sph, ell, cap, rcone, rcyl, squashZ, smin, smoothArm } from './sdf.js';
+import { sph, ell, cap, rcone, rcyl, squashZ, smin, smoothArm, armRoot } from './sdf.js';
 
 /**
  * 유니코 '한 덩어리' 메시 생성기
@@ -30,6 +30,8 @@ export const ARM_OUT = 9 * Math.PI / 180;
 /** 팔 모양 (sdf.js smoothArm) — 주민 동물도 같은 값. 막대처럼 안 보이게 굵고, 울퉁불퉁하지 않게 한 덩어리:
  *  어깨 뿌리 root 배 굵기에서 끝 tip 배(손 쪽 반지름 기준)까지 한 방향으로만 가늘어짐, 뿌리는 어깨 안쪽으로 inset(m) 묻음 */
 export const ARM_SHAPE = () => ({ root: 1.22, tip: 1.15, inset: 0.035 });
+/** 몸통 어깨 공 반지름 = 팔 뿌리 반지름 × 이 값 (몸통 쪽이 살짝 작아 어깨가 혹처럼 부풀지 않음) */
+export const SHOULDER_K = 0.95;
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
@@ -138,7 +140,7 @@ function primitivesBiped() {
     const handOffset = [sx * 0.43, 0.485, 0.065].map((v, i) => (v - shoulder[i]) * ARM_K);
     const hand = armOut(handOffset, sx).map((v, i) => shoulder[i] + v);
     // 몸통 쪽 어깨를 팔 안에 살짝 묻어 피벗은 덮고 겹친 구면의 돌출은 줄인다.
-    push(sph(shoulder, ARM_R * 0.90), 0.13, 'body', 'body');
+    push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔이 몸에 꽂힌 관처럼 안 보이게)
     P.push({
       f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: 0.035, slot: 'body', bone,
       paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)

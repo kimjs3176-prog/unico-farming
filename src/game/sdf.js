@@ -113,6 +113,11 @@ export function rotAbout(f, c, m) {
  *  - 끝은 반지름 rt 의 둥근 공 (따로 붙인 손 공이 없으니 손목 잘록함도 없음)
  */
 export function smoothArm(a, hand, R, rt, inset = 0) {
+  return rcone(armRoot(a, hand, inset), hand, R, rt);
+}
+
+/** 팔 뿌리 가운데: 어깨 a 에서 팔 방향 반대로 inset 만큼 (몸통 어깨 공도 여기에 같은 굵기로 둬야 팔이 꽂힌 관처럼 안 보임) */
+export function armRoot(a, hand, inset = 0) {
   const d = [hand[0] - a[0], hand[1] - a[1], hand[2] - a[2]], L = Math.hypot(...d) || 1;
-  return rcone([a[0] - d[0] / L * inset, a[1] - d[1] / L * inset, a[2] - d[2] / L * inset], hand, R, rt);
+  return [a[0] - d[0] / L * inset, a[1] - d[1] / L * inset, a[2] - d[2] / L * inset];
 }
