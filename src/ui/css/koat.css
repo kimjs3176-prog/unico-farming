@@ -108,7 +108,7 @@
 /* 저탄소 카드 */
 .koat-bigcard { background: #fff; border: 3px solid var(--div); border-radius: 18px; padding: 26px 16px; text-align: center; font-family: 'Unico Coin', Jua, sans-serif; font-size: 22px; box-shadow: 0 6px 0 rgba(0,0,0,0.08); }
 /* 결과: 스탬프 쾅 */
-.koat-result { position: relative; overflow: hidden; }
+.koat-result { position: relative; overflow-x: hidden; overflow-y: auto; } /* 스탬프가 옆으로 삐져나오지 않게, 내용이 길면(큰 글자·가로 폰) 세로로 스크롤 */
 .koat-result .koat-score b { font-family: 'Unico Coin', Jua, sans-serif; }
 .koat-stampfx { position: absolute; right: 18px; top: 78px; z-index: 3; width: 104px; height: 104px; border-radius: 50%; border: 5px solid #d33a3a; color: #d33a3a; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-14deg); background: rgba(255,255,255,0.6); font-family: 'Unico Coin', Jua, sans-serif; animation: koatstamp 0.45s cubic-bezier(.5,0,.6,1.4) both; }
 .koat-stampfx span { font-size: 28px; line-height: 1.1; }
