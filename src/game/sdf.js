@@ -106,3 +106,16 @@ export function rotAbout(f, c, m) {
     return f(c[0] + m[0] * px + m[3] * py + m[6] * pz, c[1] + m[1] * px + m[4] * py + m[7] * pz, c[2] + m[2] * px + m[5] * py + m[8] * pz);
   };
 }
+
+/**
+ * 2~3등신 팔 (막대처럼 안 보이게): 어깨 a → 팔꿈치(가운데 + bend) → 손목, 손은 손목보다 굵은 둥근 벙어리장갑
+ *  - 위팔은 어깨 굵기 r0 에서 팔꿈치 elbow·r0 로 살짝 가늘어지고, 아래팔은 손목 wrist·r1 까지
+ *  - 손: 반지름 paw·r1 공 (손목보다 굵어 끝이 둥글게 맺힘)
+ *  - bend: 팔꿈치를 옮기는 양 (밖·뒤로 살짝 → 곧은 막대 대신 부드러운 곡선)
+ * 한 뼈(팔)에 붙는 한 덩어리 SDF — 관절 뼈를 늘리지 않음
+ */
+export function chibiArm(a, hand, r0, r1, { bend = [0, 0, 0], elbow = 0.84, wrist = 0.9, paw = 1.25, k = 0.03 } = {}) {
+  const m = [(a[0] + hand[0]) / 2 + bend[0], (a[1] + hand[1]) / 2 + bend[1], (a[2] + hand[2]) / 2 + bend[2]];
+  const up = rcone(a, m, r0, r0 * elbow), lo = rcone(m, hand, r0 * elbow, r1 * wrist), pw = sph(hand, r1 * paw);
+  return (x, y, z) => smin(smin(up(x, y, z), lo(x, y, z), k), pw(x, y, z), k);
+}

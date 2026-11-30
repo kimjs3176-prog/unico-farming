@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { sph, ell, cap, rcone, rcyl, squashZ, smin } from './sdf.js';
+import { sph, ell, cap, rcone, rcyl, squashZ, smin, chibiArm } from './sdf.js';
 
 /**
  * 유니코 '한 덩어리' 메시 생성기
@@ -27,6 +27,11 @@ export const ARM_R = 0.076;
  * 손 위치(unico.js HAND_R)·코스튬 소매(unico_costume.js)도 armOut() 으로 같이 돌림
  */
 export const ARM_OUT = 9 * Math.PI / 180;
+/** 팔 모양 (막대처럼 안 보이게): 팔꿈치를 밖·뒤로 살짝, 팔꿈치·손목은 가늘게, 손은 손목보다 굵은 둥근 끝 (sdf.js chibiArm) — 주민 동물도 같은 값 */
+export const ARM_SHAPE = (sx) => ({ bend: [sx * 0.012, 0, -0.018], elbow: 0.84, wrist: 0.88, paw: 1.3 });
+/** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
+export const NECK_DT = 0.05, NECK_DR = 0.05;
+export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
 /** 어깨 기준 팔 방향 벡터 d 를 앞에서 본 평면(z 축)에서 바깥으로 ARM_OUT 만큼 돌림. sx: 오른팔 +1, 왼팔 -1 */
 export function armOut(d, sx) {
   const a = sx * ARM_OUT, c = Math.cos(a), s = Math.sin(a);
@@ -112,7 +117,7 @@ function primitivesBiped() {
   const F = RIGS.biped.face;
   // 몸통: 원본 일러스트처럼 어깨는 좁고 엉덩이 쪽이 넓은 종 모양 (목 없이 머리 밑으로 녹아듦) + 살짝 나온 배
   //  (주민 동물 공통 몸과 같은 결: 배를 조금 앞으로 내밀어 서양배 모양)
-  push(squashZ(rcone([0, 0.46, 0.01], [0, 0.95, 0], 0.28, 0.14), 0.9), 0, 'body', 'body');
+  push(squashZ(rcone([0, 0.46, 0.01], [0, NECK_TOP, 0], 0.28, NECK_R), 0.9), 0, 'body', 'body'); // 몸통 윗끝을 넓고 높게 → 머리 밑이 가는 목처럼 보이지 않게
   push(sph([0, 0.5, 0.07], 0.25), 0.12, 'body', 'body');
   // 큰 머리: 몸통 위에 얹혀 부드럽게 이어짐. 둥근 이마를 더해 공처럼 (주민 강아지와 같은 방식)
   push(ell([Hb.x, Hb.y, Hb.z], [0.44, 0.42, 0.42]), 0.16, 'body', 'head');
@@ -134,8 +139,8 @@ function primitivesBiped() {
     // 몸통 쪽 어깨를 팔 안에 살짝 묻어 피벗은 덮고 겹친 구면의 돌출은 줄인다.
     push(sph(shoulder, ARM_R * 0.90), 0.13, 'body', 'body');
     P.push({
-      f: rcone(shoulder, hand, ARM_R, 0.067), k: 0.035, slot: 'body', bone,
-      paint: { f: sph(hand, 0.081), si: SLOTS.indexOf('hoof'), w: 0.018 },
+      f: chibiArm(shoulder, hand, ARM_R, 0.067, ARM_SHAPE(sx)), k: 0.035, slot: 'body', bone,
+      paint: { f: sph(hand, 0.067 * ARM_SHAPE(sx).paw + 0.006), si: SLOTS.indexOf('hoof'), w: 0.008 }, // 둥근 손 전체를 청록으로, 손목에서 또렷하게
     });
   }
   // 갈기: 정수리 곱슬 → 뒤통수 → 등
