@@ -9,7 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  *  - 가구와 상호작용: 🛏️ 침대(잠자기) · 👗 옷장(옷 갈아입기) · 📚 책장(도감) · 📅 달력(퀘스트) · 📒 책상(집 넓히기) · 🚪 문(나가기)
  * 모두 코드로 만든 저폴리 (게임 팔레트)
  */
-export const IO = { x: 0, y: -200, z: 150 };
+import { IO } from './home_io.js';
+export { IO }; // 자리는 home_io.js (집 밖 코드가 실내 코드를 받지 않고도 씀)
 export const ROOM = [{ w: 7, d: 5.6 }, { w: 8.6, d: 6.4 }, { w: 10, d: 7.4 }];
 
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });

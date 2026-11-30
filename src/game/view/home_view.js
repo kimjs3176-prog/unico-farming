@@ -4,7 +4,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYOUT } from '../world.js';
 import { HomeSim, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
 import { COSTUMES, COSTUME, COSTUME_VARIANTS } from '../sim/costume.js';
-import { buildRoom, applyRoomStyle, IO } from './home_interior.js';
+import { IO } from './home_io.js';
+// 실내 방 코드는 처음 들어갈 때(또는 쉬는 동안 미리) 받음 — 첫 화면 내려받기에서 뺌
+let interior = null;
+const loadInterior = () => import('./home_interior.js').then((m) => (interior = m));
+/** 실내 코드 미리 받기 (받은 뒤 만든 집은 처음부터 방을 지어 둠) */
+export const prefetchInterior = () => loadInterior();
 import { SURF, enhanceMaterial } from '../surface.js';
 import { ITEMS } from '../sim/items.js';
 import { TITLES } from '../sim/titles.js';
@@ -192,10 +197,11 @@ export class HomeView {
 
   /** 실내 방 다시 짓기 (집 단계가 바뀌면) */
   buildRoom() {
+    if (!interior) return; // 아직 안 받음: 처음 들어갈 때 ensureRoom 이 지음
     if (this.room) { this.game.world.scene.remove(this.room.group); this.room.group.traverse((o) => o.geometry?.dispose()); }
     const trophies = this.game.collection?.completed?.() || [];
     this._trophyKey = trophies.join(',');
-    this.room = buildRoom(this.sim.level, { glass: this.roomGlass, lampMat: this.roomLampMat }, { colors: this.sim.colors(), furniture: this.sim.furniture, trophies });
+    this.room = interior.buildRoom(this.sim.level, { glass: this.roomGlass, lampMat: this.roomLampMat }, { colors: this.sim.colors(), furniture: this.sim.furniture, trophies });
     this.room.group.position.set(IO.x, IO.y, IO.z);
     this.game.world.scene.add(this.room.group);
     this.room.group.visible = this.inside;
@@ -297,9 +303,25 @@ export class HomeView {
   }
 
   /** 들어가기: 방으로 옮기고, 카메라를 위·앞에서 내려다보게, 바깥(하늘·비·안개)은 가림 */
+  /** 실내 코드를 받고 방을 지음 (이미 있으면 바로) */
+  ensureRoom() {
+    if (this.room) return Promise.resolve(this.room);
+    return loadInterior().then(() => { if (!this.room) this.buildRoom(); return this.room; });
+  }
+
   enter() {
     const g = this.game, cam = g.followCam;
     if (this.inside || this._fadeT || this._sleeping || g.ride.driving) return; // 페이드 중 E 를 또 눌러도 한 번만
+    if (!this.room) { // 실내 코드를 아직 안 받음: 받은 뒤 다시 (보통은 쉬는 동안 미리 받아 둠)
+      if (this._roomLoading) return;
+      this._roomLoading = true;
+      this.ensureRoom().then(() => { this._roomLoading = false; this.enter(); }, (e) => {
+        this._roomLoading = false;
+        g.ui.toast('⚠️ 집 안을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 들어가 보세요');
+        console.warn('집 안 불러오기 실패', e);
+      });
+      return;
+    }
     g.ui.closePanel();
     g.audio.play('door');
     // 도감을 새로 다 채웠으면 트로피를 놓은 방으로 다시 지음 (들어갈 때만, 그리기 호출 그대로)
@@ -475,7 +497,7 @@ export class HomeView {
         w.time = r.time;
         // 어두운 사이 자정이 지나 world 가 이미 날을 넘겼으면 다시 넘기지 않음 (우편함·임대 수입·시세가 두 번 처리되지 않게)
         if (r.newDay && w.day < r.day) { w.day = r.day; w.onNewDay?.(r.day); }
-        if (this.inside) { const b = this.room.spots.find((x) => x.key === 'bed'); if (b) g.player.position.set(IO.x + b.x, IO.y, IO.z + b.z); }
+        if (this.inside) { const b = this.room?.spots.find((x) => x.key === 'bed'); if (b) g.player.position.set(IO.x + b.x, IO.y, IO.z + b.z); }
         reward(g, 1, { sound: null }); // 개운한 기지개 대신 콩콩
         g.audio.play('morning');
         g.ui.toast(`☀️ ${w.day}일차 아침! 푹 자서 개운해요 · 오늘 하루 걷는 속도 +15%`);

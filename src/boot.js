@@ -4,7 +4,6 @@ import { Assets } from './game/assets.js';
 import { LAYOUT } from './game/world.js';
 import { isSubmitEnter } from './game/input.js';
 import { Audio } from './game/audio.js';
-import { Ambience } from './game/ambience.js';
 import { loadSaveInfo, loadBackup, parseCode, importSave, localSummary, CODE_ERR } from './game/save.js';
 import { compareCard } from './ui/panels/farm_compare.js';
 import { record, copyDiag } from './game/crash.js';
@@ -376,7 +375,7 @@ export async function boot(Game) {
       bump();
       window.game.audio.play('click'); // 입장 소리 (소리 장치는 위에서 탭 처리 안에 이미 켬)
       // 3D 판만: 상태·계절별 테마 음악 + 장소 환경음 (도트 판은 예전 음악 그대로)
-      window.game.music.attach?.(window.game, { themes: true, ambience: new Ambience(audio, { layout: LAYOUT }) });
+      window.game.music.attach?.(window.game, { themes: true, ambience: { layout: LAYOUT } }); // 환경음은 음악 코드와 함께 받은 뒤 만듦 (music_lazy.js)
       if (audio.enabled) window.game.music.start(); // 소리를 꺼 두었으면 켤 때(소리 버튼·N 키) 시작
       // 첫 화면 끊김 방지: 로딩 화면 뒤에서 셰이더를 미리 컴파일(가능하면 병렬)하고 두 프레임 그린 뒤 보여 줌
       if (lt) lt.textContent = '화면 준비 중…';

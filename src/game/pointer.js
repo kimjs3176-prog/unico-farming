@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { heightAt, shoreR, shoreDist } from './terrain.js';
 import { LAYOUT } from './world.js';
-import { IO } from './view/home_interior.js';
+import { IO } from './view/home_io.js';
 import { SURF, seeFade } from './surface.js';
 
 export const TOUCH_PICK_PX = 32; // 터치 탭: 작은 대상(곤충)은 화면에서 이만큼(CSS px) 빗나가도 잡음

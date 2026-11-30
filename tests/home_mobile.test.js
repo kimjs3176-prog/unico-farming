@@ -13,7 +13,8 @@ globalThis.matchMedia = (q) => ({ matches: /coarse|max-width: 600px/.test(q) });
 
 const { PointerNav } = await import('../src/game/pointer.js');
 const { buildRoom, IO, ROOM } = await import('../src/game/view/home_interior.js');
-const { HomeView, mergeByMaterial } = await import('../src/game/view/home_view.js');
+const { HomeView, mergeByMaterial, prefetchInterior } = await import('../src/game/view/home_view.js');
+await prefetchInterior(); // 실내 코드는 게임에선 나중에 받지만, 여기서는 미리 받아 방이 있는 집으로 시험
 
 // ---------------------------------------------------------------- 집 안 가구 표시·합치기
 const mats = () => ({ glass: new THREE.MeshStandardMaterial(), lampMat: new THREE.MeshStandardMaterial() });
@@ -83,6 +84,7 @@ function homeGame() {
 
 test('옷장 (세로 폰): 물러나 바라보는 점을 낮추고, 지도로 바로 나가도 원래대로', async () => {
   const g = homeGame(), h = new HomeView(g), cam = g.followCam;
+  await h.ensureRoom(); // 실내 코드는 처음 들어갈 때 받음
   h.inside = true; h._cam = { yaw: 0.3, pitch: 0.45, distance: 9 };
   await h.openWardrobe(); // 옷장 창 코드는 처음 열 때 받음 (약속)
   assert.equal(cam.distance, 6.5);
@@ -95,6 +97,7 @@ test('옷장 (세로 폰): 물러나 바라보는 점을 낮추고, 지도로 �
 
 test('옷장 (세로 폰): 창을 닫으면 다음 프레임에 카메라가 원래대로', async () => {
   const g = homeGame(), h = new HomeView(g), cam = g.followCam;
+  await h.ensureRoom(); // 실내 코드는 처음 들어갈 때 받음
   h.inside = true;
   const p = el();
   g.ui.openPanel = () => p; g.ui.panel = p;

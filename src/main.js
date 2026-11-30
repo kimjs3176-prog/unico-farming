@@ -38,7 +38,7 @@ import { Juice } from './game/juice.js';
 import { PostFX, FrameCap } from './game/postfx.js';
 import { loadSettings, resolveQuality, FpsGovernor, PRESET_INFO, isMobileDevice } from './game/quality.js';
 import { SURF } from './game/surface.js';
-import { Music } from './game/music.js';
+import { lazyMusic } from './game/music_lazy.js'; // 음악·환경음은 들어간 뒤 받음
 import { Guide } from './game/guide.js';
 import { WeatherService } from './game/weather.js';
 import { PointerNav, PromptPick, arrivalStep } from './game/pointer.js';
@@ -91,7 +91,7 @@ class Game {
     this.input = new Input(canvas);
     this.audio = audio || new Audio(); // 입장 탭 안에서 미리 만든 것 (iOS: 탭 처리 안에서 만들어야 소리가 남)
     this.audio.wakeOnGesture();
-    this.music = new Music(this.audio);
+    this.music = lazyMusic(this.audio);
     this.world = new World(assets, this.renderer, this.quality);
     this.postfx = new PostFX(this.renderer, this.world.scene, this.camera, this.quality);
     this.postfx.enabled = this.quality.post;
@@ -310,7 +310,7 @@ class Game {
     this.assets.loadDeferred?.().then(() => this.warmDeferred()).catch(() => {});
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
-    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); }, 3000); // 집·옷장·축제 창·오토플레이도
+    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.home?.ensureRoom?.().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방도
     // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
     setTimeout(() => this.checkAttendance?.(), 2500);
     setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);

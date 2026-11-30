@@ -7,7 +7,8 @@ const el = () => ({ className: '', innerHTML: '', classList: { add() {}, remove(
 globalThis.document ??= { createElement: el, getElementById: el };
 globalThis.requestAnimationFrame ??= (f) => f();
 
-const { HomeView } = await import('../src/game/view/home_view.js');
+const { HomeView, prefetchInterior } = await import('../src/game/view/home_view.js');
+await prefetchInterior(); // 실내 코드는 게임에선 나중에 받지만, 여기서는 미리 받아 방이 있는 집으로 시험
 const { IO } = await import('../src/game/view/home_interior.js');
 
 function fakeGame() {
@@ -173,4 +174,23 @@ test('후처리를 쓰는 품질: 방 불빛은 밖에서도 세기 0 으로 장
   h.update(0.016, far);
   assert.equal(h.roomLight.visible, true);
   assert.equal(h.roomLight.intensity, 0);
+});
+
+test('집 안 방이 아직 없으면 실내 코드를 받아 지은 뒤 들어감 (받는 동안 또 눌러도 한 번만)', async () => {
+  // 준비
+  const g = fakeGame(), h = new HomeView(g);
+  g.collection = { completed: () => [] };
+  let fades = 0;
+  h._fade = () => { fades++; }; h._warmRoom = () => {}; // 화면 덮개 연출은 빼고 흐름만
+  g.world.scene.remove(h.room.group); h.room = undefined; // 실내 코드를 받기 전 상태로
+  // 실행
+  h.enter(); h.enter();
+  assert.equal(h.room, undefined, '아직 안 받음');
+  await h.ensureRoom();
+  await new Promise((r) => setTimeout(r, 0));
+  // 확인
+  assert.equal(fades, 1, '받은 뒤 한 번 들어감');
+  assert.ok(h.room?.group, '방을 지음');
+  assert.equal(h.room.group.position.y, IO.y);
+  assert.ok(g.world.scene.children.includes(h.room.group));
 });
