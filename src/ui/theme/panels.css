@@ -12,7 +12,7 @@
 .panel h3 { color: var(--wood-d); display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; font-size: 15px; } /* 소제목: 점선 없이 여백으로 나눔 */
 
 /* 목록 줄: 흰 카드 (그림자 없이 옅은 테두리 하나 — 줄이 많아도 어수선하지 않게) */
-.row { background: #fff !important; border: 1px solid #ece4d3; border-radius: 14px; box-shadow: none; padding: 10px 12px; transition: border-color 0.12s, transform 0.12s; }
+.row { background: #fff !important; border: 1px solid #ece4d3; border-radius: 14px; box-shadow: none; transition: border-color 0.12s, transform 0.12s; }
 .row:hover { border-color: #bfe6df; }
 .row .pr { color: var(--teal-dd); font-variant-numeric: tabular-nums; }
 .quest { border-left: 4px solid #e0d6c2; }
