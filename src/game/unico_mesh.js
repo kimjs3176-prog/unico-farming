@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { sph, ell, cap, rcone, rcyl, squashZ, smin, chibiArm } from './sdf.js';
+import { sph, ell, cap, rcone, rcyl, squashZ, smin, smoothArm } from './sdf.js';
 
 /**
  * 유니코 '한 덩어리' 메시 생성기
@@ -27,9 +27,9 @@ export const ARM_R = 0.076;
  * 손 위치(unico.js HAND_R)·코스튬 소매(unico_costume.js)도 armOut() 으로 같이 돌림
  */
 export const ARM_OUT = 9 * Math.PI / 180;
-/** 팔 모양 (sdf.js chibiArm) — 주민 동물도 같은 값
- *  굵은 윗팔(뿌리 1.1배, 팔꿈치까지 0.96배) + 어깨 덮개 공(1.18배)으로 어깨에서 단차 없이, 팔꿈치는 살짝만 굽혀 매끈하게, 손은 손목보다 굵은 둥근 끝 */
-export const ARM_SHAPE = (sx) => ({ bend: [sx * 0.006, 0, -0.01], elbow: 0.96, wrist: 0.9, paw: 1.3, root: 1.1, cap: 1.0, capAt: -0.045, k: 0.05 });
+/** 팔 모양 (sdf.js smoothArm) — 주민 동물도 같은 값. 막대처럼 안 보이게 굵고, 울퉁불퉁하지 않게 한 덩어리:
+ *  어깨 뿌리 root 배 굵기에서 끝 tip 배(손 쪽 반지름 기준)까지 한 방향으로만 가늘어짐, 뿌리는 어깨 안쪽으로 inset(m) 묻음 */
+export const ARM_SHAPE = () => ({ root: 1.22, tip: 1.15, inset: 0.035 });
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
@@ -140,8 +140,8 @@ function primitivesBiped() {
     // 몸통 쪽 어깨를 팔 안에 살짝 묻어 피벗은 덮고 겹친 구면의 돌출은 줄인다.
     push(sph(shoulder, ARM_R * 0.90), 0.13, 'body', 'body');
     P.push({
-      f: chibiArm(shoulder, hand, ARM_R, 0.067, ARM_SHAPE(sx)), k: 0.035, slot: 'body', bone,
-      paint: { f: sph(hand, 0.067 * ARM_SHAPE(sx).paw + 0.006), si: SLOTS.indexOf('hoof'), w: 0.008 }, // 둥근 손 전체를 청록으로, 손목에서 또렷하게
+      f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: 0.035, slot: 'body', bone,
+      paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
     });
   }
   // 갈기: 정수리 곱슬 → 뒤통수 → 등
