@@ -8,7 +8,10 @@ import { VILLAGER_SPECIES, villagerName } from '../species.js';
 import { talkShot, speakerShot, cheatYaw, liftFor, hudFrac } from '../cutscene.js';
 import { setHeroLabel, setLabelOccluders } from '../label.js';
 import { heightAt } from '../terrain.js';
-import { pickLine, remember, REACT, OUT_OF_LINES, OUT_OF_LINES_BY, WAKE, FESTIVAL_LINES } from '../sim/villager_lines.js';
+// 주민 대사 표는 처음 말을 걸 때(또는 쉬는 동안 미리) 받음 — 첫 화면 내려받기에서 뺌
+let VL = null;
+let vlLoading = null;
+export const loadLines = () => (vlLoading ||= import('../sim/villager_lines.js').then((m) => (VL = m)).catch((e) => { vlLoading = null; throw e; }));
 import { festivalAt, festivalOf, festState, takeFood } from '../sim/festival.js';
 import { ITEMS, inSeason } from '../sim/items.js';
 import { slotAt, legOf, hourOf, isNight, canDepart, ROUTINE_CHECK, FEST_LOW, FEST_IDLE, FEST_LOOK_AT } from '../sim/routine.js';
@@ -294,7 +297,7 @@ export class NPCs {
     if (u.action === 'doze') u.clearAction();
     if (u.bubble && u.bubble === e.zzz) u.bubbleUntil = u.t; // 💤 말풍선만 내림 (그사이 다른 말풍선이면 그대로)
     e.zzz = null;
-    if (say) { u.playAction(u.species?.id === 'cat' ? 'stretch' : 'think', 1.4); u.say(WAKE[e.id] || '하암…', 2.5); }
+    if (say) { u.playAction(u.species?.id === 'cat' ? 'stretch' : 'think', 1.4); u.say(VL?.WAKE[e.id] || '하암…', 2.5); }
   }
 
   /**
@@ -610,6 +613,7 @@ export class NPCs {
   /** 대화 내용: 첫 인사 보상 → 선택지(부탁·선물·장터·퀘스트·이야기) 반복 → 끝나면 고른 창 열기 */
   async _talkLoop(e) {
     const g = this.game;
+    await loadLines(); // 대사 표 (보통은 쉬는 동안 미리 받아 둠)
     const r = g.villagers.talk(e.id, g.world.day);
     if (r.gained) g.ui.toast(`💕 ${e.name}${josa(e.name, '와/과')} 오늘 첫 인사! 우정 +${r.gained}`);
     this.applyRewards(e, r);
@@ -619,16 +623,16 @@ export class NPCs {
     // 오늘 할 말: 계절·날씨·밤·하트·축제·한 일에 맞는 줄 (그날 첫 대화는 지금 상황에 맞는 줄 먼저), 이 대화에서 한 말은 다시 안 함
     const said = [];
     const next = (prefer = false) => {
-      const ln = pickLine(id, this.lineCtx(e), [...(e.recent ||= []), ...said], Math.random, { prefer });
+      const ln = VL.pickLine(id, this.lineCtx(e), [...(e.recent ||= []), ...said], Math.random, { prefer });
       if (!ln) return null;
-      said.push(ln.t); remember(e.recent, ln.t);
+      said.push(ln.t); VL.remember(e.recent, ln.t);
       return ln.t;
     };
-    let line = next(r.gained > 0) ?? OUT_OF_LINES_BY[id] ?? OUT_OF_LINES, out = false;
+    let line = next(r.gained > 0) ?? VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES, out = false;
     // 축제 마당: 축제마다 주민별 첫마디 + 축제 음식 한 번 (먼저 말 건 주민이 나눠 줌)
     const W = g.world, fest = festivalAt(W.day ?? 1, W.time ?? 0.3);
     // 장터 여우의 축제 말은 모두 값 얘기 → 장터 값 축제(economy.festival)가 켜진 날에만
-    const festLine = fest && e.festSaid !== fest.key && (id !== 'merchant' || g.economy.festival) ? FESTIVAL_LINES[id]?.[fest.id] : null;
+    const festLine = fest && e.festSaid !== fest.key && (id !== 'merchant' || g.economy.festival) ? VL.FESTIVAL_LINES[id]?.[fest.id] : null;
     if (festLine) {
       e.festSaid = fest.key;
       line = festLine;
@@ -662,7 +666,7 @@ export class NPCs {
       if (!out) choices.push({ label: '💬 이야기 더 하기', value: 'more' }); // 할 얘기를 다 했으면 숨김 (같은 말 되풀이 안 함)
       choices.push({ label: '👋 안녕!', value: 'bye' });
       const c = await g.dialogue.say({ ...who(), text: line, choices: choices.slice(0, 4).concat(choices.length > 4 ? choices.slice(4) : []) });
-      if (c === 'more') { const t = next(); if (t) line = t; else { line = OUT_OF_LINES_BY[id] ?? OUT_OF_LINES; out = true; } continue; }
+      if (c === 'more') { const t = next(); if (t) line = t; else { line = VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES; out = true; } continue; }
       if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); g.villagers.addFriend(id, 5); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
       if (c === 'req') {
         if (have < req.n) { line = `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`; continue; }
@@ -674,7 +678,7 @@ export class NPCs {
           if (g.reward) g.reward(2, { x: ep.x, z: ep.z, label: '🙏' }); else g.audio.play('coin');
           e.u.playAction('cheer', 1.2);
           this.applyRewards(e, rr);
-          await g.dialogue.say({ ...who(), text: `${REACT[id]?.thanks ?? '정말 고마워! 덕분에 살았어 🙏'} (+${rr.reward}🪙, 우정 +${rr.gained})`, emote: 'heart' });
+          await g.dialogue.say({ ...who(), text: `${VL.REACT[id]?.thanks ?? '정말 고마워! 덕분에 살았어 🙏'} (+${rr.reward}🪙, 우정 +${rr.gained})`, emote: 'heart' });
         }
         continue;
       }
