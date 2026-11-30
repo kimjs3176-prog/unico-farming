@@ -19,7 +19,7 @@ import { RanchView } from './game/view/ranch_view.js';
 import { Pet } from './game/view/pet.js';
 import { ExploreView } from './game/view/explore_view.js';
 import { Pests } from './game/view/pests.js';
-import { Herding } from './game/view/herding.js';
+import { Herding, prefetchHerding } from './game/view/herding.js';
 import { Bees } from './game/view/bees.js';
 import { Cinematics } from './game/cutscene.js';
 import { Dialogue } from './ui/dialogue.js';
@@ -53,7 +53,7 @@ import { WaterFX } from './game/waterfx.js';
 import { FarmCraftView } from './game/view/farmcraft_view.js';
 import { CostumeSim, COSTUME, encodeLook } from './game/sim/costume.js';
 import { SocialSim } from './game/sim/social.js';
-import { SocialView } from './game/view/social_view.js';
+import { SocialView, prefetchSocial } from './game/view/social_view.js';
 import { SeasonView } from './game/view/season_view.js';
 import { DecorView } from './game/view/decor_view.js';
 import { FestivalView } from './game/view/festival_view.js'; // 축제 꾸미기 소품을 꾸미기 표에 넣음 (불러오기 전에)
@@ -64,6 +64,7 @@ import { patchShadowChunk } from './game/shadow_soft.js';
 import { GameGfx } from './game/game_gfx.js';
 import { GameSave } from './game/game_save.js';
 import { GameStory } from './game/game_story.js';
+import { loadScenes } from './game/game_story.js'; // 컷신 내용은 쉬는 동안 미리
 import { GameTravel } from './game/game_travel.js';
 import { GameProgress } from './game/game_progress.js';
 
@@ -310,7 +311,7 @@ class Game {
     this.assets.loadDeferred?.().then(() => this.warmDeferred()).catch(() => {});
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
-    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.home?.ensureRoom?.().catch(() => {}); loadLines().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사도
+    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.home?.ensureRoom?.().catch(() => {}); loadLines().catch(() => {}); prefetchSocial().catch(() => {}); prefetchHerding().catch(() => {}); loadScenes().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사·상호작용·양 몰이도
     // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
     setTimeout(() => this.checkAttendance?.(), 2500);
     setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);

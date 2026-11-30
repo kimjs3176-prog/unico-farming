@@ -7,7 +7,7 @@ const ctx = new Proxy({ measureText: () => ({ width: 60 }), createRadialGradient
 const el = () => ({ className: '', innerHTML: '', style: {}, classList: { add() {}, remove() {}, contains: () => false }, querySelector: () => ({}), append() {}, getContext: () => ctx });
 globalThis.document ??= { createElement: el, getElementById: el, body: el() };
 globalThis.innerHeight ??= 800;
-const { introSteps, koatSteps, farmShot } = await import('../src/game/game_story.js');
+const { introSteps, koatSteps, farmShot } = await import('../src/game/story_scenes.js');
 const { lakeIntroSteps } = await import('../src/game/view/lake_view.js');
 const { faceShot, posOf, faceY, liftFor, guessBoxTop, hudFrac, screenShare, bodyR, LISTENER_MAX } = await import('../src/game/cutscene.js');
 const { SPECIES } = await import('../src/game/species.js');

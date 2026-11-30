@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.document = { getElementById: () => ({ append() {} }), createElement: () => ({ append() {}, remove() {}, classList: { add() {} } }) };
-const { SocialView } = await import('../src/game/view/social_view.js');
+const { SocialView, prefetchSocial } = await import('../src/game/view/social_view.js');
+await prefetchSocial(); // 상호작용 메서드는 게임에선 처음 쓸 때 받음 — 여기서는 미리 받아 그대로 시험
 const { Economy } = await import('../src/game/sim/economy.js');
 const { SocialSim } = await import('../src/game/sim/social.js');
 
