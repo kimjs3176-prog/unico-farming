@@ -35,7 +35,7 @@
 .cos-slot b { font-size: 14px; }
 .cos-slot small { font-size: 12px; color: #7d6a55; line-height: 1.3; text-align: center; }
 .cos-slot.on { border-color: var(--gold); background: linear-gradient(180deg, #fffbea, #fff1c6); box-shadow: 0 0 0 2px #ffe08a, 0 3px 0 var(--gold-d); }
-.cos-slot i { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 11px; background: var(--gold); color: #4a2f12; border-radius: 6px; padding: 1px 5px; }
+.cos-slot i { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 12px; background: var(--gold); color: #4a2f12; border-radius: 6px; padding: 1px 5px; }
 .cos-slot.locked { opacity: 1; filter: none; background: #f4f1ea; }
 .cos-slot.locked .ic { filter: grayscale(1); opacity: 0.45; }
 

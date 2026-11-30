@@ -17,7 +17,7 @@
 .book-prog { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; font-size: 13px; color: var(--ink); }
 .book-prog .bp-bar { height: 10px; border-radius: 999px; overflow: hidden; }
 .book-prog .bp-bar i { display: block; height: 100%; border-radius: 999px; transition: width 0.4s; }
-.book-prog small { color: #6b5a48; }
+.book-prog small { color: #6b5a48; font-size: 12px; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .book-cell { background: #f7f7f7; border-radius: 14px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; border: 2px solid #eee; }
 .book-cell .em { font-size: 30px; }
@@ -49,7 +49,7 @@
 @media (max-width: 600px) {
   .book-tabs { flex-wrap: nowrap; gap: 4px; }
   .book-tabs button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: 13px; line-height: 1.2; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-  .book-tabs button small { margin: 0; font-size: 11px; }
+  .book-tabs button small { margin: 0; font-size: 12px; }
 }
 /* 가방 칸 이름: 마우스로 올리면 말풍선 (PC) · 넓은 화면은 칸 아래 작은 이름 */
 @media (pointer: fine) {
