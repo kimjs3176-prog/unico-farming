@@ -10,8 +10,30 @@ import { starLine, STAR_REWARDS, MAX_STARS } from '../../game/sim/town_rating.js
 import { daysLeft, STAMP_EVERY } from '../../game/sim/weekly.js';
 import { seasonOf } from '../../game/sim/season.js';
 import { unreadLetters } from '../letters.js';
+import { kstDay, STREAK_DAYS } from '../../game/sim/attendance.js';
+import { CROPS } from '../../game/sim/crops.js';
+import { ITEMS } from '../../game/sim/items.js';
 
 const BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+
+/** 출석 선물 한 칸의 그림·짧은 글 */
+export function giftLabel(gf) {
+  if (gf.decor) return { ic: '🎁', t: `${gf.money}🪙 + 특별 소품` };
+  if (gf.money) return { ic: '🪙', t: `${gf.money}` };
+  if (gf.seed) return { ic: CROPS[gf.seed]?.emoji || '🌱', t: `씨앗 ${gf.n}` };
+  const it = ITEMS[gf.item];
+  return { ic: it?.emoji || '🎁', t: `${it?.name || ''} ${gf.n}` };
+}
+/** 출석 도장판 (7칸): 받은 칸은 도장, 오늘 칸은 테두리 */
+export function attendBoard(A, day = kstDay()) {
+  const b = A.board(day), streak = A.doneOn(day) ? A.streak : b.filter((x) => x.got).length;
+  const cells = b.map((x) => {
+    const L = giftLabel(x);
+    return `<li class="at-cell${x.got ? ' got' : ''}${x.today ? ' today' : ''}${x.decor ? ' big' : ''}" aria-label="${x.i + 1}일째 ${esc(L.t)}${x.got ? ' 받음' : ''}"><b>${x.i + 1}일</b><span class="at-ic" aria-hidden="true">${x.got ? '✅' : L.ic}</span><small>${esc(L.t)}</small></li>`;
+  }).join('');
+  return `<h3 class="qhead">📅 출석 도장 <span class="qprog">${streak}/${STREAK_DAYS}일 연속 · 모은 도장 ${A.total}개</span></h3>`
+    + `<ol class="at-board">${cells}</ol><p class="wk-note">하루 한 번 접속하면 도장 하나 · 7일 연속이면 특별 꾸미기 소품 · 하루 빠지면 1일째부터 다시</p>`;
+}
 
 /** 퀘스트 창 메서드 (UI.prototype 에 합쳐짐) */
 /** 마을 별점 줄 (접힘) / 카드 (펼침): 별·막대·다음 별 할 일 */
@@ -40,6 +62,19 @@ export function rewardChip(r) {
 }
 
 export const QuestsPanel = {
+  /** 오늘 출석 도장 창 (card: { lines } 받은 선물 글) */
+  openAttendance(card) {
+    const g = this.game, A = g.attendance?.();
+    if (!A) return;
+    const p = this.openPanel('📅 오늘의 출석 도장');
+    p.classList.add('at-panel');
+    const box = h('div', 'at-wrap', attendBoard(A));
+    if (card?.lines?.length) box.prepend(h('div', 'row reward at-got', `🎉 ${A.streak}일째 도장! ${esc(card.lines.join(' · '))}`));
+    p.append(box);
+    const ok = h('button', 'gold result-ok', '확인');
+    ok.onclick = () => this.closePanel();
+    p.append(ok);
+  },
   /** tab: 'story' | 'season' | 'town' (마을 카드를 펼친 이야기 탭). 없으면 이야기, 이야기가 비면 계절 도전 */
   openQuests(tab) {
     const g = this.game;
@@ -125,6 +160,8 @@ export const QuestsPanel = {
       const day = g.world.day, s = seasonOf(day), d = daysLeft(day);
       wrap.append(h('h3', 'qhead', `🗓️ 이번 계절 도전 <span class="qprog">${s.icon} ${s.name} · ${d ? `D-${d}` : '오늘 마감'}</span>`));
       wrap.append(h('div', 'wk-note', `계절 축제 날(7일째)까지 · 다 하고 못 받은 보상은 다음 계절에 자동으로 받아요`));
+      const A = g.attendance?.();
+      if (A) wrap.append(h('div', 'at-wrap', attendBoard(A)));
       const rows = h('div', 'rows');
       (W?.view() || []).forEach((c, i) => {
         // 보상 칩은 늘 보이고, 금빛 '받기' 단추는 다 했을 때만. 막대는 줄 전체 너비

@@ -11,6 +11,8 @@ import { rating, snapshot, latchStar, starLine, STAR_REWARDS } from './sim/town_
 import { SeasonChallenges, daysLeft } from './sim/weekly.js';
 import { COSTUME } from './sim/costume.js';
 import { DECOR_BY_ID } from './sim/decor.js';
+import { Attendance, kstDay } from './sim/attendance.js';
+import { CROPS } from './sim/crops.js';
 import { AUTO_CLAIM } from './guide.js';
 import { touchUI } from './input.js';
 import { reward } from './reward.js';
@@ -129,6 +131,41 @@ export const GameProgress = {
   _questDoneToast(q) {
     if (AUTO_CLAIM.has(q.id)) this.ui.toast(`✅ ${q.title} 완료! +${q.reward.money}🪙`);
     else this.ui.toast(`✅ ${q.title} 완료! ${touchUI() ? '목표 칩을 눌러 보상 받기' : 'Q 또는 목표 칩에서 보상 받기'}`);
+  },
+
+  /** 출석 도장 (저장 칸 'attend'): 없으면 만듦 */
+  attendance() { return (this.attend ||= new Attendance()); },
+
+  /**
+   * 오늘(한국 시간) 첫 접속이면 도장 + 선물을 넣고 알림 (7일 완주 날은 도장판 창). 다른 창·대화·컷신 중이면 끝난 뒤.
+   * 첫 접속 인트로 전에는 하지 않음 (저장이 시작되기 전). 받은 결과 또는 null
+   */
+  checkAttendance(day = kstDay()) {
+    if (this._introPending) return null;
+    const r = this.attendance().checkIn(day);
+    if (!r) return null;
+    const gf = r.gift, eco = this.economy, lines = [];
+    if (gf.money) { eco.earn(gf.money); lines.push(`+${gf.money}🪙`); }
+    if (gf.seed) { eco.addSeeds(gf.seed, gf.n); lines.push(`${CROPS[gf.seed].emoji} ${CROPS[gf.seed].name} 씨앗 ${gf.n}개`); }
+    if (gf.item) { eco.addItem(gf.item, gf.n); lines.push(`${ITEMS[gf.item].emoji} ${ITEMS[gf.item].name} ${gf.n}개`); }
+    if (r.decor && giveDecor(this, r.decor, 1)) lines.push(`7일 연속! ${DECOR_BY_ID[r.decor].icon} ${DECOR_BY_ID[r.decor].name} (꾸미기 보관함)`);
+    this.onEvent?.('money', eco.money);
+    this.saveTimer = Math.max(this.saveTimer || 0, 9);
+    const card = { lines, streak: r.streak };
+    const busy = () => !!(this.ui.panel || this.dialogue?.active || this.cinema?.locked);
+    // 평소에는 움직임을 막지 않는 알림 (도장판은 퀘스트 → 계절 도전 탭), 7일 완주 날만 축하 창
+    const show = () => {
+      this.audio?.play?.('coin');
+      if (r.decor) this.ui.openAttendance?.(card);
+      else this.ui.toast?.(`📅 출석 ${r.streak}일째 도장! ${lines.join(' · ')} · 도장판은 퀘스트 → 계절 도전`, { type: 'reward', key: 'attend' });
+    };
+    if (!busy()) show();
+    else if (typeof setInterval !== 'undefined') {
+      clearInterval(this._attendT);
+      this._attendT = setInterval(() => { if (busy()) return; clearInterval(this._attendT); this._attendT = null; show(); }, 500);
+      this._attendT.unref?.();
+    }
+    return r;
   },
 
   /** 계절 도전 (저장 칸 'weekly'): 없으면 만듦 */

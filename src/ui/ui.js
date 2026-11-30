@@ -117,7 +117,7 @@ Object.assign(UI.prototype, HudUI, ObjectiveUI, PromptUI, ToastUI, ChatUI, Actio
  */
 export const LAZY_PANELS = {
   market: { load: () => import('./panels/market.js').then((m) => m.MarketPanel), names: ['openMarket'] },
-  quests: { load: () => import('./panels/quests.js').then((m) => m.QuestsPanel), names: ['openQuests'] },
+  quests: { load: () => import('./panels/quests.js').then((m) => m.QuestsPanel), names: ['openQuests', 'openAttendance'] },
   bag: { load: () => import('./panels/bag.js').then((m) => m.BagPanel), names: ['openBook', 'refreshBook', 'bookRewardCard', 'openInventory', 'openSeedPicker'] },
   villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openVillager', 'openGiftPicker'] },
   settings: { load: () => import('./panels/settings.js').then((m) => m.SettingsPanel), names: ['openSettings', 'farmMoveSection', 'openKeepTip', 'openHelp'] },

@@ -139,4 +139,4 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 /* 결과 창 (ui.result): 글은 조금 크게, 보상 줄은 금빛 큰 글씨, 확인은 가운데 넓게 */
 .result-panel .row { font-size: 16px; line-height: 1.45; }
 .result-panel .row.reward { justify-content: center; font-family: var(--display); font-size: 22px; background: #fff3c4 !important; border: 2px solid #f1cf6b; color: var(--brown); }
-.result-panel .result-ok { display: block; margin: 14px auto 2px; min-width: min(220px, 70%); min-height: 44px; font-size: 17px; }
+.result-panel .result-ok, .at-panel .result-ok { display: block; margin: 14px auto 2px; min-width: min(220px, 70%); min-height: 44px; font-size: 17px; }

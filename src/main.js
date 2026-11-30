@@ -311,6 +311,9 @@ class Game {
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
     setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); }, 3000); // 집·옷장·축제 창도
+    // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
+    setTimeout(() => this.checkAttendance?.(), 2500);
+    setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);
     this.careStorage?.(); // 농장 기록 지키기: 오래 보관 요청·홈 화면 안내·코드 저장 권유 (조용할 때)
   }
 

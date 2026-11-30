@@ -79,7 +79,7 @@ body.cine .tip-card { opacity: 0; pointer-events: none; }
 }
 /* 창이 떠 있으면 축제·시세 배너는 숨김 (창 머리띠에 깔리고 폰에서는 3줄로 화면 가운데를 가림 — 장터 창 안에 같은 표시가 있음) */
 body.panel-open #ui > .event-banner { display: none; }
-/* 세로 폰 + 창: 알림은 창(10) 위, 위 HUD 바로 아래 (창 뒤로 잘리지 않게. 배너 자리 계산은 무시) */
+/* 세로 폰 + 창: 알림은 창(10) 위, 화면 맨 위 코인·날짜 줄 자리에 (창 뒤로 잘리거나, 키 큰 창의 제목을 가리지 않게. 몇 초 뒤 사라짐) */
 @media (max-width: 600px) {
-  body.panel-open:not(.panel-see) #ui > .toasts { top: calc(var(--hud-b, 40px) + 4px) !important; z-index: 11; }
+  body.panel-open:not(.panel-see) #ui > .toasts { top: calc(4px + var(--sat, 0px)) !important; z-index: 11; }
 }
