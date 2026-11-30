@@ -710,6 +710,7 @@ export class NPCs {
     if (!own.includes(title)) own.push(title);
     f.title = title;
     g.player?.setTitle?.(title);
+    g.net?.sendLook?.(); // 다른 접속자 이름표에도 바로 (옷을 갈아입을 때까지 옛 칭호로 보이지 않게)
   }
 
   /** 축제 음식 나눠 주기 (축제마다 한 번): 가방에 넣고 주민 머리 위에서 가방으로 날아감 */
