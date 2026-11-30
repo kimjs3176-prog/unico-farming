@@ -29,7 +29,7 @@ export const ARM_R = 0.076;
 export const ARM_OUT = 9 * Math.PI / 180;
 /** 팔 모양 (sdf.js chibiArm) — 주민 동물도 같은 값
  *  굵은 윗팔(뿌리 1.1배, 팔꿈치까지 0.96배) + 어깨 덮개 공(1.18배)으로 어깨에서 단차 없이, 팔꿈치는 살짝만 굽혀 매끈하게, 손은 손목보다 굵은 둥근 끝 */
-export const ARM_SHAPE = (sx) => ({ bend: [sx * 0.006, 0, -0.01], elbow: 0.96, wrist: 0.9, paw: 1.3, root: 1.1, cap: 1.1, capAt: -0.035, k: 0.05 });
+export const ARM_SHAPE = (sx) => ({ bend: [sx * 0.006, 0, -0.01], elbow: 0.96, wrist: 0.9, paw: 1.3, root: 1.1, cap: 1.0, capAt: -0.045, k: 0.05 });
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
