@@ -603,6 +603,7 @@ export class FarmView {
       const act = this.sim.actionFor(best, hasSeed, eco.count('compost') > 0);
       if (!act) return null;
       const label = act.type === 'plant' ? this.plantLabel() : act.label;
+      if (act.type === 'wait') return { d: bd, label, key: 'wait' }; // 자라는 중: 할 일이 없으니 E 키도 안 보임 (목장의 기다리기와 같게)
       return { d: bd, label, key: act.type, onInteract: () => this.interact(best, act.type) };
     }
     return null;

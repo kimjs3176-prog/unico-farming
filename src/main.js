@@ -414,10 +414,13 @@ class Game {
       }
     } else if (this.governor.frames === 0) this.ui.updateFps?.(this.governor.fps);
     const input = this.input;
-    if (input.justPressed('Escape') && this.ui.panel) { if (this.ui.dismiss) this.ui.dismiss(); else this.ui.closePanel(); } // 창마다 닫을 때 할 일(onDismiss)까지
+    // 창 키는 uiPressed: 창이 열리면 게임 입력(justPressed)이 꺼져서 예전에는 Esc·I·Q 로 창을 못 닫았음 (12-04 처음 5분 점검)
+    // 닫기는 배경막을 누른 것과 같게(dismiss(true)): 창마다 닫을 때 할 일(onDismiss)까지, 그래픽 오류 안내 창은 남김
+    const closePanel = () => (this.ui.dismiss ? this.ui.dismiss(true) : this.ui.closePanel());
+    if (input.uiPressed('Escape') && this.ui.panel) closePanel();
     if (!this.busy()) { // 대화·컷신 중에는 단축키로 창을 열지 않음
-      if (input.justPressed('KeyI')) this.ui.panel ? this.ui.closePanel() : this.ui.openInventory();
-      if (input.justPressed('KeyQ')) this.ui.panel ? this.ui.closePanel() : this.ui.openQuests();
+      if (input.uiPressed('KeyI')) this.ui.panel ? closePanel() : this.ui.openInventory();
+      if (input.uiPressed('KeyQ')) this.ui.panel ? closePanel() : this.ui.openQuests();
       if (input.justPressed('KeyT')) this.ui.chatInput.focus();
       if (input.justPressed('KeyP') && !this.ui.panel) this.autoplay.toggle(); // 오토플레이
       if (input.justPressed('Space')) this.tryJump(); // 점프 (탈곡·낚시·탈것처럼 Space 를 쓰는 동안은 tryJump 가 막음)

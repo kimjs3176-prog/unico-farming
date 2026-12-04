@@ -281,3 +281,17 @@ test('밭 갈기: 내리찍는 순간 음높이가 조금씩 다른 퍽 소리�
   assert.ok(new Set(tones).size > 1, '똑같은 소리만 나지 않음');
   assert.ok(shakes >= 12, '호미 흔들림 + 갈기 흔들림');
 });
+
+test('자라는 중인 칸 옆에서 → 안내는 진행률만, 누를 일(onInteract)이 없어 E 키를 보이지 않음 (처음 5분 점검)', () => {
+  // 준비: 당근을 심고 물을 줘서 자라는 중
+  const { g } = fakeGame({ seeds: { carrot: 3 } });
+  const F = new FarmView(g);
+  F.sim.till(0); F.interact(0, 'plant'); F.sim.water(0);
+  standAt(F, g, 0);
+  // 실행
+  const p = run(F, g, 0.2);
+  // 확인
+  assert.equal(p.key, 'wait');
+  assert.match(p.label, /성장 중/);
+  assert.equal(p.onInteract, undefined);
+});

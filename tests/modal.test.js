@@ -170,7 +170,8 @@ test('대화·컷신 중에는 I·Q·M·P·T 단축키로 창을 열지 않음 (
   assert.ok(i > 0 && j > i);
   const block = src.slice(i, j);
   for (const k of ['KeyI', 'KeyQ', 'KeyM', 'KeyP', 'KeyT']) assert.ok(block.includes(`'${k}'`), k);
-  assert.ok(src.indexOf("justPressed('Escape')") < i, 'Esc 는 막지 않음');
+  const esc = src.indexOf("input.uiPressed('Escape')");
+  assert.ok(esc > 0 && esc < i, 'Esc 는 막지 않음');
   assert.match(src, /busy\(\) \{ return !!\(this\.cinema\?\.locked \|\| this\.dialogue\?\.active\); \}/);
 });
 
@@ -180,4 +181,14 @@ test('오토플레이가 넘기는 대화 중에도 끌 수 있음: P 는 켜진
   const css = fs.readFileSync(new URL('../src/ui/css/dialogue.css', import.meta.url), 'utf8');
   const rule = css.split('\n').find((l) => l.startsWith('body.talking:not(.cine)'));
   assert.ok(rule && rule.includes('.actionbar') && !rule.includes('.auto-chip'), rule);
+});
+
+test('장터 여우와 이야기하면 → 첫 선택지가 "🛒 장터 열기" (처음 5분: 부탁 들어주기가 먼저 보여 작물을 그냥 줘 버림)', () => {
+  const src = fs.readFileSync(new URL('../src/game/view/npcs.js', import.meta.url), 'utf8');
+  const i = src.indexOf('const choices = [];'), j = src.indexOf("choices.push({ label: '👋 안녕!'", i);
+  assert.ok(i > 0 && j > i);
+  const block = src.slice(i, j);
+  assert.match(block, /if \(id === 'merchant'\) choices\.unshift\(\{ label: '🛒 장터 열기', value: 'market' \}\);/);
+  const m = block.indexOf("label: '🛒 장터 열기'");
+  for (const later of ["label: '📝 부탁 들어주기'", "label: '🎁 선물하기'"]) assert.ok(block.indexOf(later) < m, `${later} 를 넣은 다음에 맨 앞으로`);
 });

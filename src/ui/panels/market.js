@@ -20,6 +20,16 @@ const meta = (segs) => {
 const lockHtml = (t, lk = '🔒') => { const m = /^(Lv\.\d+)( 해금)$/.exec(t); return m ? `${lk} ${m[1]}<span class="lk-x">${m[2]}</span>` : `${lk} ${t}`; };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * 장터를 열 때 처음 탭: 정해 준 탭 → 목표가 '팔기'이고 팔 것이 있으면 팔기 → 지난번 탭 → 사기
+ * (12-04 처음 5분 점검: 목표는 '팔아 보세요'인데 사기 탭의 긴 씨앗 목록 아래 두 번째 탭에 팔기가 숨어 있었음)
+ */
+export function marketStartTab({ tab = null, last = null, goal = null, hasGoods = false } = {}) {
+  if (tab) return tab;
+  if (goal === 'sell' && hasGoods) return 'sell';
+  return last || 'buy';
+}
+
 /** 장터 창 메서드 (UI.prototype 에 합쳐짐) */
 export const MarketPanel = {
   /**
@@ -30,7 +40,6 @@ export const MarketPanel = {
     const g = this.game, eco = g.economy;
     const p = this.openPanel('🛒 농산물 장터');
     p.classList.add('market');
-    this.marketTab = tab || this.marketTab || 'buy';
     const top = h('div', 'mk-top');
     p.append(top);
     const body = h('div', 'mk-body');
@@ -50,6 +59,8 @@ export const MarketPanel = {
       return list;
     };
     const ownedValue = () => sellables().reduce((a, [k]) => a + eco.count(k) * eco.sellPrice(k), 0);
+    const goal = g.guide?.current?.();
+    this.marketTab = marketStartTab({ tab, last: this.marketTab, goal: goal && !goal.complete ? goal.event : null, hasGoods: ownedValue() > 0 });
     // 줄 모양: 그림 · 이름(보유) · 값 / 설명 줄 · 단추 (좁은 목록에서는 두 줄 격자, css/market.css)
     const row = (cls, key, have, ic, nm, pr, metaHtml = '') => {
       const r = h('div', `row mk-row ${cls}`.trim(), `<span class="ic">${ic}</span><span class="nm">${nm}</span><span class="pr">${pr}</span>${metaHtml}<span class="btns"></span>`);
