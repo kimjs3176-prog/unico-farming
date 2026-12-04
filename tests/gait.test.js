@@ -171,3 +171,34 @@ test('주민 동물·네 발 담당·수영은 달리기 섞임 0 (예전 걸음
   assert.equal(s.runBlend, 0);
   assert.ok(s.legs.every((l) => l.scale.y === 1), '헤엄칠 때 다리 길이 그대로');
 });
+
+test('서 있다가 출발하면 0.1초 안에 살짝 웅크렸다가 앞으로 밀고 나감 (예비 동작), 멈췄다 바로 다시 가면 없음', () => {
+  // 준비: 1초 서 있기
+  const u = new Unico(null, { rig: 'biped' });
+  u.labelAlways = true;
+  new THREE.Scene().add(u.group);
+  for (let k = 0; k < 60; k++) { u.moving = false; u.update(1 / 60, null); }
+  const standY = u.bodyG.position.y;
+  // 실행: 걷기 시작 (위치는 첫 프레임부터 움직임 — 입력 반응을 늦추지 않음)
+  const go = (sec) => {
+    const out = { minY: Infinity, minSY: Infinity, maxPitch: -Infinity, pitchAt: [] };
+    for (let k = 0; k < sec * 60; k++) {
+      u.group.position.z += 1.9 / 60; u.moving = true; u.update(1 / 60, null);
+      if (k < 6) { out.minY = Math.min(out.minY, u.bodyG.position.y); out.minSY = Math.min(out.minSY, u.bodyG.scale.y); }
+      out.maxPitch = Math.max(out.maxPitch, u.bodyG.rotation.x);
+      out.pitchAt.push(u.bodyG.rotation.x);
+    }
+    return out;
+  };
+  const a = go(1.5);
+  const steady = a.pitchAt.slice(60).reduce((s, x) => s + x, 0) / (a.pitchAt.length - 60);
+  // 확인
+  const CROUCH_MIN = 0.02, PUSH_MIN = 0.05;
+  assert.ok(standY - a.minY >= CROUCH_MIN, `첫 0.1초에 몸이 ${CROUCH_MIN}m 이상 내려감: ${(standY - a.minY).toFixed(3)}`);
+  assert.ok(a.minSY < 0.97, `웅크릴 때 찌그러짐 ${a.minSY.toFixed(3)}`);
+  assert.ok(a.maxPitch > steady + PUSH_MIN, `밀고 나갈 때 걷는 중보다 더 숙임: ${a.maxPitch.toFixed(3)} vs ${steady.toFixed(3)}`);
+  // 멈췄다가 0.1초 만에 다시 가면 예비 동작 없음
+  for (let k = 0; k < 6; k++) { u.moving = false; u.update(1 / 60, null); }
+  const b = go(0.2);
+  assert.ok(b.minSY > 0.97, `곧바로 다시 출발하면 웅크리지 않음 ${b.minSY.toFixed(3)}`);
+});

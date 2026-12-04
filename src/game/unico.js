@@ -940,6 +940,8 @@ const GAITS = {
 // ---- 두 발 유니콘 걸음 (주인공·접속자): 디딘 발이 땅에 붙어 미끄러지지 않는 걷기/달리기 ----
 /** 달리다 멈출 때 제동 자세 길이(초) */
 const SKID = 0.3;
+/** 출발 예비 동작 길이(초): 웅크림 약 0.07초 + 밀고 나감 */
+const LAUNCH = 0.22;
 export const GAIT = { walkBeta: 0.5, runBeta: 0.32, runA: 0.85, cadMin: 1.5, cadMax: 3.8, maxSin: 0.95, runFrom: 2.6, runTo: 3.6 };
 const smooth01 = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** 달리기 섞임 0..1 (걸러 낸 속도 기준): 2.6m/s 아래는 걷기, 3.6m/s 위는 달리기 */
@@ -2031,10 +2033,21 @@ export class Unico {
     const reversed = walking && Math.abs(wrap(this.facing - (this._facingPrev ?? this.facing))) > 2;
     if (ranHard && ((this._wasWalking && !walking) || reversed)) { this._skid = SKID; this._skidAt = this.t; this._skidPuff = 2; this._settle = 0; }
     else if (this._wasWalking && !walking && !(this._skid > 0)) this._settle = 0.38;
+    // 출발 예비 동작 (12-04, 애니메이션 12원칙 '예비 동작'): 0.25초 넘게 서 있다가 걷기 시작하면
+    //  처음 0.07초 살짝 웅크렸다가(몸 낮춤·찌그러짐) 앞으로 밀고 나감. 위치는 첫 프레임부터 움직이므로 입력 반응은 늦지 않음
+    if (hero && walking && !this._wasWalking && (this._standT ?? 9) > 0.25 && !this.action && !this.swimming && !this.riding) this._launch = LAUNCH;
+    this._standT = walking ? 0 : (this._standT ?? 9) + dt;
     this._wasWalking = walking;
     this._rPrev = r;
     this._facingPrev = this.facing;
     if (this._settle > 0) { this._settle = Math.max(0, this._settle - dt); const k = 1 - this._settle / 0.38; bodyY -= Math.sin(k * Math.PI) * 0.035 * (bp ? 1 : 0.6); bodyPitch -= Math.sin(k * Math.PI) * 0.03; }
+    if (this._launch > 0) {
+      this._launch = Math.max(0, this._launch - dt);
+      const k = 1 - this._launch / LAUNCH; // 0 → 1
+      const crouch = k < 0.32 ? Math.sin(Math.PI * k / 0.32) : 0, push = k > 0.2 ? Math.sin(Math.PI * (k - 0.2) / 0.8) : 0;
+      bodyY -= 0.045 * crouch; bodySY = Math.min(bodySY, 1 - 0.07 * crouch);
+      bodyPitch += 0.04 * crouch + 0.11 * push; headPitch -= 0.06 * push; // 몸이 앞으로 나갈 때 머리는 살짝 뒤처짐
+    }
     let skidK = 0;
     if (this._skid > 0) {
       this._skid = Math.max(0, this._skid - dt);
