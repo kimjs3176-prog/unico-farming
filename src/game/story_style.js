@@ -12,6 +12,7 @@ const HEAD_BONES = new Set(['head', 'earL', 'earR', 'earL2', 'earR2']);
 export const STORY_PRESETS = {
   // 머리 몫(귀 빼고, 머리 뼈 가중치 0.5 넘는 정점 높이 / 정수리 높이) 목표 — 지금 주민 0.46~0.50
   story: { headS: 0.87, legK: 1.85, torsoK: 1.0, eyeDrop: 0.03 }, // 약 2.5등신
+  face: { headS: 1, legK: 1, torsoK: 1, eyeDrop: 0 }, // 비율은 그대로(2등신), 얼굴만 동화풍 눈
   tall: { headS: 0.8, legK: 1.9, torsoK: 1.18, eyeDrop: 0.1 }, // 약 3등신
 };
 
