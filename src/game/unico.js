@@ -738,7 +738,7 @@ function buildSpeciesTemplate(rig, sp) {
   for (const [s, sx] of SIDE) {
     // 12-04 자연스러움 리뷰: 옆에서 눈알이 얼굴 윤곽 밖으로 0.02 튀어나와 스티커처럼 → 앞쪽으로 6° 돌리고 0.008 더 묻음
     const a = A['eye' + s], n = toFront(v(a.n), EYE_FRONT), f = frame(n), E = F.eye, r = E.r;
-    const c = v(a.p).addScaledVector(n, -0.024);
+    const c = v(a.p).addScaledVector(n, -0.024 - (F.eyeSink || 0));
     const q = new THREE.Quaternion().setFromAxisAngle(f.n, sx * (E.tilt || 0)).multiply(outward(n));
     eyes.push([sph(r, { s: E.s, q, p: c.toArray() }, 14), C.eye()]);
     let front = r * E.s[2]; // 눈 묶음의 맨 앞 (반짝임을 이 앞에)
@@ -820,18 +820,14 @@ function buildSpeciesTemplate(rig, sp) {
     const ears = M.bones.filter((b) => b[0] === 'earL' || b[0] === 'earR').map((b) => V(...b[2]));
     const holed = (p) => Math.max(0, ...ears.map((e) => 1 - THREE.MathUtils.smoothstep(p.distanceTo(e), 0.09, 0.15)));
     hw.push([dome, wear.kerchief, CLOTH]);
-    // 단: 천 색 그대로 가는 말림 (굵은 테는 딱딱한 모자처럼 보여서 뺌) — 귀 구멍 자리는 건너뜀
+    // 단 말림은 뺌 (12-04 2차 리뷰: 머리에 붙은 덮개 끝의 테가 그릇 입술처럼 보임) — 매듭 가운데 색으로만 씀
     const hemC = mixHex(wear.kerchief, 0x8a6a40, 0.12);
-    let run = [];
-    const flush = () => { if (run.length > 2) hw.push([tube(run, 0.008), hemC, CLOTH]); run = []; };
-    for (let i = 0; i <= 28; i++) { const d = onDome(TH, (i / 28) * TWO_PI, 0.002); if (holed(d.p) > 0.05) flush(); else run.push(d.p); }
-    flush();
-    // 잔꽃 무늬: 작고 연한 점 (버섯 갓처럼 보이지 않게), 귀 구멍 근처는 빼고
+    // 잔꽃 무늬: 고르게 촘촘한 점은 소쿠리 구멍처럼 보임 (2차 리뷰) → 수를 반으로, 크기 두 배, 줄마다 엇갈리게
     const dot = mixHex(sp.kerchiefDot ?? 0xe86a7a, wear.kerchief, 0.3);
-    for (const [th, n0, cnt] of [[0.12, 0, 3], [0.23, 0.3, 6], [0.33, 0, 9]]) for (let i = 0; i < cnt; i++) {
+    for (const [th, n0, cnt] of [[0.14, 0.4, 2], [0.3, 0.1, 5]]) for (let i = 0; i < cnt; i++) {
       const d = onDome(th * Math.PI, n0 + (i / cnt) * TWO_PI, 0.002);
       if (holed(d.p) > 0) continue;
-      hw.push([sph(0.016, { s: [1, 1, 0.25], q: outward(d.n), p: d.p.toArray() }, 6), dot, CLOTH]);
+      hw.push([sph(0.03, { s: [1, 1, 0.18], q: outward(d.n), p: d.p.toArray() }, 8), dot, CLOTH]);
     }
     // 뒤 자락: 뒤 단에서 목덜미까지 늘어진 납작한 삼각 (r 0.12, 길이 0.18)
     const bk = onDome(TH, Math.PI, -0.004), down = V(0, -1, -0.12).normalize();
@@ -846,13 +842,10 @@ function buildSpeciesTemplate(rig, sp) {
     }
   }
   if (wear.glasses) {
-    const P2 = SIDE.map(([s, sx]) => { const a = A['eye' + s], n = v(a.n); return { sx, n, f: frame(n), p: v(a.p).addScaledVector(n, 0.035) }; });
+    const P2 = SIDE.map(([s, sx]) => { const a = A['eye' + s], n = v(a.n); return { sx, n, f: frame(n), p: v(a.p).addScaledVector(n, 0.022) }; }); // 얼굴에서 0.035 → 0.022 (2차 리뷰: 테가 얼굴 앞에 떠 보임)
     for (const g of P2) {
       hw.push([torus(0.085, 0.011, { q: outward(g.n), p: g.p.toArray() }, TWO_PI, 20, 6), wear.glasses, HARD]);
-      const rim = g.p.clone().addScaledVector(g.f.r, g.sx * 0.085);
-      // 안경다리: 경첩에서 머리 속으로 짧게 꺾여 들어감 (12-04 자연스러움 리뷰: 머리 타원을 따라 그리면 볼 살 때문에
-      // 군데군데 묻히고 군데군데 0.04 떠서 노란 점선처럼 보임 → 치비 안경처럼 테만 보이게)
-      hw.push([tube([rim, rim.clone().addScaledVector(g.n, -0.03).addScaledVector(g.f.r, g.sx * 0.012), rim.clone().addScaledVector(g.n, -0.07)], 0.008), wear.glasses, HARD]);
+      // 안경다리는 없음 (12-04 리뷰 두 번: 머리 타원을 따라가도, 짧게 꺾어 넣어도 볼 살 옆에서 노란 점·토막으로 떠 보임 → 치비 안경처럼 테만)
     }
     hw.push([seg(P2[0].p.clone().addScaledVector(P2[0].f.r, 0.085), P2[1].p.clone().addScaledVector(P2[1].f.r, -0.085), 0.009, 6), wear.glasses, HARD]);
   }

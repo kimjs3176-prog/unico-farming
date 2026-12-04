@@ -34,7 +34,7 @@ const applyM = (m, a) => [m[0] * a[0] + m[1] * a[1] + m[2] * a[2], m[3] * a[0] +
 
 /** §3.1 뼈 목록 (순서 고정 — 스킨 인덱스) */
 function rigBones(r) {
-  const ax = r.armX ?? 0.27;
+  const ax = r.armX ?? ARM_X;
   const bones = [['body', null, BODY], ['head', 'body', HEADREL], ['legL', 'body', [-0.14, -0.06, 0]], ['legR', 'body', [0.14, -0.06, 0]],
     ['armL', 'body', [-ax, 0.44, 0.02]], ['armR', 'body', [ax, 0.44, 0.02]], ['tail', 'body', TAILREL],
     ['tail2', 'tail', r.tail2], ['tail3', 'tail2', r.tail3], ['earL', 'head', mx(r.earAt, -1)], ['earR', 'head', r.earAt]];
@@ -46,7 +46,9 @@ function rigBones(r) {
  * 주민 팔 뿌리 (12-04 자연스러움 리뷰: 팔이 몸에 꽂힌 관처럼 둥근 마개와 주름이 보임)
  * 몸에 0.035 → 0.05 더 묻고, 이음 0.035 → 0.05, 어깨 공을 팔 뿌리보다 0.95 → 1.08 배로 (유니코는 unico_mesh.js 값 그대로)
  */
-const V_ARM = { inset: 0.05, k: 0.05, shoulderK: 1.08 };
+const V_ARM = { inset: 0.05, k: 0.07, shoulderK: 1.08 };
+/** 어깨(팔 뼈) x. 12-04 2차 리뷰로 0.25 까지 안으로 넣어 봤으나 만세·손 흔들기에서 손이 머리 타원에 닿아(테스트) 그대로 둠 — 어깨 마개는 이음 k 0.07 로만 */
+const ARM_X = 0.27;
 /** 뒷목 채움 (12-04 리뷰: 옆에서 뒤통수가 목 위로 0.10~0.12H 튀어나와 공이 말뚝에 꽂힌 듯) — 머리 반지름 기준 자리·크기 */
 const NAPE = { y: 0.75, z: 0.36, r: [0.16, 0.12, 0.12], k: 0.1 };
 
@@ -98,7 +100,7 @@ export const SPECIES_SHAPES = {
     head: { c: [0, 0, 0], r: [0.42, 0.37, 0.39] },
     build(push, paint) {
       push(ell(H, [0.42, 0.37, 0.39]), 0.16, 'body', 'head');
-      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.29, -0.16, 0.12]), [0.17, 0.11, 0.15], sx * 0.55), 0.1, 'snout', 'head'); // 볼 갈기 (V 얼굴). 앞·아래로 조금 (12-04 리뷰: 옆에서 둥근 판)
+      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.23, -0.17, 0.21]), [0.15, 0.1, 0.13], sx * 0.5), 0.1, 'snout', 'head'); // 볼 갈기 (V 얼굴): 흰 주둥이로 이어지게 앞으로 (12-04 리뷰 2번: 옆에서 둥근 판)
       push(rcone(add(H, [0, -0.1, 0.22]), add(H, [0, -0.15, 0.53]), 0.165, 0.05), 0.1, 'snout', 'head');
       for (const [sx] of SIDES) pointyEar(push, paint, sx, { base: add(H, [sx * 0.2, 0.27, -0.05]), tip: add(H, [sx * 0.37, 0.67, -0.08]), r1: 0.13, r2: 0.035, s: 0.62, inner: 'snout', tipDark: true });
       // 꼬리 (몸통의 약 60% 부피 — 히어로 특징)
@@ -126,7 +128,7 @@ export const SPECIES_SHAPES = {
     head: { c: [0, 0, 0], r: [0.45, 0.39, 0.4] },
     build(push, paint) {
       push(ell(H, [0.45, 0.39, 0.4]), 0.16, 'body', 'head');
-      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.31, -0.18, 0.08]), [0.18, 0.1, 0.13], sx * 0.52), 0.1, 'snout', 'head'); // 볼 털 (12-04 리뷰: 옆머리 한가운데 둥근 판이라 귀마개처럼 → 앞·아래로 0.05·0.06, 입꼬리에서 뒤아래로 길게)
+      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.3, -0.17, 0.16]), [0.17, 0.09, 0.13], sx * 0.45), 0.1, 'snout', 'head'); // 볼 털: 앞·아래로, 납작한 눈물 모양 (12-04 리뷰 2번: 옆머리 가운데 둥근 판이라 귀마개처럼). 옆으로는 넓은 머리 실루엣(테스트)을 지킴
       push(rcone(add(H, [0, -0.12, 0.22]), add(H, [0, -0.16, 0.47]), 0.15, 0.055), 0.1, 'snout', 'head');
       for (const [sx] of SIDES) {
         const c = add(H, [sx * 0.27, 0.32, -0.06]);
@@ -153,6 +155,7 @@ export const SPECIES_SHAPES = {
   },
 
   puppy: {
+    nape: { r: [0.19, 0.15, 0.15], k: 0.12 }, // 12-04 2차 리뷰: 강아지는 뒷목 홈 0.10H 로 남음 → 더 크게
     scale: 0.94,
     rig: { earAt: [0.27, 0.29, -0.02], tail2: [0, 0.07, -0.12], tail3: [0, 0.1, -0.05] },
     bounds: [[-0.86, -0.03, -0.62], [0.86, 1.92, 0.9]],
@@ -327,8 +330,8 @@ export function speciesShape(sp, { thick = 0 } = {}) {
   const THIN = /^(ear|tail)/;
   const push = (f, k, slot, bone) => P.push({ f: thick && THIN.test(bone) ? ((g) => (x, y, z) => g(x, y, z) - thick)(f) : f, k, slot, bone });
   const paint = (f, slot, layer = 1, w = 0.02) => PAINT.push({ f, slot, layer, w });
-  commonBody(push, paint, def.body, def.rig.armX ?? 0.27);
-  if (def.nape !== false) { const r = def.head.r; push(ell([0, H[1] - r[1] * NAPE.y, H[2] - r[2] * NAPE.z], NAPE.r), NAPE.k, 'body', 'body'); }
+  commonBody(push, paint, def.body, def.rig.armX ?? ARM_X);
+  if (def.nape !== false) { const r = def.head.r, n = { ...NAPE, ...def.nape }; push(ell([0, H[1] - r[1] * n.y, H[2] - r[2] * n.z], n.r), n.k, 'body', 'body'); }
   def.build(push, paint, { H, T, B });
   const sdf = (x, y, z) => {
     let d = P[0].f(x, y, z);
