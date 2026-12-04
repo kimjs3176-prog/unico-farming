@@ -237,8 +237,8 @@ function buildTemplate(rig = 'quad') {
   const head = [], nose = [];
   for (const sx of [-1, 1]) {
     // 콧구멍: 주둥이 앞쪽 위 (입 메시에 함께 담음 — 머리 묶음에서 검은 재질 그룹이 빠져 그리기 1번 줄어듦)
-    const no = FACE ? onFrom(SN, V(sx * 0.32, 0.38, 1), 0.008) : onFace(V(sx * 0.17, -0.25, 0.95), 0.012);
-    nose.push(sph(0.024, { s: [1, 0.75, 0.55], q: outward(no.n), p: no.p.toArray() }, 10));
+    const no = FACE ? onFrom(SN, V(sx * 0.36, 0.34, 1), 0.008) : onFace(V(sx * 0.17, -0.25, 0.95), 0.012);
+    nose.push(sph(FACE ? 0.03 : 0.024, { s: FACE ? [1.1, 0.8, 0.5] : [1, 0.75, 0.55], q: outward(no.n), p: no.p.toArray() }, 10)); // 두 발: 콧구멍을 조금 크고 넓게 (12-04)
     // 볼: 주둥이 양옆 머리 표면
     const ch = onFace(FACE ? V(sx * FACE.cheek[0], FACE.cheek[1], FACE.cheek[2]) : V(sx * 0.75, -0.2, 0.62), 0.01);
     head.push([sph(0.09, { s: [1, 0.72, 0.28], q: outward(ch.n), p: ch.p.toArray() }, 16), C.pink()]);
