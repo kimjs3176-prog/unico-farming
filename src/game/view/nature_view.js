@@ -395,7 +395,7 @@ export class NatureView {
     if (to.length() > 0.25) { sh.addScaledVector(to.normalize(), dt * 0.6); this.fishShadow.rotation.z = Math.atan2(to.x, to.z); }
     const ev = f.phase === 'wait' ? this.fsim.tick(dt) : null;
     const base = 0.06 + Math.sin(f.t * 3) * 0.01;
-    if (ev === 'nibble') { this.bobber.userData.dip = 0.25; g.audio.play('click', 0.3); this.splash(0.6); }
+    if (ev === 'nibble') { this.bobber.userData.dip = 0.25; g.audio.play('nibble'); this.splash(0.6); }
     if (ev === 'bite') {
       this.bobber.userData.dip = 1; this.splash(1.6); g.audio.play('bite'); g.juice?.haptic?.([10, 40, 20]);
       this.alert = makeLabel('❗', { bg: 'rgba(0,0,0,0)', size: 72, scale: 0.01 });
@@ -534,8 +534,8 @@ export class NatureView {
     if (u.props.rod) u.props.rod.rotation.x = 0;
     u.clearAction();
     if (!r.ok) {
-      if (r.snapped) { g.audio.play('bump'); g.juice.shake(0.2); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
-      else if (r.ran) g.ui.toast('🌊 줄이 다 풀려 물고기가 도망갔어요. 텐션이 낮을 때는 계속 감아 주세요!');
+      if (r.snapped) { g.audio.play('snap'); g.juice.shake(0.2); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
+      else if (r.ran) { g.audio.play('splash', 0.3); g.audio.play('deny'); g.ui.toast('🌊 줄이 다 풀려 물고기가 도망갔어요. 텐션이 낮을 때는 계속 감아 주세요!'); } // 도망: 물 첨벙 + 아쉬운 소리 (전엔 조용)
       else g.ui.toast(r.early ? '💨 너무 빨랐어요! 물고기가 도망갔어요' : '💨 놓쳤어요… 찌가 쑥 들어갈 때 당기세요');
       u.playAction('think', 1);
       return null;

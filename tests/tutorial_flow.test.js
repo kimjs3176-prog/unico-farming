@@ -57,17 +57,17 @@ test('완료 알림: 자동 보상은 금액, 아니면 받는 법. 완료 소�
   g.onEvent('till');
   assert.deepEqual(g.toasts, ['✅ 첫 밭 갈기 완료! +30🪙']);
   t.mock.timers.tick(400);
-  assert.deepEqual(g.sounds, ['win']);
+  assert.deepEqual(g.sounds, ['quest']);
   g.onEvent('fish');
   assert.match(g.toasts.at(-1), /Q 또는 목표 칩에서 보상 받기/);
   t.mock.timers.tick(400);
-  assert.deepEqual(g.sounds, ['win'], '1.5초 안에는 한 번만');
+  assert.deepEqual(g.sounds, ['quest'], '1.5초 안에는 한 번만');
   t.mock.timers.tick(2000);
   g.economy.money = 1200;
   g.onEvent('bug');
   assert.ok(g.toasts.some((x) => x.startsWith('✅ 천 코인 농부')), '보유 금액 퀘스트');
   t.mock.timers.tick(400);
-  assert.equal(g.sounds.filter((s) => s === 'win').length, 2);
+  assert.equal(g.sounds.filter((s) => s === 'quest').length, 2);
 });
 
 test('첫 농사: 도장 → 0.7초 뒤 저절로 받음 (대화 중에는 기다림) → 다음 목표', () => {

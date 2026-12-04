@@ -199,7 +199,7 @@ export const GameProgress = {
     // 완료 소리: 잠깐 뒤 한 번만 (몰아서 끝나도 1.5초에 한 번)
     if (done.length || wdone.length) {
       const now = Date.now();
-      if (this._winAt === undefined || now - this._winAt > 1500) { this._winAt = now; setTimeout(() => this.audio.play('win'), 350); }
+      if (this._winAt === undefined || now - this._winAt > 1500) { this._winAt = now; setTimeout(() => this.audio.play('quest'), 350); } // 퀘스트 전용 가락 (win 은 낚시·하트·미니게임 등에 너무 많이 쓰여 구별이 안 됨)
     }
     this._actionXp(event, amount, key);
     if (CONTRIB_EVENTS.has(event)) this.net?.noteContrib?.(event, amount); // 함께하기 목표 (net.js)

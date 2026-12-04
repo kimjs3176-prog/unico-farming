@@ -12,6 +12,7 @@ export const MIX_DB = {
   dig: -22, plant: -22, water: -22, stroke: -24, splash: -22, shoo: -22, bump: -22,
   hammer: -22, rustle: -23, pull: -23, swish: -23, door: -24, deny: -24, bite: -22, alert: -22, startle: -26, land: -27,
   coin: -20, pop: -21, harvest: -20, catch: -21, combo: -20, pickup: -20, buy: -20, count: -20, star: -20, sale: -20,
+  nibble: -30, snap: -22, // 낚시: 가짜 입질 톡, 줄 끊김 (12-04 소리 점검: 전엔 버튼 click·부딪힘 bump 를 빌려 씀)
   go: -17, quest: -17, warp: -20, ignite: -24, engine: -24, bell: -22,
   win: -16, levelup: -15,
   caw: -32, howl: -32, bark: -30, buzz: -36, tune: -28, yip: -30, growl: -32,
@@ -35,15 +36,15 @@ export const MIX = {
   stroke: 2.787, splash: 1.035, shoo: 1.122, bump: 1.034, hammer: 1.7, rustle: 1.861, pull: 1.365, swish: 3.981,
   door: 1, deny: 1.048, bite: 1.585, alert: 0.823, startle: 1.217, land: 0.785, coin: 1.161, pop: 1.334,
   harvest: 0.537, catch: 1.622, combo: 1.429, pickup: 1.162, buy: 1.288, count: 1.349, star: 1.123, sale: 1.097,
-  go: 1.396, quest: 0.922, warp: 1.429, ignite: 1.189, engine: 1.289, bell: 0.631, win: 0.832, levelup: 0.631,
-  caw: 2.985, howl: 0.776, bark: 2.818, buzz: 0.359, tune: 0.652, eat: 2.019, scatter: 1.884, sleep: 0.575,
-  morning: 0.725, thunder: 3.127, yip: 0.32, growl: 0.437, moo: 1.738, baa: 1.66, cluck: 0.741, neigh: 1.109,
-  heehaw: 1.023, hum: 0.363, bristle: 1.641, fest: 0.933,
+  nibble: 0.977, snap: 1.549, go: 1.396, quest: 0.922, warp: 1.429, ignite: 1.189, engine: 1.289, bell: 0.631,
+  win: 0.832, levelup: 0.631, caw: 2.985, howl: 0.776, bark: 2.818, buzz: 0.359, tune: 0.652, yip: 0.316,
+  growl: 0.437, moo: 1.738, baa: 1.66, cluck: 0.741, neigh: 1.109, heehaw: 1.023, hum: 0.351, bristle: 1.679,
+  eat: 2.019, scatter: 1.884, sleep: 0.575, morning: 0.725, fest: 0.922, thunder: 3.127,
 };
 
 /** 변주 종류: 음 있는 소리는 음 하나 ±1.2%, 두드리는·노이즈 소리는 높이·길이 ±10%, 팡파르는 그대로 */
 const VARY_NONE = new Set(['win', 'levelup', 'quest', 'go', 'tune', 'sale', 'count', 'star', 'thunder', 'sleep', 'morning', 'fest']);
-const VARY_PERC = new Set(['dig', 'stroke', 'splash', 'shoo', 'bump', 'hammer', 'rustle', 'pull', 'swish', 'door', 'bite', 'land', 'buzz', 'caw', 'bark', 'startle', 'deny', 'eat', 'scatter', 'cluck', 'yip', 'growl', 'bristle']);
+const VARY_PERC = new Set(['nibble', 'snap', 'dig', 'stroke', 'splash', 'shoo', 'bump', 'hammer', 'rustle', 'pull', 'swish', 'door', 'bite', 'land', 'buzz', 'caw', 'bark', 'startle', 'deny', 'eat', 'scatter', 'cluck', 'yip', 'growl', 'bristle']);
 /** 같은 이름이 45ms 안에 또 나도, 소리 수가 넘쳐도 꼭 내는 소리 */
 const KEEP = new Set(['click', 'levelup']);
 /** 이어서 하면 오음계로 한 칸씩 오르는 소리와 그 소리의 가장 높은 음 (2.4kHz 를 넘지 않게) */
@@ -408,6 +409,9 @@ export class Audio {
   }
 
   /** 효과음. opts.freq: 음 높이를 바꿀 수 있는 소리('coin' 등)의 기준 음, opts.amount: 'sale' 금액 */
+  /** 이 이름의 소리가 있는지 (대화창 named() 가 tap·blip 을 고를 때 씀) */
+  has(name) { return Object.hasOwn(MIX_DB, name); }
+
   play(name, vol = 1, opts = {}) {
     const c = this._ctx();
     if (!c || !this.enabled) return;
@@ -472,6 +476,8 @@ export class Audio {
       // 착지: 부드러운 툭
       case 'land': this.tone(120, 0.14, 'sine', v * 0.5, -40, { rev: 0.05 }); this.noise(0.1, v * 0.5, { type: 'lowpass', freq: 500, q: 0.7 }); return this.noise(0.03, v * 2.5, { freq: 1800, q: 1.2 });
       // 입질: 물방울 퐁 + 1.2kHz 째깍
+      case 'nibble': this.tone(700, 0.06, 'sine', v * 0.5, -200, { rev: 0.1 }); return this.noise(0.03, v * 0.3, { type: 'highpass', freq: 1400, q: 0.5 }); // 찌를 톡 건드림 (진짜 입질 bite 보다 작고 짧게)
+      case 'snap': this.tone(520, 0.18, 'sawtooth', v * 0.4, -300, { rev: 0.1 }); return this.noise(0.04, v * 1.2, { type: 'highpass', freq: 4000, q: 0.5 }); // 팽팽한 줄이 툭 끊김
       case 'bite': this.noise(0.12, v * 0.8, { freq: 900, q: 1.2, sweep: 500 }); this.tone(620, 0.09, 'sine', v * 0.7, -300, { rev: 0.15 }); return this.tone(1200, 0.03, 'triangle', v * 0.4, 0, { at: 0.06, rev: 0 });
       // 알림: 두 음 차임
       case 'alert': this.pluck(880, v * 0.7, 0, undefined, 0.4); return this.pluck(1175, v * 0.7, 0.13, undefined, 0.5);
