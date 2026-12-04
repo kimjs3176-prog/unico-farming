@@ -2165,7 +2165,13 @@ export class Unico {
           headRoll = 0.3; headYaw = 0.25; headPitch = -0.15;
           if (bp) AR.rotation.set(-1.9, 0, -0.5);
           break;
-        case 'water': case 'tablet': case 'lab': // 두 손을 앞으로 (물뿌리개·태블릿)
+        case 'water': { // 물뿌리개: 0.1초 들어 올렸다가(예비 동작) 앞으로 기울여 붓기 (12-04)
+          const up = Math.min(1, a / 0.1), pour = a < 0.1 ? 0 : Math.min(1, (a - 0.1) / 0.12);
+          headPitch = 0.45 + 0.1 * pour + Math.sin(a * 8) * 0.06 * pour;
+          if (bp) { const ax = -1.0 - 0.3 * up * (1 - pour) + 0.2 * pour + Math.sin(a * 8) * 0.08 * pour; AL.rotation.set(ax, 0, 0.25); AR.rotation.set(ax, 0, -0.25); }
+          break;
+        }
+        case 'tablet': case 'lab': // 두 손을 앞으로 (태블릿)
           headPitch = 0.45 + Math.sin(a * 8) * 0.08;
           if (bp) { AL.rotation.set(-1.0, 0, 0.25); AR.rotation.set(-1.0 + Math.sin(a * 8) * 0.1, 0, -0.25); }
           break;
@@ -2186,7 +2192,8 @@ export class Unico {
         }
         case 'plant': { // 쪼그려 앉아 씨앗 넣고 토닥토닥
           const pat = Math.max(0, Math.sin(a * 11)) * 0.18;
-          bodyY -= 0.12; bodyPitch = 0.42; headPitch = 0.42;
+          const sq = Math.min(1, a / 0.1); // 0.1초에 걸쳐 쪼그려 앉음 (뚝 내려앉지 않게)
+          bodyY -= 0.12 * sq; bodyPitch = 0.42 * sq; headPitch = 0.42 * sq;
           if (bp) { AR.rotation.set(-0.55 + pat, 0, -0.08); AL.rotation.set(-0.5 - pat * 0.5, 0, 0.08); legs[0].rotation.x = 0.4; legs[1].rotation.x = -0.4; }
           else headPitch = 0.6 + pat;
           break;
@@ -2226,6 +2233,7 @@ export class Unico {
           const ax = -0.9 - back * 1.9 * (1 - thr) + thr * 0.05;
           bodyPitch = -0.14 * back * (1 - thr) + 0.14 * thr; headPitch = -0.2 * (1 - thr) + 0.12 * thr;
           if (bp) { AR.rotation.set(ax, 0, 0.15); AL.rotation.set(-0.9, 0, -0.2); legs[0].rotation.x = 0.25; legs[1].rotation.x = -0.2; }
+          if (a >= 0.32 && this._hitCyc !== -5 && this._hitCyc !== -3) { this._hitCyc = -5; this.onHit?.('castStart'); } // 던지기 시작 (휙 소리 자리)
           if (thr >= 1 && this._hitCyc !== -3) { this._hitCyc = -3; this.onHit?.('cast'); }
           break;
         }

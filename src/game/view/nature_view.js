@@ -335,7 +335,9 @@ export class NatureView {
     this.fishShadow.visible = true;
     const a = Math.random() * 6.28;
     this.fishShadow.position.set(spot.x + Math.cos(a) * 2, 0.04, spot.z + Math.sin(a) * 2);
-    g.audio.play('swish', 0.6); // 낚싯대 휘두르기
+    // 낚싯대 휘두르기 소리는 실제로 앞으로 던지는 순간(0.32초)에 — 뒤로 젖힐 때 나면 어긋나 들림 (12-04)
+    const onCast = (k) => { if (k === 'castStart') { g.audio.play('swish', 0.6); if (u.onHit === onCast) u.onHit = null; } };
+    u.onHit = onCast;
     g.ui.toast(bait ? `🪱 떡밥을 달았어요 (남은 ${g.economy.count('bait')}) · 찌가 쑥 들어가면 E/탭으로 당기기!` : '🎣 찌가 쑥 들어갈 때 E 또는 화면을 눌러 당기세요! (톡톡 건드리는 건 가짜 입질)');
   }
 
@@ -487,7 +489,7 @@ export class NatureView {
     if (this.catchShow) { g.world.scene.remove(this.catchShow.m); this.catchShow.m.userData.dispose(); }
     const m = FM.makeFish(fish, FM.showLength(fish, size));
     g.world.scene.add(m);
-    this.catchShow = { m, t: 0 };
+    this.catchShow = { m, t: 0, from: this.spot ? new THREE.Vector3(this.spot.x, 0.1, this.spot.z) : null }; // 물에서 솟아 머리 위로
     // 이름표·화살표가 물고기를 가리지 않게 잠깐 숨김
     const P = g.player;
     if (P.unico.label) P.unico.label.visible = false;
@@ -501,6 +503,11 @@ export class NatureView {
     const p = this.game.player.position, u = this.game.player.unico;
     const rise = Math.min(1, c.t / 0.25);
     c.m.position.set(p.x, p.y + 1.55 + rise * 0.6 + Math.sin(c.t * 6) * 0.03, p.z);
+    if (c.from && rise < 1) { // 물(찌 자리)에서 포물선으로 0.25초 만에 머리 위로 (12-04, 전엔 머리 위에서 그냥 나타남)
+      const e = 1 - (1 - rise) * (1 - rise);
+      c.m.position.lerpVectors(c.from, c.m.position, e);
+      c.m.position.y += Math.sin(rise * Math.PI) * 0.8;
+    }
     c.m.rotation.set(0, u.yaw + Math.PI / 2, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
     c.m.userData.tail.rotation.y = Math.sin(c.t * 22) * 0.6 * Math.max(0.2, 1 - c.t);
     if (c.t > 1.9) {
@@ -538,6 +545,8 @@ export class NatureView {
     const rec = g.collection.add(r.fish, { size: r.size, day: g.world.day });
     g.onEvent('fish', 1, r.fish);
     g.audio.play(r.fought ? 'levelup' : 'win');
+    g.juice.feedback(r.fought ? 2 : 1, this.spot ? new THREE.Vector3(this.spot.x, 0, this.spot.z) : null); // 낚아 올리는 손맛 (12-04)
+    g.juice.haptic?.(15);
     u.playAction('lift', 1.8);
     this._showCatch(r.fish, r.size);
     g.juice.pop(g.player.group, 0.2);

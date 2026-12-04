@@ -117,7 +117,7 @@ export class FX {
     for (let i = 0; i < 14; i++) {
       const m = this._take('drop', make);
       if (!m) break;
-      m.position.set(x + (Math.random() - 0.5) * 1.6, 1.4 + Math.random() * 0.5, z + (Math.random() - 0.5) * 1.6);
+      m.position.set(x + (Math.random() - 0.5) * 1.6, 0.7 + Math.random() * 0.3, z + (Math.random() - 0.5) * 1.6); // 물뿌리개 높이에서 → 약 0.2초 만에 흙에 닿음 (12-04, 전엔 0.4~0.9초 늦게)
       this.items.push({ obj: m, life: 0.6 + Math.random() * 0.4, vy: -2 - Math.random() * 2, kind: 'drop' });
     }
   }
