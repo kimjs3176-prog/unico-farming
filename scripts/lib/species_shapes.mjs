@@ -2,7 +2,7 @@
 // 좌표: 발바닥 y=0, 정면 +Z, 단위 m, 루트 기준·스케일 전. 숫자는 docs/CHARACTERS.md(아트 바이블)와 같음
 import * as THREE from 'three';
 import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm, armRoot } from '../../src/game/sdf.js';
-import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
+import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, ARM_SKIRT, ARM_FILLET, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
 
 export const SHAPES_VERSION = 3; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기)
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
@@ -46,7 +46,7 @@ function rigBones(r) {
  * 주민 팔 뿌리 (12-04 자연스러움 리뷰: 팔이 몸에 꽂힌 관처럼 둥근 마개와 주름이 보임)
  * 몸에 0.035 → 0.05 더 묻고, 이음 0.035 → 0.05, 어깨 공을 팔 뿌리보다 0.95 → 1.08 배로 (유니코는 unico_mesh.js 값 그대로)
  */
-const V_ARM = { inset: 0.05, k: 0.07, shoulderK: 1.08 };
+const V_ARM = { inset: 0.05, shoulderK: 1.08, skirt: ARM_SKIRT, fillet: ARM_FILLET };
 /** 어깨(팔 뼈) x. 12-04 2차 리뷰로 0.25 까지 안으로 넣어 봤으나 만세·손 흔들기에서 손이 머리 타원에 닿아(테스트) 그대로 둠 — 어깨 마개는 이음 k 0.07 로만 */
 const ARM_X = 0.27;
 /** 뒷목 채움 (12-04 리뷰: 옆에서 뒤통수가 목 위로 0.10~0.12H 튀어나와 공이 말뚝에 꽂힌 듯) — 머리 반지름 기준 자리·크기 */
@@ -68,7 +68,11 @@ function commonBody(push, paint, b, armX) {
     const hand = fromJ([sx * (armX + (b.handOut ?? 0.16)), 0.485, 0.065]); // handOut: 손이 어깨에서 바깥으로 나간 거리
     const A = { ...ARM_SHAPE(), inset: V_ARM.inset }; // 굵고 한 방향으로만 가늘어지는 매끈한 팔 (두 발 유니코와 같은 모양)
     push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * V_ARM.shoulderK), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔 뿌리보다 조금 넓게 → 경사로 읽힘)
-    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), V_ARM.k, 'body', 'arm' + s);
+    // 어깨 받침 (12-04 3차 리뷰: 팔 뿌리가 둥근 마개로 보임 — 팔은 몸과 따로 뽑는 닫힌 덩어리라 k 로는 몸과 안 녹음):
+    //  팔 뼈를 따르는 어깨 공을 몸 어깨 공보다 조금 작게 같은 자리에 두면 몸 표면 바로 밑에 숨고,
+    //  팔이 이 공과 fillet 폭으로 녹아 붙어 몸 표면에서 비스듬히(경사로) 빠져나옴 → 꽂힌 관의 마개가 안 보임
+    push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * V_ARM.shoulderK * V_ARM.skirt), 0, 'body', 'arm' + s);
+    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), V_ARM.fillet, 'body', 'arm' + s);
     paint(sph(hand, arm[1] * A.tip + 0.012), 'hoof', 1, 0.014);
   }
 }

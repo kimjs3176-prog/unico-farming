@@ -32,6 +32,8 @@ export const ARM_OUT = 9 * Math.PI / 180;
 export const ARM_SHAPE = () => ({ root: 1.22, tip: 1.15, inset: 0.035 });
 /** 몸통 어깨 공 반지름 = 팔 뿌리 반지름 × 이 값 (몸통 쪽이 살짝 작아 어깨가 혹처럼 부풀지 않음) */
 export const SHOULDER_K = 0.95;
+/** 어깨 받침(팔 뼈) 반지름 = 몸 어깨 공 × ARM_SKIRT, 팔과 녹이는 폭 ARM_FILLET (m) — 주민도 같은 값 (species_shapes.mjs V_ARM) */
+export const ARM_SKIRT = 0.95, ARM_FILLET = 0.07;
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
@@ -144,8 +146,11 @@ function primitivesBiped() {
     const hand = armOut(handOffset, sx).map((v, i) => shoulder[i] + v);
     // 몸통 쪽 어깨를 팔 안에 살짝 묻어 피벗은 덮고 겹친 구면의 돌출은 줄인다.
     push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔이 몸에 꽂힌 관처럼 안 보이게)
+    // 어깨 받침 (12-04 3차 리뷰: 팔은 몸과 따로 뽑는 닫힌 덩어리라 몸과 안 녹아 뿌리가 둥근 마개로 보임 — 주민 V_ARM.skirt 와 같은 방식):
+    //  팔 뼈를 따르는 어깨 공을 몸 어깨 공 자리에 조금 작게 두고 팔을 ARM_FILLET 폭으로 녹여 붙여 몸 표면에서 비스듬히 빠져나오게
+    push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K * ARM_SKIRT), 0, 'body', bone);
     P.push({
-      f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: 0.035, slot: 'body', bone,
+      f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: ARM_FILLET, slot: 'body', bone,
       paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
     });
     push(sph(hand, 0.067 * ARM_SHAPE().tip * 1.2), 0.03, 'hoof', bone); // 손: 팔 끝보다 조금 둥글고 큰 발굽 손 (12-04)
