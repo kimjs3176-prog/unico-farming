@@ -779,7 +779,7 @@ function buildSpeciesTemplate(rig, sp) {
     }
   }
   if (wear.goggles) {
-    const a = A.forehead, n = v(a.n), f = frame(n), c0 = at(a, 0.025);
+    const a = A.forehead, n = v(a.n), f = frame(n), c0 = at(a, 0.008); // 이마에 붙게 (0.025 는 옆에서 떠 보였음, 12-04)
     for (const sx of [-1, 1]) {
       const p = c0.clone().addScaledVector(f.r, sx * 0.095);
       hw.push([torus(0.085, 0.018, { q: outward(n), p: p.toArray() }, TWO_PI, 18, 6), 0x3a3f45, HARD]);
@@ -793,7 +793,7 @@ function buildSpeciesTemplate(rig, sp) {
   if (wear.kerchief) {
     // 머릿수건 (얇은 천): 정수리~뒤통수만 덮는 낮은 덮개(위 0.4π) — 앞 단은 이마 위라 눈썹과 단 사이로 털이 보임.
     // 귀 자리는 천을 머리 속으로 눌러 구멍 (귀가 천을 뚫고 다 보이게), 뒤로 목덜미까지 늘어진 삼각 자락 + 오른쪽 뒤 매듭
-    const KR = [hr[0] + 0.015, hr[1] + 0.015, hr[2] + 0.015], KC = V(0, 0.06, -0.04), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25, 0, 0));
+    const KR = [hr[0] + 0.004, hr[1] + 0.006, hr[2] - 0.01], KC = V(0, 0.05, -0.03), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25, 0, 0));
     const TH = 0.4 * Math.PI;
     const onDome = (th, ph, off = 0) => { // th: 꼭대기에서 내려온 각, ph: 방위(0 = 정면, + = 캐릭터 오른쪽 +x)
       const d = V(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
@@ -827,15 +827,15 @@ function buildSpeciesTemplate(rig, sp) {
       hw.push([sph(0.016, { s: [1, 1, 0.25], q: outward(d.n), p: d.p.toArray() }, 6), dot, CLOTH]);
     }
     // 뒤 자락: 뒤 단에서 목덜미까지 늘어진 납작한 삼각 (r 0.12, 길이 0.18)
-    const bk = onDome(TH, Math.PI, -0.004), down = V(0, -1, -0.32).normalize();
-    hw.push([cone(0.12, 0.18, { s: [1, 1, 0.22], q: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), down), p: bk.p.clone().addScaledVector(down, 0.075).addScaledVector(bk.n, 0.006).toArray() }, 3), wear.kerchief, CLOTH]);
+    const bk = onDome(TH, Math.PI, -0.004), down = V(0, -1, -0.12).normalize();
+    hw.push([cone(0.11, 0.16, { s: [1, 1, 0.1], q: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), down), p: bk.p.clone().addScaledVector(down, 0.065).addScaledVector(bk.n, -0.012).toArray() }, 3), wear.kerchief, CLOTH]); // 납작하게 뒤통수에 붙임 (12-04)
     // 매듭: 오른쪽 뒤 단 (귀 뒤 — 옆·¾ 에서 보임) + 짧은 두 가닥
     const kd = onDome(TH, 2.05, 0.006), kp = kd.p, kn = kd.n, f = frame(kn);
     for (const s2 of [-1, 1]) hw.push([sph(0.05, { s: [1.25, 0.8, 0.5], q: outward(kn), p: kp.clone().addScaledVector(f.r, s2 * 0.042).addScaledVector(kn, 0.012).toArray() }, 10), wear.kerchief, CLOTH]);
     hw.push([sph(0.026, { q: outward(kn), p: kp.clone().addScaledVector(kn, 0.02).toArray() }, 8), hemC, CLOTH]);
     for (const s2 of [-1, 1]) {
       const dir = V(0, -1, 0).addScaledVector(f.r, s2 * 0.45).normalize();
-      hw.push([cone(0.035, 0.09, { s: [1, 1, 0.35], q: new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir), p: kp.clone().addScaledVector(kn, 0.012).addScaledVector(dir, 0.06).toArray() }, 3), wear.kerchief, CLOTH]);
+      hw.push([cone(0.03, 0.08, { s: [1, 1, 0.45], q: new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir), p: kp.clone().addScaledVector(kn, 0.008).addScaledVector(dir, 0.055).toArray() }, 8), wear.kerchief, CLOTH]); // 둥근 천 끈 (세모 3면은 깨진 사기 조각처럼 보였음, 12-04 리뷰)
     }
   }
   if (wear.glasses) {
@@ -845,7 +845,7 @@ function buildSpeciesTemplate(rig, sp) {
       const rim = g.p.clone().addScaledVector(g.f.r, g.sx * 0.085);
       // 안경다리: 머리 타원 옆면에 붙어 귀 쪽으로 (밖으로 떠 보이지 않게)
       const side = (y, z) => { const c = M.head.c, k = 1 - ((y - c[1]) / hr[1]) ** 2 - ((z - c[2]) / hr[2]) ** 2; return V(g.sx * (c[0] + hr[0] * Math.sqrt(Math.max(0, k)) + 0.012), y, z); };
-      hw.push([tube([rim, side(g.p.y + 0.02, g.p.z - 0.1), side(g.p.y + 0.025, -0.06)], 0.008), wear.glasses, HARD]);
+      hw.push([tube([rim, side(g.p.y + 0.02, g.p.z - 0.1), side(g.p.y + 0.025, -0.01)], 0.008), wear.glasses, HARD]); // 끝을 귀 앞에서 멈춤 (뒤통수로 삐져나와 금색 점이 보였음, 12-04)
     }
     hw.push([seg(P2[0].p.clone().addScaledVector(P2[0].f.r, 0.085), P2[1].p.clone().addScaledVector(P2[1].f.r, -0.085), 0.009, 6), wear.glasses, HARD]);
   }
@@ -854,7 +854,7 @@ function buildSpeciesTemplate(rig, sp) {
     const base = v(A.crown.p).add(V(0, -0.03, -0.14));
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0));
     const place = (g) => { g.applyQuaternion(q); g.translate(base.x, base.y, base.z); return g; };
-    hw.push([place(cyl(0.4, 0.4, 0.03, {}, 36)), 0xe8c872, CLOTH]);
+    hw.push([place(cyl(0.34, 0.34, 0.03, {}, 36)), 0xe8c872, CLOTH]); // 챙 0.40 → 0.34: 귀를 가로지르지 않게 (12-04 리뷰)
     hw.push([place(cyl(0.22, 0.245, 0.18, { p: [0, 0.09, 0] }, 30)), 0xe8c872, CLOTH]);
     hw.push([place(torus(0.247, 0.024, { r: [Math.PI / 2, 0, 0], p: [0, 0.035, 0] }, TWO_PI, 30, 6)), wear.strawhat, CLOTH]);
   }
@@ -868,9 +868,10 @@ function buildSpeciesTemplate(rig, sp) {
     bw.push([bandGeo(pts, ns, 0.055, 0.022, true), wear.scarf, CLOTH]);
     // 매듭 삼각 두 장 (큰 것 + 0.4rad 돌린 작은 것): 턱받이 위쪽에 겹쳐 묶은 손수건처럼
     const fr = pts[0], n = V(fr.x, 0, fr.z).normalize();
-    const kp = fr.clone().addScaledVector(n, 0.03).add(V(0.05, -0.14, 0));
-    bw.push([cone(0.13, 0.22, { s: [1, 1, 0.45], r: [Math.PI + 0.2, 0, 0.15], p: kp.toArray() }, 3), wear.scarf, CLOTH]);
-    bw.push([cone(0.09, 0.16, { s: [1, 1, 0.4], r: [Math.PI + 0.12, 0, 0.55], p: kp.clone().add(V(0.06, 0.02, -0.012)).toArray() }, 3), mixHex(wear.scarf, 0x000000, 0.12), CLOTH]);
+    // 12-04 리뷰: 가슴에서 지느러미처럼 떠 보여서 — 조금 작고 납작하게, 가슴에 붙임 (앞으로 0.03 → 0.012, 두께 0.45 → 0.22)
+    const kp = fr.clone().addScaledVector(n, 0.012).add(V(0.05, -0.13, 0));
+    bw.push([cone(0.115, 0.2, { s: [1, 1, 0.22], r: [Math.PI + 0.26, 0, 0.15], p: kp.toArray() }, 3), wear.scarf, CLOTH]);
+    bw.push([cone(0.08, 0.14, { s: [1, 1, 0.2], r: [Math.PI + 0.2, 0, 0.55], p: kp.clone().add(V(0.06, 0.02, 0.004)).toArray() }, 3), mixHex(wear.scarf, 0x000000, 0.12), CLOTH]);
     broochAt = [fr.clone().addScaledVector(n, 0.04).add(V(0.03, -0.05, 0)), n];
   }
   if (wear.belt && M.rings.waist) {
