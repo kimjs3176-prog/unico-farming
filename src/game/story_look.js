@@ -7,7 +7,7 @@
 //  5) 종이: 고운 결 + 넓은 물 얼룩 (밝기만 ±몇 %)
 import * as THREE from 'three';
 
-export const STORY_LOOK = { lift: 0.05, cream: 0.08, chromaCap: 0.5, greenWarm: 0.045, ink: 0.28, paper: 0.018, wash: 0.035, airy: 0.88 };
+export const STORY_LOOK = { lift: 0.09, cream: 0.15, chromaCap: 0.5, greenWarm: 0.07, ink: 0.5, paper: 0.028, wash: 0.06, airy: 0.82 }; // 12-04 '더 진하게'
 
 export const StoryLookShader = {
   uniforms: {
@@ -30,10 +30,10 @@ export const StoryLookShader = {
       float l0 = L(texture2D(tDiffuse, vUv + d * vec2(-1, 0)).rgb), r0 = L(texture2D(tDiffuse, vUv + d * vec2(1, 0)).rgb);
       float bl = L(texture2D(tDiffuse, vUv + d * vec2(-1, -1)).rgb), b = L(texture2D(tDiffuse, vUv + d * vec2(0, -1)).rgb), br = L(texture2D(tDiffuse, vUv + d * vec2(1, -1)).rgb);
       float gx = (tr + 2.0 * r0 + br) - (tl + 2.0 * l0 + bl), gy = (tl + 2.0 * t + tr) - (bl + 2.0 * b + br);
-      float edge = smoothstep(0.22, 0.6, sqrt(gx * gx + gy * gy)); // 풀잎 같은 잔 경계는 빼고 큰 윤곽만
+      float edge = smoothstep(0.18, 0.5, sqrt(gx * gx + gy * gy)); // 풀잎 같은 잔 경계는 빼고 큰 윤곽만
       // 2) 쨍한 색만 누름
       float l = L(c), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), chroma = mx - mn;
-      float s = chroma > chromaCap ? mix(1.0, chromaCap / chroma, 0.35) : 1.08;
+      float s = chroma > chromaCap ? mix(1.0, chromaCap / chroma, 0.35) : 1.12;
       c = mix(vec3(l), c, s);
       // 3) 풀빛 → 노란 연두
       float g = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
@@ -41,7 +41,7 @@ export const StoryLookShader = {
       // 1) 파스텔: 감마로 중간 밝기를 들어 공기처럼 밝게, 검정 → 따뜻한 라벤더 갈색, 흰색 → 크림
       c = pow(c, vec3(airy));
       c = vec3(0.5, 0.38, 0.5) * lift + c * (1.0 - lift);
-      c += vec3(0.025, 0.012, -0.012) * smoothstep(0.3, 0.8, l); // 햇살 같은 따뜻함
+      c += vec3(0.045, 0.022, -0.02) * smoothstep(0.3, 0.8, l); // 햇살 같은 따뜻함
       c = mix(c, vec3(1.0, 0.95, 0.86), cream * smoothstep(0.55, 1.0, l));
       c = mix(c, c * vec3(0.58, 0.46, 0.5), edge * ink);
       // 5) 종이 결 + 물 얼룩
