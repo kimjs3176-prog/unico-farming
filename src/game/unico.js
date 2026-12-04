@@ -940,7 +940,7 @@ const GAITS = {
 // ---- 두 발 유니콘 걸음 (주인공·접속자): 디딘 발이 땅에 붙어 미끄러지지 않는 걷기/달리기 ----
 /** 달리다 멈출 때 제동 자세 길이(초) */
 const SKID = 0.3;
-export const GAIT = { walkBeta: 0.5, runBeta: 0.36, runA: 0.8, cadMin: 1.5, cadMax: 3.8, maxSin: 0.95, runFrom: 2.6, runTo: 3.6 };
+export const GAIT = { walkBeta: 0.5, runBeta: 0.32, runA: 0.85, cadMin: 1.5, cadMax: 3.8, maxSin: 0.95, runFrom: 2.6, runTo: 3.6 };
 const smooth01 = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** 달리기 섞임 0..1 (걸러 낸 속도 기준): 2.6m/s 아래는 걷기, 3.6m/s 위는 달리기 */
 export const runBlend = (v) => smooth01(GAIT.runFrom, GAIT.runTo, v);
@@ -953,7 +953,7 @@ export const runBlend = (v) => smooth01(GAIT.runFrom, GAIT.runTo, v);
  */
 export function bipedGait(v, L, r = 0) {
   const beta = GAIT.walkBeta + (GAIT.runBeta - GAIT.walkBeta) * r;
-  const A0 = (0.42 + 0.3 * Math.min(1, v / 4.6)) * (1 - r) + GAIT.runA * r;
+  const A0 = (0.56 + 0.2 * Math.min(1, v / 4.6)) * (1 - r) + GAIT.runA * r; // 12-04: 보폭을 키워 짧은 다리가 덜 종종거리게 (걷기 1.9m/s 2.87→2.47회/초)
   let A = A0, cad = (v * beta) / (2 * L * Math.sin(A0));
   if (!(cad >= GAIT.cadMin && cad <= GAIT.cadMax)) {
     cad = Math.min(GAIT.cadMax, Math.max(GAIT.cadMin, cad || 0));
@@ -1786,7 +1786,7 @@ export class Unico {
     const mane = this.maneBones;
     for (let i = 0; i < mane.length; i++) {
       const st = sp.mane[i];
-      const tx = clamp(lag * 0.6 + bounce * 0.5 + Math.sin(ph * 2) * 0.05 * w, -0.35, 0.35);
+      const tx = clamp(lag * 0.6 + bounce * 0.8 + Math.sin(ph * 2 - 0.9 - i * 0.6) * (0.05 + 0.08 * (this.runBlend || 0)) * w, -0.4, 0.4); // 달리면 크게, 뒤쪽 갈기일수록 늦게
       const tz = clamp(-turn * 0.35 - bodyRoll * 0.8 + Math.sin(this.t * 1.1 + i) * 0.03, -0.35, 0.35);
       spring(st, 'x', 'vx', tx, 140, 9, steps, h);
       spring(st, 'z', 'vz', tz, 130, 9, steps, h);
@@ -1919,8 +1919,10 @@ export class Unico {
       const stL = uL < g.beta, stR = uR < g.beta;
       // 몸 높이: 디딘 다리가 기운 만큼 내려 발을 땅에 붙임 (달리면 절반만 → 덜 출렁, 발끝이 살짝 뜸)
       // 두 발이 다 뜬 순간(달리기)은 작게 떠오름
-      let drop = LEG_LEN * (1 - Math.cos(stL ? thL : stR ? thR : A * w)) * (1 - 0.5 * r), fly = 0;
-      if (!stL && !stR) fly = Math.sin(Math.PI * THREE.MathUtils.clamp(((uL % 0.5) - g.beta) / (0.5 - g.beta), 0, 1)) * 0.025 * r * w;
+      // 디딘 다리는 최대 STANCE_K 배까지 늘려 몸이 덜 내려가게 (무릎이 없는 짧은 다리 — 보폭을 키워도 걷기가 출렁이지 않게)
+      const thS = stL ? thL : stR ? thR : A * w, STANCE_K = 1.04;
+      let drop = Math.max(0, LEG_LEN - LEG_LEN * Math.cos(thS) * STANCE_K) * (1 - 0.5 * r), fly = 0;
+      if (!stL && !stR) fly = Math.sin(Math.PI * THREE.MathUtils.clamp(((uL % 0.5) - g.beta) / (0.5 - g.beta), 0, 1)) * 0.07 * r * w; // 달리기: 두 발이 뜬 순간 크게 (걷기와 확실히 다르게)
       bob = -drop + fly;
       const [Ll, Rl] = legs;
       Ll.rotation.set(thL, 0, 0); Rl.rotation.set(thR, 0, 0);
@@ -1928,11 +1930,14 @@ export class Unico {
       const hip = LEG_LEN - drop + fly, clr = (0.025 + 0.025 * r) * w;
       const swing = (th, uu) => THREE.MathUtils.clamp((hip - clr * Math.sin(Math.PI * (uu - g.beta) / (1 - g.beta))) / (LEG_LEN * Math.cos(th)), 0.72, 1);
       const own = this.action || this.swimming || this.riding; // 동작·수영·탑승이 다리를 정함
-      Ll.scale.y = stL || own ? 1 : swing(thL, uL);
-      Rl.scale.y = stR || own ? 1 : swing(thR, uR);
+      const stance = (th) => THREE.MathUtils.clamp((LEG_LEN - drop) / (LEG_LEN * Math.cos(th)), 1, STANCE_K); // 디딘 발이 땅에 닿게 늘림
+      Ll.scale.y = own ? 1 : stL ? stance(thL) : swing(thL, uL);
+      Rl.scale.y = own ? 1 : stR ? stance(thR) : swing(thR, uR);
+      // 달리기 착지: 몸을 잠깐 찌그러뜨림 (아래 bodySY)
+      if (walking && r > 0.5 && (stepL || stepR)) this._squash = 0.07;
       // 팔: 반대쪽 다리와 함께 흔들기, 달리면 크게 펌프하고 옆으로 벌림
       const [AL, AR] = arms;
-      const armK = (0.55 + 0.4 * sp01) * (1 - r) + 1.1 * r, asw = Math.sin(ph) * A * w, open = (0.14 + 0.05 * sp01 + 0.3 * r) * w;
+      const armK = (0.55 + 0.4 * sp01) * (1 - r) + 1.1 * r, asw = Math.sin(ph) * A * w, open = (0.14 + 0.05 * sp01 + 0.06 * r + 0.14 * r * Math.abs(Math.sin(ph))) * w; // 12-04: 달리기 팔 안쪽 각 0.49 고정 → 0.2 + 흔들림 끝에서 바깥으로 (팔이 배 앞에 숨지 않게)
       AL.rotation.set(-asw * armK, 0, -open); AR.rotation.set(asw * armK, 0, open);
       if (w < 0.5) { const br = Math.sin(this.t * 2.1) * 0.04; AL.rotation.z -= br; AR.rotation.z += br; }
       // 발 먼지: 발이 땅에 닿는 순간, 그 발 자리에서 (세 번째 값 = 달리기 섞임). 두 발짝에 한 번만 — 달리기 걸음이 빨라도 먼지 수는 예전보다 적게
@@ -1998,6 +2003,7 @@ export class Unico {
     // 몸: 빠를수록 앞으로 기울고, 디딘 발 쪽으로 살짝 기우뚱. 머리는 몸의 흔들림을 반쯤 상쇄(시선 안정)
     let bodyY = BODY_Y + bob, bodyPitch = Math.sin(ph * 2) * 0.025 * w + (bp ? (0.04 + 0.06 * sp01) * w : 0), bodyRoll = bp ? Math.sin(ph) * 0.045 * w * G.roll : 0;
     let headPitch = -Math.sin(ph * 2) * 0.02 * w - (bp ? 0.04 * sp01 * w : 0), headRoll = -bodyRoll * 0.5 * (G.steady ?? 1);
+    if (hero) headPitch += Math.sin(ph * 2 - 1.2) * 0.07 * r * w; // 달리기: 머리가 몸보다 늦게 끄덕 (따라오는 움직임)
     const breath = Math.sin(this.t * 2.1 * (G.breathF ?? 1)) * 0.012 * (G.breathA ?? 1) * (1 - w); // 숨쉬기: 가슴이 살짝 오르내림
     bodyY += breath;
     // 달리기 자세: 몸을 앞으로 숙이고 고개는 들어 시선 유지, 좌우 기우뚱은 줄임
@@ -2012,7 +2018,7 @@ export class Unico {
       if (sp.rest === 'backhand') { bodyPitch += 0.07; headPitch -= 0.05; }
       if (this._wagA) bodyRoll += 0.02 * Math.sin(this._wagPh) * (this._wagA / 0.45);
       if (this._squash > 0) { this._squash -= dt; bodySY = 0.94; }
-    }
+    } else if (hero && this._squash > 0) { this._squash -= dt; bodySY = 0.93; }
     // 돌 때 안쪽으로 살짝 기울기 (빠를수록 크게) — 자전거 타듯 몸이 회전을 따라감
     if (!this.swimming && !this.riding) bodyRoll += THREE.MathUtils.clamp(-this._turn * 0.028 * (0.3 + sp01), -0.11, 0.11) * w;
     // 가속하면 앞으로, 감속하면 뒤로 살짝 (속도 변화를 부드럽게 걸러서)
@@ -2417,7 +2423,7 @@ export class Unico {
     else if (this._eyeAt) { this.eyesG.position.x = this._eyeAt.x + this._eyeYaw * 0.15; this.eyesHappy.position.x = this.eyesG.position.x; } // 유니코 눈 묶음은 눈 자리 기준 → 살짝 옆으로
     this.bodyG.position.y = bodyY;
     this.bodyG.rotation.set(bodyPitch, 0, bodyRoll);
-    if (sp) this.bodyG.scale.y = bodySY;
+    if (sp || hero) this.bodyG.scale.set(hero ? 1 + (1 - bodySY) * 0.6 : 1, bodySY, hero ? 1 + (1 - bodySY) * 0.6 : 1); // 찌그러질 때 옆으로 불룩 (부피 유지)
     this.headG.rotation.set(headPitch, headYaw, headRoll);
     this._secondary(dt, speed, w, ph, bodyY, bodyRoll, tailBase, bodyPitch, headPitch);
     // ---- 자세 전환 보간: 감정표현·탑승 상태가 바뀌면 0.3초 동안 이전 자세에서 새 자세로 이어 줌 ----

@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-  <div id="info">?species=fox,cat · view=front|side|back|three|top · expr=happy|talk|startle · pose=walk|&lt;동작&gt; · unicorn=1 · lod=1 · dist=9 · skin=lod|full · mask=1 · nolabel · portraits=1 · style=story|tall (시험 비율·얼굴)</div>
+  <div id="info">?species=fox,cat · view=front|side|back|three|top · expr=happy|talk|startle · pose=walk|&lt;동작&gt; · unicorn=1 · lod=1 · dist=9 · skin=lod|full · mask=1 · nolabel · portraits=1 · style=story|tall|face (시험 비율·얼굴) · speed=4.6 (실제로 이동) · zoom=2</div>
   <script type="module">
     // 개발 서버(npm run dev)에서 /unico_preview.html 로 열기 — 주민 동물·유니코를 한 줄로 세워 보기 (배포 빌드에는 포함 안 됨)
     // ?portraits=1 이면 2D 초상화 표 (종 × 감정, 대화창 크기 112px·64px)
@@ -107,10 +107,16 @@
       const d = (dist || span * 1.25 + 2) / zoom;
       if (view === 'top') camera.position.set(0, d * 0.9, d * 0.45);
       else camera.position.set(0, dist ? d * Math.sin(0.45) : zoom > 1 ? 1.45 : 1.4, dist ? d * Math.cos(0.45) : d);
-      camera.lookAt(0, zoom > 1 ? 1.35 : 1.0, 0);
+      const aim = new THREE.Vector3(0, zoom > 1 ? 1.35 : 1.0, 0), moveV = Number(q.get('speed')) || 0;
+      camera.lookAt(aim);
       let last = performance.now(), frames = 0;
       renderer.setAnimationLoop((now) => {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        if (moveV) { // speed=m/s: 실제로 앞으로 걸어감(발이 미끄러지는지·달리기 보기), 카메라가 따라감
+          for (const u of chars) { u.moving = true; u.group.position.x += Math.sin(u.yaw) * moveV * dt; u.group.position.z += Math.cos(u.yaw) * moveV * dt; }
+          const dx = Math.sin(facing) * moveV * dt, dz = Math.cos(facing) * moveV * dt;
+          camera.position.x += dx; camera.position.z += dz; aim.x += dx; aim.z += dz; camera.lookAt(aim);
+        }
         for (const u of chars) {
           u.update(dt, camera);
           if (forceSkin && u.skinLod) { u.skin.visible = forceSkin === 'full'; u.skinLod.visible = forceSkin === 'lod'; }
