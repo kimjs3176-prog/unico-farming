@@ -2,7 +2,7 @@
 // 좌표: 발바닥 y=0, 정면 +Z, 단위 m, 루트 기준·스케일 전. 숫자는 docs/CHARACTERS.md(아트 바이블)와 같음
 import * as THREE from 'three';
 import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm, armRoot } from '../../src/game/sdf.js';
-import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, SHOULDER_K, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
+import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
 
 export const SHAPES_VERSION = 3; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기)
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
@@ -42,6 +42,14 @@ function rigBones(r) {
   return bones;
 }
 
+/**
+ * 주민 팔 뿌리 (12-04 자연스러움 리뷰: 팔이 몸에 꽂힌 관처럼 둥근 마개와 주름이 보임)
+ * 몸에 0.035 → 0.05 더 묻고, 이음 0.035 → 0.05, 어깨 공을 팔 뿌리보다 0.95 → 1.08 배로 (유니코는 unico_mesh.js 값 그대로)
+ */
+const V_ARM = { inset: 0.05, k: 0.05, shoulderK: 1.08 };
+/** 뒷목 채움 (12-04 리뷰: 옆에서 뒤통수가 목 위로 0.10~0.12H 튀어나와 공이 말뚝에 꽂힌 듯) — 머리 반지름 기준 자리·크기 */
+const NAPE = { y: 0.75, z: 0.36, r: [0.16, 0.12, 0.12], k: 0.1 };
+
 /** §3.2 공통 몸: 몸통 종·배·다리·발·어깨 공·팔·손 */
 function commonBody(push, paint, b, armX) {
   const top = (b.top ?? 0.95) + NECK_DT, sq = b.sq ?? 0.9, leg = b.leg ?? [0.112, 0.1], arm = b.arm ?? [0.074, 0.06];
@@ -55,10 +63,10 @@ function commonBody(push, paint, b, armX) {
   for (const [sx, s] of SIDES) {
     // 팔 방향은 어깨 기준으로 바깥으로 ARM_OUT 만큼 벌림 (팔 안쪽이 몸통에 묻히지 않게 — unico_mesh.js ARM_OUT)
     const J = [sx * armX, 0.82, 0.02], fromJ = (p) => add(J, armOut(sub(p, J), sx));
-    const hand = fromJ([sx * (armX + 0.16), 0.485, 0.065]);
-    const A = ARM_SHAPE(); // 굵고 한 방향으로만 가늘어지는 매끈한 팔 (두 발 유니코와 같은 모양)
-    push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기
-    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), 0.035, 'body', 'arm' + s);
+    const hand = fromJ([sx * (armX + (b.handOut ?? 0.16)), 0.485, 0.065]); // handOut: 손이 어깨에서 바깥으로 나간 거리
+    const A = { ...ARM_SHAPE(), inset: V_ARM.inset }; // 굵고 한 방향으로만 가늘어지는 매끈한 팔 (두 발 유니코와 같은 모양)
+    push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * V_ARM.shoulderK), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔 뿌리보다 조금 넓게 → 경사로 읽힘)
+    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), V_ARM.k, 'body', 'arm' + s);
     paint(sph(hand, arm[1] * A.tip + 0.012), 'hoof', 1, 0.014);
   }
 }
@@ -90,7 +98,7 @@ export const SPECIES_SHAPES = {
     head: { c: [0, 0, 0], r: [0.42, 0.37, 0.39] },
     build(push, paint) {
       push(ell(H, [0.42, 0.37, 0.39]), 0.16, 'body', 'head');
-      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.29, -0.14, 0.09]), [0.17, 0.12, 0.15], sx * 0.55), 0.1, 'snout', 'head'); // 볼 갈기 (V 얼굴)
+      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.29, -0.16, 0.12]), [0.17, 0.11, 0.15], sx * 0.55), 0.1, 'snout', 'head'); // 볼 갈기 (V 얼굴). 앞·아래로 조금 (12-04 리뷰: 옆에서 둥근 판)
       push(rcone(add(H, [0, -0.1, 0.22]), add(H, [0, -0.15, 0.53]), 0.165, 0.05), 0.1, 'snout', 'head');
       for (const [sx] of SIDES) pointyEar(push, paint, sx, { base: add(H, [sx * 0.2, 0.27, -0.05]), tip: add(H, [sx * 0.37, 0.67, -0.08]), r1: 0.13, r2: 0.035, s: 0.62, inner: 'snout', tipDark: true });
       // 꼬리 (몸통의 약 60% 부피 — 히어로 특징)
@@ -118,11 +126,11 @@ export const SPECIES_SHAPES = {
     head: { c: [0, 0, 0], r: [0.45, 0.39, 0.4] },
     build(push, paint) {
       push(ell(H, [0.45, 0.39, 0.4]), 0.16, 'body', 'head');
-      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.33, -0.12, 0.03]), [0.17, 0.12, 0.13], sx * 0.6), 0.1, 'snout', 'head'); // 볼 털
+      for (const [sx] of SIDES) push(ell(add(H, [sx * 0.31, -0.18, 0.08]), [0.18, 0.1, 0.13], sx * 0.52), 0.1, 'snout', 'head'); // 볼 털 (12-04 리뷰: 옆머리 한가운데 둥근 판이라 귀마개처럼 → 앞·아래로 0.05·0.06, 입꼬리에서 뒤아래로 길게)
       push(rcone(add(H, [0, -0.12, 0.22]), add(H, [0, -0.16, 0.47]), 0.15, 0.055), 0.1, 'snout', 'head');
       for (const [sx] of SIDES) {
         const c = add(H, [sx * 0.27, 0.32, -0.06]);
-        push(ell(c, [0.1, 0.11, 0.05], sx * -0.45), 0.07, 'snout', sx < 0 ? 'earL' : 'earR'); // 둥근 삼각 귀 (밝은 테두리)
+        push(ell(c, [0.1, 0.11, 0.065], sx * -0.45), 0.07, 'snout', sx < 0 ? 'earL' : 'earR'); // 둥근 삼각 귀 (밝은 테두리). 판 두께 0.05 → 0.065 (12-04 리뷰: 옆에서 얇은 날이 뿔처럼)
         paint(ell(add(c, [-sx * 0.01, -0.02, 0.01]), [0.07, 0.075, 0.08], sx * -0.45), 'maneD', 2);
         paint(ell(add(H, [sx * 0.17, 0.02, 0.35]), [0.15, 0.1, 0.12], sx * -0.25), 'maneD', 1); // 눈가 가면
       }
@@ -132,7 +140,7 @@ export const SPECIES_SHAPES = {
       paint(band(add(T, [0, -0.01, -0.25]), [0, 0.1, -1], 0.035, 0.3), 'maneD', 1); // 꼬리 고리 (부드럽게 2개만)
       paint(band(add(T, [0, 0.08, -0.41]), [0, 0.6, -0.8], 0.035, 0.3), 'maneD', 1);
       paint(sph(add(T, [0, 0.25, -0.5]), 0.1), 'maneD', 1);
-      for (const [sx] of SIDES) { paint(cap([sx * 0.135, 0.3, 0], [sx * 0.135, 0, 0.06], 0.15), 'hoof', 1); paint(cap([sx * 0.36, 0.66, 0.04], [sx * 0.43, 0.48, 0.065], 0.1), 'hoof', 1); }
+      for (const [sx] of SIDES) { paint(cap([sx * 0.135, 0.3, 0], [sx * 0.135, 0, 0.06], 0.15), 'hoof', 1); paint(cap([sx * 0.38, 0.66, 0.04], [sx * 0.45, 0.48, 0.065], 0.08), 'hoof', 1); /* 팔 색: 몸통 옆에 번지지 않게 가늘고 바깥으로 (12-04 리뷰) */ }
       paint(ell(add(H, [0, 0, 0.36]), [0.07, 0.12, 0.12]), 'snout', 2); // 미간 흰 줄
     },
     face: {
@@ -182,7 +190,7 @@ export const SPECIES_SHAPES = {
     scale: 1.0,
     rig: { earAt: [0.3, 0.32, -0.05], tail2: [0, 0, -0.06], tail3: [0, 0, -0.03], armX: 0.31 },
     bounds: [[-0.85, -0.03, -0.62], [0.85, 1.92, 0.95]],
-    body: { r0: 0.33, r1: 0.17, top: 0.98, sq: 0.92, belly: 0.29, bz: 0.08, leg: [0.13, 0.115], foot: { rx: 0.115, ry: 0.075, rz: 0.15, y: 0.075, z: 0.05 }, arm: [0.088, 0.072] },
+    body: { r0: 0.33, r1: 0.17, top: 0.98, sq: 0.92, belly: 0.29, bz: 0.08, leg: [0.13, 0.115], foot: { rx: 0.115, ry: 0.075, rz: 0.15, y: 0.075, z: 0.05 }, arm: [0.088, 0.072], handOut: 0.09 }, // handOut 0.16 → 0.09: 팔이 45° 로 벌어져 보임 (12-04 리뷰) → 약 25°
     head: { c: [0, -0.02, 0.02], r: [0.47, 0.42, 0.43] },
     build(push, paint) {
       push(ell(add(H, [0, -0.02, 0.02]), [0.47, 0.42, 0.43]), 0.16, 'body', 'head');
@@ -320,6 +328,7 @@ export function speciesShape(sp, { thick = 0 } = {}) {
   const push = (f, k, slot, bone) => P.push({ f: thick && THIN.test(bone) ? ((g) => (x, y, z) => g(x, y, z) - thick)(f) : f, k, slot, bone });
   const paint = (f, slot, layer = 1, w = 0.02) => PAINT.push({ f, slot, layer, w });
   commonBody(push, paint, def.body, def.rig.armX ?? 0.27);
+  if (def.nape !== false) { const r = def.head.r; push(ell([0, H[1] - r[1] * NAPE.y, H[2] - r[2] * NAPE.z], NAPE.r), NAPE.k, 'body', 'body'); }
   def.build(push, paint, { H, T, B });
   const sdf = (x, y, z) => {
     let d = P[0].f(x, y, z);

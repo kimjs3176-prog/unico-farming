@@ -161,7 +161,7 @@ function skinGeometry(rig, pal, ao = false) {
     const src = S.geometry, g = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
     g.setIndex(src.index);
-    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: ao })); // 종만 가짜 AO·또렷한 경계 (유니콘은 그대로)
+    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: true })); // 가짜 AO 는 종만, 또렷한 경계는 모두 (12-04 리뷰: 유니코만 갈기 경계가 흐려 젤리처럼 보이고 주민과 그림체가 갈림)
     g.boundingSphere = src.boundingSphere.clone();
     S.byPalette.set(key, g);
   }
@@ -675,6 +675,15 @@ function openMouthGeo(mouthAt, quad, nose, smile) {
   };
 }
 
+/** 주민 눈·볼터치를 얼굴 앞쪽(+z)으로 돌리는 각 (12-04 자연스러움 리뷰) */
+const EYE_FRONT = 6 * Math.PI / 180, CHEEK_FRONT = 10 * Math.PI / 180;
+/** 법선 n 을 +z 쪽으로 ang 만큼 돌림 (이미 거의 +z 면 그대로) */
+function toFront(n, ang) {
+  const ax = V(n.y, -n.x, 0); // n × z
+  if (ax.lengthSq() < 1e-6) return n.clone();
+  return n.clone().applyAxisAngle(ax.normalize(), ang).normalize();
+}
+
 function buildSpeciesTemplate(rig, sp) {
   const M = RIGS[rig].meta, A = M.anchors, L = M.lines, F = sp.face, pal = sp.palette;
   const v = (a) => V(a[0], a[1], a[2]);
@@ -693,7 +702,8 @@ function buildSpeciesTemplate(rig, sp) {
     face.push([cone(F.nose.r, 0.025, { s: [1, 1, 0.55], r: [Math.PI, 0, 0], p: at(A.nose, 0.004).toArray() }, 3), F.nose.color, 0.5]);
   }
   for (const pl of L.Y || []) face.push([tube(pl.map(v), F.mouth.r), F.mouth.color]);
-  if (F.cheek) for (const [s] of SIDE) { const a = A['cheek' + s]; if (a) face.push([sph(F.cheek.r, { s: [1, 0.72, 0.28], q: outward(v(a.n)), p: at(a, -0.01).toArray() }, 12), mixHex(F.cheek.color, pal[SLOTS[a.s]], 1 - F.cheek.a), 0.8]); }
+  // 볼터치: 얇게(두께 0.28 → 0.16) 묻어 표면 위로 약 0.002 만, 앞쪽으로 10° (12-04 리뷰: 옆에서 윤곽 위에 붙은 두꺼운 분홍 스티커) — 굽은 머리에 가장자리가 스며듦
+  if (F.cheek) for (const [s] of SIDE) { const a = A['cheek' + s]; if (a) { const n = toFront(v(a.n), CHEEK_FRONT); face.push([sph(F.cheek.r, { s: [1, 0.72, 0.16], q: outward(n), p: v(a.p).addScaledVector(n, -0.012).toArray() }, 14), mixHex(F.cheek.color, pal[SLOTS[a.s]], 1 - F.cheek.a), 0.8]); } }
   if (F.lids) for (const pl of L.lids || []) face.push([tube(pl.map(v), F.lids.r), F.lids.color]);
   if (F.crinkle) for (const pl of L.crinkle || []) face.push([tube(pl.map(v), F.crinkle.r), F.crinkle.color]);
   if (F.brows?.kind === 'flat') for (const [s] of SIDE) { const a = A['brow' + s]; face.push([sph(1, { s: [F.brows.r, 0.015, 0.012], q: outward(v(a.n)), p: at(a, 0.002).toArray() }, 10), F.brows.color, 0.8]); }
@@ -726,8 +736,9 @@ function buildSpeciesTemplate(rig, sp) {
   const eyes = [], happy = [];
   const eyeY = (A.eyeL.p[1] + A.eyeR.p[1]) / 2;
   for (const [s, sx] of SIDE) {
-    const a = A['eye' + s], n = v(a.n), f = frame(n), E = F.eye, r = E.r;
-    const c = at(a, -0.016);
+    // 12-04 자연스러움 리뷰: 옆에서 눈알이 얼굴 윤곽 밖으로 0.02 튀어나와 스티커처럼 → 앞쪽으로 6° 돌리고 0.008 더 묻음
+    const a = A['eye' + s], n = toFront(v(a.n), EYE_FRONT), f = frame(n), E = F.eye, r = E.r;
+    const c = v(a.p).addScaledVector(n, -0.024);
     const q = new THREE.Quaternion().setFromAxisAngle(f.n, sx * (E.tilt || 0)).multiply(outward(n));
     eyes.push([sph(r, { s: E.s, q, p: c.toArray() }, 14), C.eye()]);
     let front = r * E.s[2]; // 눈 묶음의 맨 앞 (반짝임을 이 앞에)
@@ -793,7 +804,9 @@ function buildSpeciesTemplate(rig, sp) {
   if (wear.kerchief) {
     // 머릿수건 (얇은 천): 정수리~뒤통수만 덮는 낮은 덮개(위 0.4π) — 앞 단은 이마 위라 눈썹과 단 사이로 털이 보임.
     // 귀 자리는 천을 머리 속으로 눌러 구멍 (귀가 천을 뚫고 다 보이게), 뒤로 목덜미까지 늘어진 삼각 자락 + 오른쪽 뒤 매듭
-    const KR = [hr[0] + 0.004, hr[1] + 0.006, hr[2] - 0.01], KC = V(0, 0.05, -0.03), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25, 0, 0));
+    // 12-04 자연스러움 리뷰: 덮개 중심이 머리보다 0.07 위·0.05 뒤라 단이 머리에서 0.03 떠 딱딱한 그릇·투구처럼 보임
+    // → 머리 타원과 같은 중심, 반지름 +0.006 (천 두께만큼), 뒤로 0.25 → 0.15 rad 만 기울임
+    const KR = [hr[0] + 0.006, hr[1] + 0.006, hr[2] + 0.006], KC = V(...M.head.c), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, 0));
     const TH = 0.4 * Math.PI;
     const onDome = (th, ph, off = 0) => { // th: 꼭대기에서 내려온 각, ph: 방위(0 = 정면, + = 캐릭터 오른쪽 +x)
       const d = V(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
@@ -801,17 +814,11 @@ function buildSpeciesTemplate(rig, sp) {
       p.addScaledVector(n, off).applyQuaternion(kq).add(KC); n.applyQuaternion(kq);
       return { p, n };
     };
-    const dome = xf(new THREE.SphereGeometry(1, 30, 12, 0, TWO_PI, 0, TH), { s: KR, q: kq, p: KC.toArray() });
-    // 귀 구멍: 귀 뼈(귀 판 가운데) 0.14m 안의 천을 바깥 법선 반대로 최대 6cm 눌러 넣음 (가장자리는 부드럽게)
+    const dome = xf(new THREE.SphereGeometry(1, 48, 20, 0, TWO_PI, 0, TH), { s: KR, q: kq, p: KC.toArray() }); // 머리에 붙어 귀 구멍 가장자리가 머리와 만나는 선이 보이므로 촘촘히 (30×12 → 48×20)
+    // 귀: 천이 머리에 붙어 있으므로 귀가 천을 그대로 뚫고 나옴 (예전처럼 천을 6cm 눌러 구멍을 내면, 천이 머리 메시 속으로 들어가 만나는 선이 톱니로 보였음 — 12-04)
+    // 귀 근처(귀 뼈 0.15m 안)는 잔꽃 점만 뺌
     const ears = M.bones.filter((b) => b[0] === 'earL' || b[0] === 'earR').map((b) => V(...b[2]));
-    const P = dome.attributes.position, Nn = dome.attributes.normal, pv = V(0, 0, 0), nv = V(0, 0, 0);
     const holed = (p) => Math.max(0, ...ears.map((e) => 1 - THREE.MathUtils.smoothstep(p.distanceTo(e), 0.09, 0.15)));
-    for (let i = 0; i < P.count; i++) {
-      pv.fromBufferAttribute(P, i); nv.fromBufferAttribute(Nn, i);
-      const k = holed(pv);
-      if (k > 0) { pv.addScaledVector(nv, -0.06 * k); P.setXYZ(i, pv.x, pv.y, pv.z); }
-    }
-    dome.computeVertexNormals();
     hw.push([dome, wear.kerchief, CLOTH]);
     // 단: 천 색 그대로 가는 말림 (굵은 테는 딱딱한 모자처럼 보여서 뺌) — 귀 구멍 자리는 건너뜀
     const hemC = mixHex(wear.kerchief, 0x8a6a40, 0.12);
@@ -843,9 +850,9 @@ function buildSpeciesTemplate(rig, sp) {
     for (const g of P2) {
       hw.push([torus(0.085, 0.011, { q: outward(g.n), p: g.p.toArray() }, TWO_PI, 20, 6), wear.glasses, HARD]);
       const rim = g.p.clone().addScaledVector(g.f.r, g.sx * 0.085);
-      // 안경다리: 머리 타원 옆면에 붙어 귀 쪽으로 (밖으로 떠 보이지 않게)
-      const side = (y, z) => { const c = M.head.c, k = 1 - ((y - c[1]) / hr[1]) ** 2 - ((z - c[2]) / hr[2]) ** 2; return V(g.sx * (c[0] + hr[0] * Math.sqrt(Math.max(0, k)) + 0.012), y, z); };
-      hw.push([tube([rim, side(g.p.y + 0.02, g.p.z - 0.1), side(g.p.y + 0.025, -0.01)], 0.008), wear.glasses, HARD]); // 끝을 귀 앞에서 멈춤 (뒤통수로 삐져나와 금색 점이 보였음, 12-04)
+      // 안경다리: 경첩에서 머리 속으로 짧게 꺾여 들어감 (12-04 자연스러움 리뷰: 머리 타원을 따라 그리면 볼 살 때문에
+      // 군데군데 묻히고 군데군데 0.04 떠서 노란 점선처럼 보임 → 치비 안경처럼 테만 보이게)
+      hw.push([tube([rim, rim.clone().addScaledVector(g.n, -0.03).addScaledVector(g.f.r, g.sx * 0.012), rim.clone().addScaledVector(g.n, -0.07)], 0.008), wear.glasses, HARD]);
     }
     hw.push([seg(P2[0].p.clone().addScaledVector(P2[0].f.r, 0.085), P2[1].p.clone().addScaledVector(P2[1].f.r, -0.085), 0.009, 6), wear.glasses, HARD]);
   }
