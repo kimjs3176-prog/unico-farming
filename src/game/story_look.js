@@ -40,7 +40,7 @@ export const StoryLookShader = {
       c += vec3(greenWarm, greenWarm * 0.3, -greenWarm * 0.6) * g;
       // 1) 파스텔: 감마로 중간 밝기를 들어 공기처럼 밝게, 검정 → 따뜻한 라벤더 갈색, 흰색 → 크림
       c = pow(c, vec3(airy));
-      c = vec3(0.5, 0.38, 0.5) * lift + c * (1.0 - lift);
+      c = mix(vec3(0.16, 0.18, 0.38), vec3(0.5, 0.38, 0.5), smoothstep(0.05, 0.4, l)) * lift + c * (1.0 - lift); // 어두운 곳은 남색(그림책 밤), 밝은 곳은 라벤더 — 밤이 뿌옇게 뜨지 않게
       c += vec3(0.045, 0.022, -0.02) * smoothstep(0.3, 0.8, l); // 햇살 같은 따뜻함
       c = mix(c, vec3(1.0, 0.95, 0.86), cream * smoothstep(0.55, 1.0, l));
       c = mix(c, c * vec3(0.58, 0.46, 0.5), edge * ink);
