@@ -114,6 +114,7 @@
         if (++frames === 30) window.__ready = true;
       });
       window.__chars = chars;
+      window.__camera = camera; // 검사 스크립트가 가까이 찍을 때 (어깨 이음새 등)
       // ?export: 유니티 시범판용 GLB 내보내기 (scripts/export-unity-pilot.cjs 가 부름) — 이름표·그림자 원판 빼고, 보이는 몸만
       if (q.has('export')) {
         const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');

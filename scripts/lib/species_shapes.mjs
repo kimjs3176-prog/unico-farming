@@ -1,8 +1,8 @@
 // 주민 동물 종의 모양(SDF)·칠하기·얼굴/옷 기준점 정의 — 굽기(scripts/build-unico-mesh.mjs)와 테스트에서만 씀. 게임 코드(src/)에서 import 금지
 // 좌표: 발바닥 y=0, 정면 +Z, 단위 m, 루트 기준·스케일 전. 숫자는 docs/CHARACTERS.md(아트 바이블)와 같음
 import * as THREE from 'three';
-import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm, armRoot } from '../../src/game/sdf.js';
-import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, SHOULDER_K, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
+import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm } from '../../src/game/sdf.js';
+import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, ARM_BLEND, SHOULDER, shoulderBall, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
 
 export const SHAPES_VERSION = 3; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기)
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
@@ -57,8 +57,9 @@ function commonBody(push, paint, b, armX) {
     const J = [sx * armX, 0.82, 0.02], fromJ = (p) => add(J, armOut(sub(p, J), sx));
     const hand = fromJ([sx * (armX + 0.16), 0.485, 0.065]);
     const A = ARM_SHAPE(); // 굵고 한 방향으로만 가늘어지는 매끈한 팔 (두 발 유니코와 같은 모양)
-    push(sph(armRoot(J, hand, A.inset), arm[0] * A.root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기
-    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), 0.035, 'body', 'arm' + s);
+    const sb = shoulderBall(J, sx, arm[0]);
+    push(sph(sb.c, sb.r), SHOULDER.k, 'body', 'body'); // 어깨 덩어리: 몸통에 넓게 녹아 턱 밑 → 어깨 비탈 → 팔 (unico_mesh.js SHOULDER)
+    push(smoothArm(J, hand, arm[0] * A.root, arm[1] * A.tip, A.inset), ARM_BLEND, 'body', 'arm' + s);
     paint(sph(hand, arm[1] * A.tip + 0.012), 'hoof', 1, 0.014);
   }
 }
@@ -132,7 +133,7 @@ export const SPECIES_SHAPES = {
       paint(band(add(T, [0, -0.01, -0.25]), [0, 0.1, -1], 0.035, 0.3), 'maneD', 1); // 꼬리 고리 (부드럽게 2개만)
       paint(band(add(T, [0, 0.08, -0.41]), [0, 0.6, -0.8], 0.035, 0.3), 'maneD', 1);
       paint(sph(add(T, [0, 0.25, -0.5]), 0.1), 'maneD', 1);
-      for (const [sx] of SIDES) { paint(cap([sx * 0.135, 0.3, 0], [sx * 0.135, 0, 0.06], 0.15), 'hoof', 1); paint(cap([sx * 0.36, 0.66, 0.04], [sx * 0.43, 0.48, 0.065], 0.1), 'hoof', 1); }
+      for (const [sx] of SIDES) { paint(cap([sx * 0.135, 0.3, 0], [sx * 0.135, 0, 0.06], 0.15), 'hoof', 1); paint(cap([sx * 0.37, 0.64, 0.04], [sx * 0.43, 0.48, 0.065], 0.1), 'hoof', 1, 0.05); } // 팔 짙은 색: 경계 폭 0.05 로 어깨 쪽에서 서서히 (딱 끊긴 금이 이음새처럼 보이지 않게)
       paint(ell(add(H, [0, 0, 0.36]), [0.07, 0.12, 0.12]), 'snout', 2); // 미간 흰 줄
     },
     face: {
