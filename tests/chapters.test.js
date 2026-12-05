@@ -57,17 +57,29 @@ test('기다리기 퀘스트·친구 없는 친구 퀘스트는 고르지 않음
   assert.deepEqual(chs, [...chs].sort((a, b) => a - b));
 });
 
-test('다 했는데 안 받은 퀘스트(🎁)가 먼저, 고정(📌)은 그보다 먼저', () => {
+test('1장(튜토리얼) 중에 뒷장 퀘스트를 우연히 끝내도 → 목표는 1장 그대로 (대왕 당근·천 코인이 끼어들지 않음)', () => {
+  // 준비: 첫 수확에서 대왕 당근, 파는 동안 sell10·rich 까지
   const q = new Quests();
+  finish(q, 'till1'); finish(q, 'plant3'); finish(q, 'water3');
+  for (const id of ['giant1', 'sell10', 'rich', 'fish1']) q.progress[id] = BY[id].goal;
+  // 확인
+  assert.equal(pickTracked(q).id, 'harvest5');
+  finish(q, 'harvest5');
+  assert.equal(pickTracked(q).id, 'sell3');
+});
+
+test('1장 뒤에는 다 했는데 안 받은 퀘스트(🎁)가 먼저, 고정(📌)은 그보다 먼저', () => {
+  const q = new Quests();
+  for (const id of CHAPTERS[0].ids) finish(q, id);
   q.progress.fish1 = 1; // 3장 퀘스트를 미리 함
   assert.equal(pickTracked(q).id, 'fish1');
   assert.equal(pickTracked(q, { pinned: 'koat6' }).id, 'koat6');
   q.claim('fish1');
-  assert.equal(pickTracked(q).id, 'till1');
+  assert.equal(pickTracked(q).id, 'koat1');
   // 받은 퀘스트를 고정해 둔 것은 무시
   q.progress.koat6 = 6; q.claim('koat6');
-  assert.equal(pickTracked(q, { pinned: 'koat6' }).id, 'till1');
-  assert.equal(pickTracked(q, { pinned: 'nope' }).id, 'till1');
+  assert.equal(pickTracked(q, { pinned: 'koat6' }).id, 'koat1');
+  assert.equal(pickTracked(q, { pinned: 'nope' }).id, 'koat1');
 });
 
 test('예전 저장(받은 것이 많음): 지금 장과 따라갈 퀘스트가 올바름, sell3 은 이미 판 만큼 채움', () => {

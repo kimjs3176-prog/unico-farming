@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lightLevels } from './lighting.js';
 import { heightAt, HILLS, CHESTS, shoreR, shoreDist, shorePolygon, sandWidth, SHORES } from './terrain.js';
 import { Scenery } from './scenery.js';
 import { Precipitation } from './precip.js';
@@ -156,9 +157,10 @@ const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(
 const MOON = new THREE.Color(0x9db4ff), NIGHT_GROUND = new THREE.Color(0x2c3a52), DAY_GROUND = new THREE.Color(0x6f9a4a), NIGHT_AMB = new THREE.Color(0xa9bcff), WHITE = new THREE.Color(0xffffff);
 const DAY_SKY = new THREE.Color(0xbfe4ff), DUSK_SKY = new THREE.Color(0xf4b183), NIGHT_SKY = new THREE.Color(0x1d2a4a);
 const WEATHER_KEYS = ['cloud', 'precip', 'fog', 'wind'];
-// 환경맵을 끈 저사양(quality.env === false): 주변광에 더할 값 = 이 배율 × 환경광 세기.
-// 같은 장면을 환경맵 켬/끔으로 찍어 화면 밝기를 맞춤: 켬 190.5·125.0·63.7 ↔ 끔(배율 5) 190.2·124.4·63.3 (낮·저녁·밤)
-export const ENV_OFF_AMBIENT = 5;
+// 환경맵을 끈 저사양(quality.env === false): 반구광(하늘·땅 빛)에 더할 값 = 이 배율 × 환경광 세기.
+// 하늘 환경광처럼 위에서 오는 빛으로 채워 저사양에서도 음영이 남음 (예전엔 흰 주변광이라 평평했음)
+// 같은 장면을 환경맵 켬/끔으로 찍어 화면 평균 밝기를 맞춤: 켬 114.7·51.1·30.3 ↔ 끔(배율 4) 114.0·50.4·28.5 (낮·저녁·밤)
+export const ENV_OFF_HEMI = 4;
 const ORIGIN = { x: 0, z: 0 };
 // 정적 병합 칸: 삼각형이 많은 묶음만 20m 칸으로 나눠 화면(그림자 상자) 밖 칸은 그리지 않음
 const STATIC_CELL = 20, SPLIT_TRIS = 3000, MIN_CELL_TRIS = 400;
@@ -1342,10 +1344,12 @@ export class World {
     const daylight = THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1) * (1 - overcast * 0.35);
     this.daylight = daylight;
     const rainK = W.kind === 'rain' || W.kind === 'storm' ? Math.min(1, W.precip) : 0; // 비 세기 (빛을 서늘하게)
-    this.sun.intensity = (0.15 + daylight * 2.2) * (1 - overcast * 0.8) * (1 - 0.35 * rainK);
     const nightK = this.nightK = nightFactor(daylight); // 0 낮 ~ 1 밤
-    this.hemi.intensity = 0.1 + daylight * 1.0 + nightK * 0.06 + this.precip.flash * 2.5; // 밤에도 폰 화면에서 읽히게 조금 밝게
-    this.scene.environmentIntensity = 0.06 + daylight * 0.28; // 환경광도 밤에는 줄임
+    // 빛 세기 (lighting.js): 낮엔 해·하늘 환경광 위주로 음영, 밤 값은 폰에서 읽히게 그대로
+    const lv = lightLevels({ daylight, nightK, overcast, rainK, flash: this.precip.flash });
+    this.sun.intensity = lv.sun;
+    this.hemi.intensity = lv.hemi + (this.scene.environment ? 0 : ENV_OFF_HEMI * lv.env);
+    this.scene.environmentIntensity = lv.env;
     // 눈: 지면이 점점 하얗게 덮임
     const snowCover = Math.max(W.kind === 'snow' ? Math.min(1, W.precip * 1.2) : 0, this.seasonSnow || 0); // 겨울엔 눈이 안 와도 소복이
     this.snowCover = (this.snowCover || 0) + (snowCover - (this.snowCover || 0)) * Math.min(1, dt * 0.15);
@@ -1387,9 +1391,8 @@ export class World {
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     this.rim.position.set(fx - Math.cos(sunA) * 50, 25, fz - 35);
     this.rim.target.position.set(fx, 0, fz);
-    this.rim.intensity = 0.25 + daylight * 0.45;
-    // 환경맵(IBL)을 끈 저사양: 환경광이 주던 밝기를 흰 주변광으로 채움 (낮·저녁·밤 모두 예전 밝기와 맞춤)
-    this.ambient.intensity = 0.03 + daylight * 0.12 + (this.scene.environment ? 0 : ENV_OFF_AMBIENT * this.scene.environmentIntensity);
+    this.rim.intensity = lv.rim;
+    this.ambient.intensity = lv.amb;
     this.scenery?.update(dt, daylight, sunRel, W);
     // 하늘을 가로지르는 새 떼 (낮·맑을 때). 품질 낮음·집 안에서는 새 무리를 만들지 않음 (날던 무리는 그대로 지나감)
     const birdsOn = (q.birds ?? true) && !indoor;

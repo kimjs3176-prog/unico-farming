@@ -17,12 +17,16 @@
 /* 오토플레이 */
 .actionbar button.on { background: rgba(250,192,62,0.28); box-shadow: inset 0 0 0 2px #fac03e; }
 .actionbar button.on span { animation: autobob 1.2s ease-in-out infinite; }
+/* 켜짐 배지: 버튼만 봐도 자동이 도는 중인지 (색만으로 알리지 않게 글자로) */
+.actionbar button { position: relative; }
+.actionbar button.on::after { content: 'ON'; position: absolute; top: -6px; right: -2px; padding: 0 5px; border-radius: 999px; background: #fac03e; color: #3a2a10; font-size: 9px; font-weight: 900; line-height: 14px; box-shadow: 0 0 0 2px rgba(35,25,22,0.82); }
+@media (prefers-reduced-motion: reduce) { .actionbar button.on span { animation: none; } }
 @keyframes autobob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.auto-chip { position: absolute; left: 50%; bottom: 172px; transform: translateX(-50%); background: rgba(48,182,170,0.94); color: #fff; padding: 6px 14px; border-radius: 18px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap; max-width: calc(92vw / var(--ui-zoom, 1)); overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.auto-chip { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); background: rgba(48,182,170,0.94); color: #fff; padding: 6px 14px; border-radius: 18px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); white-space: nowrap; max-width: calc(92vw / var(--ui-zoom, 1)); overflow: hidden; text-overflow: ellipsis; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .auto-chip b { background: #fff; color: #1f8a80; border-radius: 10px; padding: 1px 7px; font-size: 12px; }
 .auto-chip i { font-style: normal; opacity: 0.75; }
 .auto-chip.hidden { display: none; }
-@media (max-width: 600px) { .auto-chip { bottom: 236px; font-size: 12px; } }
+@media (max-width: 600px) { .auto-chip { bottom: 140px; font-size: 12px; } }
 body.cine .auto-chip { opacity: 0; pointer-events: none; }
 /* 좁은 화면: 행동 막대 버튼 10개가 화면 안에 들어가게 (넘치면 오른쪽 버튼이 잘렸음) */
 @media (max-width: 600px) {
@@ -45,7 +49,8 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .actionbar button span .ico { width: 21px; height: 21px; }
   .actionbar .sep { display: none; }
   .emote-menu { left: calc(8px + var(--sal)); bottom: calc(62px + var(--sab)); transform: none; max-width: calc(100vw / var(--ui-zoom, 1) - 16px - var(--sal) - var(--sar)); flex-wrap: wrap; }
-  .auto-chip { bottom: calc(126px + var(--sab)); font-size: 11px; padding: 4px 10px; z-index: 3; }
+  .auto-chip { bottom: calc(74px + var(--sab)); font-size: 12px; padding: 5px 11px; z-index: 3; }
+  .actionbar button.on::after { top: 1px; right: 1px; font-size: 8px; line-height: 12px; padding: 0 4px; } /* 버튼이 overflow: hidden 이라 안쪽에 */
 }
 /* 세로 폰: 행동 막대를 5칸씩 두 줄로 (버튼 폭 약 60px, 글자 11px 이 잘리지 않게) */
 @media (max-width: 600px) {
@@ -55,7 +60,7 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   #ui.bar-open .actionbar.has-fs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   /* 단계적 공개로 버튼 수가 바뀜: 칸 수는 actionbar.js 가 보이는 버튼 수로 정함 (늘 두 줄 이하) */
   #ui.bar-open .actionbar, #ui.bar-open .actionbar.has-fs { display: grid; grid-template-columns: repeat(var(--ab-cols, 5), minmax(0, 1fr)); }
-  #ui.bar-open > .auto-chip { bottom: calc(180px + var(--sab)); max-width: calc(100vw / var(--ui-zoom, 1) - 152px); }
+  #ui.bar-open > .auto-chip { bottom: calc(124px + var(--sab)); max-width: calc(100vw / var(--ui-zoom, 1) - 152px); }
 }
 /* ---------------- 가로로 눕힌 폰 (낮은 화면 + 터치) ---------------- */
 @media (max-height: 500px) and (pointer: coarse) {

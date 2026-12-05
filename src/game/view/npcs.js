@@ -652,7 +652,8 @@ export class NPCs {
       // 아직 모자란 부탁: 잠긴 줄(locked)로 보여 주고, 누르면 몇 개 더 필요한지 알려 줌
       if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} · 보유 ${have}/${req.n}`, value: 'req' });
       choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : '', value: 'gift', disabled: v.lastGift === g.world.day });
-      if (id === 'merchant') choices.push({ label: '🛒 장터 열기', value: 'market' });
+      // 장터 여우는 장터 열기가 맨 앞 (12-04 처음 5분 점검: 목표 '팔아 보세요'인데 셋째 줄이라 부탁 들어주기로 작물을 그냥 줘 버림)
+      if (id === 'merchant') choices.unshift({ label: '🛒 장터 열기', value: 'market' });
       if (fest && g.festival?.open) choices.push({ label: `${fest.icon} 축제 마당 보기`, value: 'festival' });
       if (id === 'guide') {
         if (typeof g.guide?.whereTo === 'function') choices.push({ label: '📍 어디로 가면 돼?', value: 'where' });

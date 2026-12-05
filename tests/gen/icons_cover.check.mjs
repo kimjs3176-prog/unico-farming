@@ -16,7 +16,7 @@ const late = (c) => c !== 0x1FA99 && ((c >= 0x1FA70 && c <= 0x1FAFF && !((c >= 0
 function scan(dir, out = {}) {
   for (const f of fs.readdirSync(dir)) {
     const p = path.join(dir, f);
-    if (fs.statSync(p).isDirectory()) { if (f !== 'pixel') scan(p, out); continue; } // 도트 판은 따로
+    if (fs.statSync(p).isDirectory()) { scan(p, out); continue; }
     if (!/\.js$/.test(f)) continue;
     for (const ch of fs.readFileSync(p, 'utf8')) if (late(ch.codePointAt(0))) (out[ch] ||= new Set()).add(path.relative(root, p));
   }

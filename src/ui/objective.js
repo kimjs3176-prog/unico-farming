@@ -5,8 +5,13 @@ import { fmtEta } from '../game/guide.js';
 import { josa } from '../game/sim/josa.js';
 import { CROPS } from '../game/sim/crops.js';
 import { LettersUI } from './letters.js';
+import { CHAPTERS } from '../game/sim/chapters.js';
 
 const PEEK_MS = 7000;
+/** 1장(첫 농사) 퀘스트: 휴대폰에서도 설명을 늘 펼쳐 둠 (처음 하는 사람이 할 일을 읽게 — 2026-12-05 품질 검토 1순위③) */
+const TUTORIAL_IDS = new Set(CHAPTERS[0].ids);
+/** 이 목표 동안 설명을 늘 펼쳐 둘까 (이야기 1장의 아직 안 끝난 목표) */
+export const keepOpen = (q) => !!q && !q.kind && !q.complete && TUTORIAL_IDS.has(String(q.id).split(':')[0]);
 /** 휴대폰 한 줄 칩인가 (objective.css 의 모바일 조건과 같음) */
 let compactMq = null;
 const compact = () => typeof matchMedia !== 'undefined' && (compactMq ||= matchMedia('(max-width: 600px), (max-height: 500px) and (pointer: coarse)')).matches;
@@ -33,9 +38,16 @@ export const ObjectiveUI = {
     if (!q) { this.objective.style.display = 'none'; this._objPeek(false); return; }
     this.objective.style.display = '';
     this.objective.classList.toggle('done', q.complete);
-    // 휴대폰: 새 퀘스트·완료가 되면 설명 줄을 잠깐 펼쳐 보여 줌
+    const tut = keepOpen(q);
+    if (tut !== this._objTut) {
+      this._objTut = tut;
+      this.objective.classList.toggle('tut', tut);
+      if (!tut && this._peeking) this._objPeek(true); // 1장이 끝나면 다시 7초 뒤 접힘
+    }
+    // 휴대폰: 새 퀘스트·완료가 되면 설명 줄을 잠깐 펼쳐 보여 줌 (1장 동안은 늘 펼침 — 퀘스트 창을 닫은 뒤에도)
     const pk = `${q.id}|${q.complete}`;
     if (pk !== this._objPk) { this._objPk = pk; if (compact()) this._objPeek(true); }
+    else if (tut && !this._peeking && compact()) this._objPeek(true);
     // 구조는 퀘스트·진행이 바뀔 때만 다시 그리고, 걸을 때 바뀌는 거리·남은 시간은 글자만 바꿈
     const hasDist = dist !== null && !q.complete;
     const key = `${q.id}|${q.complete}|${q.count}|${hasDist}`;
@@ -113,7 +125,7 @@ export const ObjectiveUI = {
     const q = this._objQ, g = this.game;
     if (q?.kind === 'weekly' && q.complete) { g.claimChallenge?.(q.i); return; }
     if (q?.complete && !q.kind) { g.claimQuest(q.id.split(':')[0]); return; }
-    if (compact() && !this._peeking) { this._objPeek(true); return; }
+    if (compact() && !this._peeking && !this._objTut) { this._objPeek(true); return; }
     this._objPeek(false);
     this.openQuests(q?.kind === 'weekly' ? 'season' : q?.kind === 'star' ? 'town' : undefined);
   },
@@ -124,6 +136,6 @@ export const ObjectiveUI = {
     this._peeking = !!on;
     this.objective?.classList.toggle('peek', !!on);
     if (typeof document !== 'undefined') document.body.classList.toggle('obj-peek', !!on);
-    if (on) this._peekT = setTimeout(() => this._objPeek(false), PEEK_MS);
+    if (on && !this._objTut) this._peekT = setTimeout(() => this._objPeek(false), PEEK_MS); // 1장 동안은 접지 않음
   },
 };

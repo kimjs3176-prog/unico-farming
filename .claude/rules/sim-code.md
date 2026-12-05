@@ -6,7 +6,7 @@ paths:
 # 게임 규칙 코드 (`src/game/sim/`)
 
 원본: Claude-Code-Game-Studios `rules/gameplay-code.md` (MIT) 를 이 프로젝트에 맞게 고침.
-`sim/` 은 렌더링·화면과 떨어진 **순수 게임 규칙**이다. 3D 판(`src/game/view/`)과 도트 판(`src/pixel/`)이 함께 쓴다.
+`sim/` 은 렌더링·화면과 떨어진 **순수 게임 규칙**이다. 화면(`src/game/view/`)이 이것을 읽어 보여 준다.
 
 - **three.js·DOM·브라우저 API 금지**: `THREE`, `document`, `window`, `localStorage`, `performance.now` 를 쓰지 않는다. 그래서 `node --test` 로 바로 시험할 수 있다
 - **수치는 데이터 모듈에**: 가격·시간·확률·보상은 `crops.js`·`items.js` 같은 데이터 표나 파일 맨 위의 이름 붙은 상수(`const SELL_AT = 24; // 설명`)에 둔다. 함수 안에 의미 없는 숫자를 흩어 놓지 않는다. 밸런스를 바꾸면 `docs/BALANCE.md`·`scripts/balance.mjs` 도 확인

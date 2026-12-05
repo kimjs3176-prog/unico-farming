@@ -32,6 +32,14 @@ export const ARM_OUT = 9 * Math.PI / 180;
 export const ARM_SHAPE = () => ({ root: 1.22, tip: 1.15, inset: 0.035 });
 /** 몸통 어깨 공 반지름 = 팔 뿌리 반지름 × 이 값 (몸통 쪽이 살짝 작아 어깨가 혹처럼 부풀지 않음) */
 export const SHOULDER_K = 0.95;
+/** 어깨 받침(팔 뼈) 반지름 = 몸 어깨 공 × ARM_SKIRT, 팔과 녹이는 폭 ARM_FILLET (m) — 주민도 같은 값 (species_shapes.mjs V_ARM) */
+export const ARM_SKIRT = 0.95, ARM_FILLET = 0.07;
+/**
+ * 두 발 유니코 팔·손 (12-05): 굵기는 ARM_R 배. 팔꿈치는 어깨→손의 elbowAt 자리에서 바깥 elbowOut·뒤 elbowBack(m)로 살짝 굽음,
+ * 손목은 손 중심에서 wristBack 만큼 어깨 쪽. 손 = 벙어리장갑 타원 반지름 mitten(m, x 가 손바닥 두께) + 엄지 [안, 위, 앞, 반지름]
+ */
+export const HERO_ARM = { upper: [1.18, 0.98], fore: 0.86, elbowAt: 0.5, elbowOut: 0.02, elbowBack: 0.05, wristBack: 0.045,
+  mitten: [0.068, 0.088, 0.082], mittenTilt: 0.15, thumb: [0.03, 0.02, 0.06, 0.04] };
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
@@ -61,7 +69,7 @@ export const RIGS = {
       ['tail2', 'tail', [0, 0, -0.3]], ['tail3', 'tail2', [0, 0.13, -0.06]], ['maneH', 'head', [0, 0.3, -0.25]], ['maneN', 'body', [0, 0.62, -0.22]]],
     legLen: 0.32, headR: 0.44, bounds: [[-0.7, -0.03, -0.82], [0.7, 1.88, 0.86]],
     // 얼굴 배치 (머리 중심 기준): 주둥이 중심, 눈 방향, 볼 방향
-    face: { snout: [0, -0.17, 0.3], eye: [0.36, 0.13, 0.92], cheek: [0.7, -0.22, 0.66], horn: [0, 1, 0.3], ear: [0.24, 0.38, -0.04] },
+    face: { snout: [0, -0.17, 0.34], eye: [0.36, 0.13, 0.92], cheek: [0.7, -0.22, 0.66], horn: [0, 1, 0.3], ear: [0.24, 0.38, -0.04] },
   },
 };
 /** 뼈의 루트 기준 위치 */
@@ -121,18 +129,21 @@ function primitivesBiped() {
   // 몸통: 원본 일러스트처럼 어깨는 좁고 엉덩이 쪽이 넓은 종 모양 (목 없이 머리 밑으로 녹아듦) + 살짝 나온 배
   //  (주민 동물 공통 몸과 같은 결: 배를 조금 앞으로 내밀어 서양배 모양)
   push(squashZ(rcone([0, 0.46, 0.01], [0, NECK_TOP, 0], 0.28, NECK_R), 0.9), 0, 'body', 'body'); // 몸통 윗끝을 넓고 높게 → 머리 밑이 가는 목처럼 보이지 않게
-  push(sph([0, 0.5, 0.07], 0.25), 0.12, 'body', 'body');
+  push(sph([0, 0.52, 0.07], 0.235), 0.12, 'body', 'body'); // 배 아래를 조금 올려 다리가 더 보이게 (12-04)
+  // 뒷목 채움 (12-04 자연스러움 리뷰: 옆에서 뒤통수가 목 위로 0.17H 튀어나와 공이 말뚝에 꽂힌 듯 — 주민 NAPE 와 같은 방식)
+  push(ell([0, 1.06, -0.17], [0.21, 0.2, 0.19]), 0.14, 'body', 'body'); // 2차 리뷰: 0.13H 남음 → 더 크게. 12-05 Blender 시범: 뒤통수에서 등으로 비탈지게 (뒤로 4cm·위아래 +5cm)
   // 큰 머리: 몸통 위에 얹혀 부드럽게 이어짐. 둥근 이마를 더해 공처럼 (주민 강아지와 같은 방식)
   push(ell([Hb.x, Hb.y, Hb.z], [0.44, 0.42, 0.42]), 0.16, 'body', 'head');
   push(sph(add(Hb, [0, 0.12, 0.04]), 0.31), 0.2, 'body', 'head');
   // 주둥이: 말처럼 길지 않게 조금 작고 둥글게 (분홍 코끝은 유니코 표식이라 유지)
-  push(ell(add(Hb, F.snout), [0.23, 0.17, 0.2]), 0.09, 'snout', 'head');
+  push(ell(add(Hb, F.snout), [0.235, 0.175, 0.21]), 0.06, 'snout', 'head'); // 12-04: 앞으로 4cm 더 나오고(옆에서 주둥이가 보이게) 녹이는 폭을 줄여 경계를 또렷하게
   for (const sx of [-1, 1]) push(ell(add(Hb, [sx * F.ear[0], F.ear[1], F.ear[2]]), [0.075, 0.16, 0.06], sx * -0.45), 0.06, 'body', 'head');
   // 다리: 몸통 아래로 짧게 나온 기둥 (두 다리 사이를 띄워 걸을 때 허벅지가 들러붙지 않게) + 청록 발굽
   for (const [sx, bone] of [[-1, 'legL'], [1, 'legR']]) {
     push(rcone([sx * 0.135, 0.34, 0], [sx * 0.135, 0.11, 0.015], 0.112, 0.1), 0.08, 'body', bone);
     // 발굽: 납작한 원기둥 대신 앞으로 둥근 장화 모양 (주민 동물 발과 같은 크기·자리, 색은 청록 그대로)
     push(ell([sx * 0.135, 0.07, 0.05], [0.1, 0.07, 0.135]), 0.05, 'hoof', bone);
+    push(rcyl([sx * 0.135, 0.028, 0.045], 0.13, 0.028, 0.018), 0.03, 'hoof', bone); // 발굽 밑을 살짝 넓혀 땅을 딛는 굽처럼 (12-04)
   }
   // 팔 전체를 하나의 둥근 테이퍼로 만든다. 청록 손끝은 같은 표면에 칠해 손목에 턱이 생기지 않는다.
   for (const [sx, bone] of [[-1, 'armL'], [1, 'armR']]) {
@@ -141,19 +152,55 @@ function primitivesBiped() {
     const hand = armOut(handOffset, sx).map((v, i) => shoulder[i] + v);
     // 몸통 쪽 어깨를 팔 안에 살짝 묻어 피벗은 덮고 겹친 구면의 돌출은 줄인다.
     push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔이 몸에 꽂힌 관처럼 안 보이게)
+    // 어깨 받침 (12-04 3차 리뷰: 팔은 몸과 따로 뽑는 닫힌 덩어리라 몸과 안 녹아 뿌리가 둥근 마개로 보임 — 주민 V_ARM.skirt 와 같은 방식):
+    //  팔 뼈를 따르는 어깨 공을 몸 어깨 공 자리에 조금 작게 두고 팔을 ARM_FILLET 폭으로 녹여 붙여 몸 표면에서 비스듬히 빠져나오게
+    P.push({ f: sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K * ARM_SKIRT), k: 0, slot: 'body', bone, skirt: true }); // skirt: 팔 웨이트 계산에서 뺌 (blender_refine.mjs)
+    // 12-05 (사용자 "팔·손이 어색해", Blender 다듬기와 함께): 곧은 원통 + 공 손 → 팔꿈치가 살짝 굽어 가늘어지는 팔 + 벙어리장갑 손
+    const A = HERO_ARM, root = armRoot(shoulder, hand, ARM_SHAPE().inset);
+    const d = hand.map((v, i) => v - shoulder[i]), L = Math.hypot(...d), u = d.map((v) => v / L);
+    const elbow = shoulder.map((v, i) => v + d[i] * A.elbowAt + [sx * A.elbowOut, 0, -A.elbowBack][i]);
+    const wrist = hand.map((v, i) => v - u[i] * A.wristBack);
     P.push({
-      f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: 0.035, slot: 'body', bone,
-      paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
+      f: (x, y, z) => Math.min(rcone(root, elbow, ARM_R * A.upper[0], ARM_R * A.upper[1])(x, y, z), rcone(elbow, wrist, ARM_R * A.upper[1], ARM_R * A.fore)(x, y, z)),
+      k: ARM_FILLET, slot: 'body', bone,
+      paint: { f: sph(hand, A.mitten[1] + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 손을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
     });
+    // 벙어리장갑 손: 손바닥이 몸 쪽(x)을 보는 납작한 타원 + 앞쪽 안으로 엄지 하나
+    push(ell(hand, A.mitten, sx * A.mittenTilt), 0.035, 'hoof', bone);
+    push(sph(hand.map((v, i) => v + [-sx * A.thumb[0], A.thumb[1], A.thumb[2]][i]), A.thumb[3]), 0.02, 'hoof', bone);
   }
-  // 갈기: 정수리 곱슬 → 뒤통수 → 등
-  const headMane = [[0, 0.38, -0.1, 0.16], [0, 0.26, -0.3, 0.16], [0, 0.06, -0.4, 0.15], [0.13, 0.36, 0.15, 0.1], [0.03, 0.41, 0.08, 0.095], [-0.12, 0.37, 0.02, 0.09]];
-  headMane.forEach(([x, y, z, r], i) => push(sph(add(Hb, [x, y, z]), r), 0.06, i % 2 ? 'maneD' : 'mane', i === 1 || i === 2 ? 'maneH' : 'head'));
-  [[0, 0.98, -0.26, 0.12], [0, 0.84, -0.27, 0.11], [0, 0.71, -0.26, 0.09]]
-    .forEach(([x, y, z, r], i) => push(sph([x, y, z], r), 0.06, i % 2 ? 'maneD' : 'mane', 'maneN'));
-  // 꼬리: 엉덩이 뒤에서 뒤·위로 말림
-  [[0, 0.4, -0.31, 0.09], [0, 0.36, -0.43, 0.1], [0, 0.42, -0.55, 0.095], [0, 0.55, -0.61, 0.08], [0, 0.68, -0.59, 0.06]]
-    .forEach(([x, y, z, r], i) => push(sph([x, y, z], r), i === 0 ? 0.07 : 0.05, i % 2 ? 'maneD' : 'mane', ['tail', 'tail', 'tail2', 'tail3', 'tail3'][i]));
+  // 갈기 (2026-12-04 리뷰: 구슬 꿰미 → 한 덩어리): 정수리 → 뒤통수 → 등까지 굵기가 줄어드는 관 하나 + 다발 몇 개.
+  //  구에서 구로 이어지는 원뿔(rcone)이라 마디가 생기지 않는다. 앞머리는 뿔·새싹(왼쪽)을 피해 오른쪽에서 이마로 쓸어내림.
+  const chain = (pts, k0, slot) => pts.slice(1).forEach(([p, r, bone], i) => {
+    const [q, rq] = pts[i];
+    push(rcone(q, p, rq, r), i === 0 ? k0 : 0.07, slot, bone ?? pts[i][2]); // 마디 k 0.07: 꺾이는 곳이 구슬처럼 패지 않게
+  });
+  const h = (x, y, z) => add(Hb, [x, y, z]);
+  // 갈기 (12-04, 사용자 "머리카락은 왜 저래"): 원본 그림(public/portraits side·idle)처럼 뿔 뒤에서 뒤통수·목덜미를 따라 내려가는
+  //  한 줄 띠, 바깥선은 둥근 물결. 앞머리는 원본에 없음(정면에서는 뿔 뒤로 조금만 보임).
+  //  예전: 굵은 관을 머리에 넓게 녹여(k 0.06~0.07) 가장자리 없는 젤리처럼 보였고, 가닥으로 나누면 가시·땋은 머리처럼 보였음
+  //  → 옆으로 납작한 둥근 혹(폭 x 0.075, 높이·깊이 0.1)을 20°마다 겹쳐 놓고 서로·머리와 좁게(k 0.025) 이어 물결 윤곽이 살게
+  const MANE_K = 0.025;
+  // 등으로 이어지는 갈기 끝 [y, z, 반지름] — 12-05: 뒷목 채움 표면 위에 반쯤 묻히게 (안쪽에 두면 채움에 가려 갈기가 목에서 끊김)
+  const MANE_BACK = [[1.0, -0.33, 0.085], [0.9, -0.31, 0.075], [0.8, -0.25, 0.06]];
+  //  폭(x)은 높이의 1.5배: 좁으면 뒤에서 구슬 꿰미(애벌레)처럼 보임 — 뒤에서는 넓은 띠, 옆에서는 물결
+  const MANE_W = 1.5;
+  //  혹 사이 골은 바깥 물결에만 남기고 뒤에서는 메움(혹 사이 낮은 받침, 0.4 안쪽): 골이 깊으면 뒤에서 방석을 쌓은 것처럼 보임.
+  //  혹을 좌우로 번갈아 0.025 비켜 놓아 너무 반듯하지 않게
+  const SCAL = [[2, 0.1, 'head'], [24, 0.1, 'head'], [46, 0.105, 'head'], [68, 0.105, 'maneH'], [90, 0.1, 'maneH'], [112, 0.095, 'maneH'], [132, 0.088, 'maneN']];
+  SCAL.forEach(([deg, r, bone], i) => {
+    const a = deg * Math.PI / 180, x = (i % 2 ? -1 : 1) * 0.025;
+    push(ell(h(x, 0.42 * Math.cos(a), 0.42 * -Math.sin(a)), [r * MANE_W, r, r], 0, -a), MANE_K, 'mane', bone);
+    if (i) { // 앞 혹과의 사이 받침
+      const b = (deg - 11) * Math.PI / 180;
+      push(ell(h(0, 0.4 * Math.cos(b), 0.4 * -Math.sin(b)), [r * MANE_W * 0.95, r * 0.8, r * 0.8], 0, -b), 0.04, 'mane', bone);
+    }
+  });
+  // 목을 따라 등 위까지 (원본 옆모습: 목 뒤로 이어짐), 아래로 갈수록 작게
+  for (const [y, z, r] of MANE_BACK) push(ell([0, y, z], [r * MANE_W, r, r]), MANE_K, 'mane', 'maneN');
+  // 꼬리: 엉덩이에서 뒤·위로 말리며 끝으로 갈수록 가늘게
+  chain([[[0, 0.44, -0.3], 0.08, 'tail'], [[0, 0.42, -0.42], 0.08, 'tail'], [[0, 0.5, -0.53], 0.07, 'tail2'], [[0, 0.63, -0.57], 0.05, 'tail3'],
+    [[0, 0.75, -0.53], 0.018, 'tail3']], 0.07, 'mane'); // 끝은 뾰족한 술, 몸 옆으로 안 나오게 뒤에서 말림
   return P;
 }
 
@@ -204,12 +251,26 @@ export const THIN_BONES = new Set(['earL', 'earR', 'earL2', 'earR2', 'tail', 'ta
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /**
+ * 주민 모양 객체 → 굽기 입력 (프리미티브·SDF·경계·뼈 이름·관절 폭·칠하기 층)
+ * @param opts.thick 귀·꼬리 뼈 프리미티브를 이만큼 두껍게 (LOD 전용)
+ */
+export function shapeInputs(shape, { thick = 0 } = {}) {
+  const P = thick ? shape.P.map((q) => (THIN_BONES.has(q.bone) ? { ...q, f: ((f) => (x, y, z) => f(x, y, z) - thick)(q.f) } : q)) : shape.P;
+  return {
+    P, sdf: thick || !shape.sdf ? unionSDF(P) : shape.sdf,
+    bounds: shape.bounds, boneNames: shape.bones.map((b) => b[0]), sigma: { ...SIGMA, ...(shape.sigma || {}) },
+    // 칠하기: 층 오름차순, 같은 층은 선언 순 (위 층이 아래 층을 덮음)
+    PAINT: (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i),
+  };
+}
+
+/**
  * Surface Nets 로 메시 추출 + 부드러운 법선(SDF 기울기) + 색 슬롯 가중치 + 스킨 가중치
  * @param rig 'quad' | 'biped' (유니콘) 또는 모양 객체 { P, PAINT, bones, bounds, sigma, sdf } (주민 종, 굽기 전용)
  * @param opts.thick 모양 객체일 때 귀·꼬리 뼈 프리미티브를 이만큼 두껍게 (LOD 전용)
  * @returns { geometry (position, normal, skinIndex, skinWeight, index), slotWeights: Float32Array(n*5), sdf, stats }
  */
-export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {}) {
+export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0, joinArms = false } = {}) {
   const shape = typeof rig === 'string' ? null : rig;
   let P, sdf, bounds, boneNames, sigma, PAINT = [];
   if (!shape) {
@@ -217,14 +278,11 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {
     bounds = RIGS[rig].bounds; boneNames = RIGS[rig].bones.map((b) => b[0]); sigma = rig === 'biped' ? { ...SIGMA, armL: 0.022, armR: 0.022 } : SIGMA;
     PAINT = P.filter((q) => q.paint).map((q) => q.paint);
   } else {
-    P = thick ? shape.P.map((q) => (THIN_BONES.has(q.bone) ? { ...q, f: ((f) => (x, y, z) => f(x, y, z) - thick)(q.f) } : q)) : shape.P;
-    sdf = thick || !shape.sdf ? unionSDF(P) : shape.sdf;
-    bounds = shape.bounds; boneNames = shape.bones.map((b) => b[0]); sigma = { ...SIGMA, ...(shape.sigma || {}) };
-    // 칠하기: 층 오름차순, 같은 층은 선언 순 (위 층이 아래 층을 덮음)
-    PAINT = (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i);
+    ({ P, sdf, bounds, boneNames, sigma, PAINT } = shapeInputs(shape, { thick }));
   }
   const bake = (primitives, field) => extractSurface(step, primitives, field, bounds, boneNames, sigma, PAINT);
-  if (!boneNames.includes('armL')) return bake(P, sdf);
+  // joinArms: 팔까지 한 덩어리로 (Blender 다듬기 입력 — scripts/lib/blender_refine.mjs 가 자동 웨이트로 다시 붙임)
+  if (joinArms || !boneNames.includes('armL')) return bake(P, sdf);
 
   // 겨드랑이를 가로지르는 삼각형은 팔을 들면 뒤집힌다. 같은 피벗에서 겹치는
   // 닫힌 어깨와 둥근 팔을 따로 추출하고, 그리기와 UNC2 저장에는 한 메시로 합친다.
@@ -239,6 +297,55 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {
   const stats = { ...bodyPart.stats, verts: geometry.attributes.position.count, tris: geometry.index.count / 3,
     clip: bodyPart.stats.clip + armPart.stats.clip };
   return { geometry, slotWeights, sdf, stats };
+}
+
+/**
+ * 표면 위 점마다 색 슬롯·스킨 가중치를 모양(프리미티브)에서 정함 — Surface Nets 굽기와
+ * Blender 로 다시 짠 주민 메시(scripts/build-unico-mesh.mjs)가 같은 규칙을 씀
+ * @param pos Float32Array(n*3) · P 프리미티브 · boneNames · sigma (뼈별 관절 경계 폭) · PAINT 칠하기 층(정렬된 것)
+ */
+export function shapeAttributes(pos, P, boneNames, sigma, PAINT = []) {
+  const S = SLOTS.length, nV = pos.length / 3;
+  const slotW = new Float32Array(nV * S);
+  const skinIndex = new Uint16Array(nV * 4), skinWeight = new Float32Array(nV * 4);
+  const dist = new Float32Array(P.length);
+  const pSlot = P.map((q) => SLOTS.indexOf(q.slot)), pBone = P.map((q) => boneNames.indexOf(q.bone));
+  const bw = new Float32Array(boneNames.length), bd = new Float32Array(boneNames.length);
+  for (let i = 0; i < nV; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    let dmin = Infinity;
+    for (let q = 0; q < P.length; q++) { dist[q] = P[q].f(x, y, z); if (dist[q] < dmin) dmin = dist[q]; }
+    // 색: 가장 가까운 프리미티브 색, 경계는 살짝 부드럽게
+    let tot = 0;
+    for (let q = 0; q < P.length; q++) {
+      const w = Math.exp(-(dist[q] - dmin) / 0.01);
+      slotW[i * S + pSlot[q]] += w;
+      tot += w;
+    }
+    for (let s = 0; s < S; s++) slotW[i * S + s] /= tot;
+    // 칠하기 층: 안쪽(경계 ±0.01m 부드럽게, 층마다 w 로 넓힘)이면 그 슬롯으로 덮음 — 모양·스킨에는 영향 없음
+    for (const q of PAINT) {
+      const a = clamp01(0.5 - q.f(x, y, z) / (q.w || 0.02));
+      if (a <= 0) continue;
+      for (let s = 0; s < S; s++) slotW[i * S + s] *= 1 - a;
+      slotW[i * S + q.si] += a;
+    }
+    // 스킨: 뼈마다 가장 가까운 프리미티브 거리로 가중치. 관절 경계 폭(σ)은 뼈 쌍 중 좁은 쪽을 사용
+    //  → 팔을 들어도 어깨 옆 몸통 정점은 몸통에 남고(늘어남 없음), 팔은 팔만 돈다
+    bd.fill(Infinity);
+    for (let q = 0; q < P.length; q++) { const bi = pBone[q]; if (dist[q] < bd[bi]) bd[bi] = dist[q]; }
+    let nb = 0;
+    for (let k2 = 1; k2 < boneNames.length; k2++) if (bd[k2] < bd[nb]) nb = k2;
+    for (let k2 = 0; k2 < boneNames.length; k2++) {
+      const sig = Math.min(sigma[boneNames[k2]] ?? 0.035, sigma[boneNames[nb]] ?? 0.035);
+      bw[k2] = bd[k2] === Infinity ? 0 : Math.exp(-Math.max(0, bd[k2] - bd[nb]) / sig);
+    }
+    const order = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
+    const sum = order.reduce((s, b) => s + bw[b], 0);
+    order.forEach((b, o) => { skinIndex[i * 4 + o] = b; skinWeight[i * 4 + o] = bw[b] / sum; });
+  }
+
+  return { slotW, skinIndex, skinWeight };
 }
 
 function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
@@ -317,46 +424,7 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
     if (fn.dot(vn) < 0) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
   }
 
-  // 색 슬롯 / 스킨 가중치
-  const S = SLOTS.length;
-  const slotW = new Float32Array(nV * S);
-  const skinIndex = new Uint16Array(nV * 4), skinWeight = new Float32Array(nV * 4);
-  const dist = new Float32Array(P.length);
-  const pSlot = P.map((q) => SLOTS.indexOf(q.slot)), pBone = P.map((q) => boneNames.indexOf(q.bone));
-  const bw = new Float32Array(boneNames.length), bd = new Float32Array(boneNames.length);
-  for (let i = 0; i < nV; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    let dmin = Infinity;
-    for (let q = 0; q < P.length; q++) { dist[q] = P[q].f(x, y, z); if (dist[q] < dmin) dmin = dist[q]; }
-    // 색: 가장 가까운 프리미티브 색, 경계는 살짝 부드럽게
-    let tot = 0;
-    for (let q = 0; q < P.length; q++) {
-      const w = Math.exp(-(dist[q] - dmin) / 0.01);
-      slotW[i * S + pSlot[q]] += w;
-      tot += w;
-    }
-    for (let s = 0; s < S; s++) slotW[i * S + s] /= tot;
-    // 칠하기 층: 안쪽(경계 ±0.01m 부드럽게, 층마다 w 로 넓힘)이면 그 슬롯으로 덮음 — 모양·스킨에는 영향 없음
-    for (const q of PAINT) {
-      const a = clamp01(0.5 - q.f(x, y, z) / (q.w || 0.02));
-      if (a <= 0) continue;
-      for (let s = 0; s < S; s++) slotW[i * S + s] *= 1 - a;
-      slotW[i * S + q.si] += a;
-    }
-    // 스킨: 뼈마다 가장 가까운 프리미티브 거리로 가중치. 관절 경계 폭(σ)은 뼈 쌍 중 좁은 쪽을 사용
-    //  → 팔을 들어도 어깨 옆 몸통 정점은 몸통에 남고(늘어남 없음), 팔은 팔만 돈다
-    bd.fill(Infinity);
-    for (let q = 0; q < P.length; q++) { const bi = pBone[q]; if (dist[q] < bd[bi]) bd[bi] = dist[q]; }
-    let nb = 0;
-    for (let k2 = 1; k2 < boneNames.length; k2++) if (bd[k2] < bd[nb]) nb = k2;
-    for (let k2 = 0; k2 < boneNames.length; k2++) {
-      const sig = Math.min(sigma[boneNames[k2]] ?? 0.035, sigma[boneNames[nb]] ?? 0.035);
-      bw[k2] = bd[k2] === Infinity ? 0 : Math.exp(-Math.max(0, bd[k2] - bd[nb]) / sig);
-    }
-    const order = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
-    const sum = order.reduce((s, b) => s + bw[b], 0);
-    order.forEach((b, o) => { skinIndex[i * 4 + o] = b; skinWeight[i * 4 + o] = bw[b] / sum; });
-  }
+  const { slotW, skinIndex, skinWeight } = shapeAttributes(pos, P, boneNames, sigma, PAINT);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -368,6 +436,8 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
   return { geometry: geo, slotWeights: slotW, sdf, stats: { verts: nV, tris: idx.length / 3, grid: [nx, ny, nz], clip } };
 }
 
+/** 구운 주변 가림을 색에 얼마나 곱할지 (1 = 그대로, 0 = 안 씀) */
+export const OCCLUSION_K = 0.7;
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /**
@@ -375,8 +445,9 @@ const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t
  * @param slotWeights Uint8Array(n*5, 합 ≈255) 또는 Float32Array(n*5, 합 1)
  * @param opts.ao 가짜 AO (주민 종만): 아래를 향한 면을 살짝 어둡게. normals 는 법선 속성
  * @param opts.sharp 슬롯 경계를 또렷하게 (주민 종만): 가중치를 2.2 제곱한 뒤 다시 정규화 → 가면·패치·턱받이 가장자리가 번진 얼룩처럼 안 보임 (용량 0)
+ * @param opts.occlusion Blender 로 구운 주변 가림 Uint8Array(n, 255 = 트인 곳) — 목 밑·겨드랑이·귀 사이를 부드럽게 어둡게 (OCCLUSION_K 만큼)
  */
-export function colorAttribute(slotWeights, palette, { normals = null, ao = false, sharp = false } = {}) {
+export function colorAttribute(slotWeights, palette, { normals = null, ao = false, sharp = false, occlusion = null } = {}) {
   const S = SLOTS.length, n = slotWeights.length / S;
   const cols = SLOTS.map((s) => new THREE.Color(palette[s]));
   const u8 = slotWeights instanceof Uint8Array;
@@ -387,6 +458,7 @@ export function colorAttribute(slotWeights, palette, { normals = null, ao = fals
     for (let s = 0; s < S; s++) { let w = slotWeights[i * S + s]; if (sharp) w = (u8 ? w / 255 : w) ** 2.2; r += cols[s].r * w; g += cols[s].g * w; b += cols[s].b * w; tot += w; }
     let k = u8 || sharp ? 1 / (tot || 1) : 1;
     if (nrm) k *= 0.82 + 0.18 * smooth(-0.6, 0.6, nrm.getY(i));
+    if (occlusion) k *= 1 - OCCLUSION_K * (1 - occlusion[i] / 255);
     arr[i * 3] = Math.round(clamp01(r * k) * 65535); arr[i * 3 + 1] = Math.round(clamp01(g * k) * 65535); arr[i * 3 + 2] = Math.round(clamp01(b * k) * 65535);
   }
   return new THREE.BufferAttribute(arr, 3, true);
@@ -400,7 +472,7 @@ let DECODER_OK = false;
 export const unicoDecoderReady = MeshoptDecoder.supported ? MeshoptDecoder.ready.then(() => { DECODER_OK = true; }) : Promise.resolve();
 
 /**
- * build-unico-mesh.mjs 가 만든 바이너리 → { geometry, slotWeights: Uint8Array(n*5), meta, shapeHash, lod }
+ * build-unico-mesh.mjs 가 만든 바이너리 → { geometry, slotWeights: Uint8Array(n*5), occlusion: Uint8Array(n) | null, meta, shapeHash, lod }
  *  v1('UNIC'): Float32 위치 그대로. UNC2: meshopt 정점 코덱 v0 + 14비트 위치 + 8면체 법선 (scripts/lib/unc2.mjs)
  */
 export function parseUnicoBin(ab) {
@@ -428,7 +500,9 @@ export function parseUnicoBin(ab) {
   const Q = (1 << bits) - 1;
   const sc = [0, 1, 2].map((k) => (mx[k] - mn[k]) / Q);
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), slot = new Uint8Array(n * SLOTS.length);
+  const occlusion = flags & 4 ? new Uint8Array(n) : null;
   for (let i = 0; i < n; i++) {
+    if (occlusion) occlusion[i] = sl[i * 8 + 5];
     for (let k = 0; k < 3; k++) { pos[i * 3 + k] = mn[k] + q[i * 4 + k] * sc[k]; nor[i * 3 + k] = nr[i * 4 + k]; }
     for (let k = 0; k < 4; k++) { si[i * 4 + k] = sk[i * 8 + k]; sw[i * 4 + k] = sk[i * 8 + 4 + k]; }
     for (let s = 0; s < SLOTS.length; s++) slot[i * SLOTS.length + s] = sl[i * 8 + s];
@@ -441,7 +515,7 @@ export function parseUnicoBin(ab) {
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   const meta = metaBytes && flags & 2 ? JSON.parse(new TextDecoder().decode(metaBytes)) : null;
-  return { geometry: geo, slotWeights: slot, meta, shapeHash, lod: !!(flags & 1) };
+  return { geometry: geo, slotWeights: slot, occlusion, meta, shapeHash, lod: !!(flags & 1) };
 }
 
 /** 예전 형식(헤더 Uint32[4] + Float32 위치 …) — 옛 bin·개발용 */
@@ -463,7 +537,7 @@ function parseV1(ab, dv) {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(sw), 4, true));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
-  return { geometry: geo, slotWeights: new Uint8Array(sl), meta: null, shapeHash: 0, lod: false };
+  return { geometry: geo, slotWeights: new Uint8Array(sl), occlusion: null, meta: null, shapeHash: 0, lod: false };
 }
 
 /** 주민 종 리그 등록: bin 의 meta(뼈대·앵커)로 RIGS[key] 를 만듦. 몸 모양 SDF 는 런타임에 없음 */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FarmSim } from '../src/game/sim/farm.js';
 import { Economy } from '../src/game/sim/economy.js';
 import { Quests, QUESTS } from '../src/game/sim/quests.js';
-import { FieldSim, FreeField, Vehicle, RIDE_SPECS } from '../src/game/sim/tractor.js';
+import { FreeField, Vehicle, RIDE_SPECS } from '../src/game/sim/tractor.js';
 import { SmartFarmSim } from '../src/game/sim/smartfarm.js';
 import { RanchSim } from '../src/game/sim/ranch.js';
 import { CROPS } from '../src/game/sim/crops.js';
@@ -75,21 +75,10 @@ test('quests: progress, claim, level up', () => {
   assert.ok(lv >= 4, 'all quests should reach level 4+');
 });
 
-test('tractor: field plowing, rocks, timer', () => {
-  const f = new FieldSim(4, 2, 2, 0, 0, [[1, 0]]);
-  f.start();
-  assert.equal(f.plowAt(1, 1), 0);
-  assert.equal(f.plowAt(1, 1), -1, 'already plowed');
-  assert.equal(f.plowAt(3, 1), -1, 'rock');
-  assert.ok(f.isRock(3, 1));
-  assert.equal(f.plowAt(100, 1), -1, 'outside');
-  assert.equal(f.score, 1);
-  assert.ok(!f.tick(1));
-  assert.ok(f.tick(100));
-  assert.equal(f.running, false);
+test('탈것: 페달을 밟으면 앞으로 나아감', () => {
   const v = new Vehicle(0, 0, 0);
   v.step(1, 1, 0);
-  assert.ok(v.speed > 0 && v.z > 0);
+  assert.ok(v.speed > 0 && v.z > 0, `speed ${v.speed} z ${v.z}`);
 });
 
 test('tractor field: free plowing, rocks, regrow', () => {

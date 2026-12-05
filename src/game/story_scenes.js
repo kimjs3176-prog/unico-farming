@@ -59,9 +59,9 @@ export function introSteps(g) {
     // 첫 장면: 비스듬한 마을 전경 (정면 높은 전경보다 그리기 25% 가벼움 — 인트로 첫 몇 초 끊김 완화)
     { cam: [[10, 22, 30], [0, 0, 0], 0.01], hold: 0 },
     { cam: [[16, 16, 26], [0, 0, 0], 3.2] },
-    { face: guide, with: me, emote: 'wave' }, // 3/4 앞 얼굴 + 내 어깨 (가장자리)
+    { face: guide, with: me, two: true, emote: 'wave' }, // 첫 인사: 안내 강아지와 나를 양쪽 1/3 선에 (처음 보는 내 캐릭터가 잘리지 않게)
     { say: [{ ...G, emote: 'wave', text: `안녕, ${g.playerName}! 유니코 팜에 온 걸 환영해 🦄` }] },
-    { cam: farmShot(g.camera.aspect) },
+    { cam: farmShot(g.camera.aspect), marker: true }, // 이 장면만 밭의 목표 빛기둥을 보임
     { run: () => farmCallout(g) }, // 밭 빛기둥·집 문 앞 고리를 짚음
     { say: [{ ...G, text: '오늘부터 이 밭이랑 저 집이 네 거야!' }] },
     { face: guide, with: me, emote: 'present', profile: true }, // 건네주기: 두 사람을 옆에서

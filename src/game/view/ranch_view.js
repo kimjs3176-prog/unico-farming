@@ -9,7 +9,7 @@ import { processorPanel } from './farmcraft_view.js';
 import { signTexture, attachSign } from './koat_view.js';
 import { LAYOUT } from '../world.js';
 import { PRODUCTS, ANIMALS } from '../sim/crops.js';
-import { makeLabel } from '../label.js';
+import { makeLabel, LABEL_SCALE } from '../label.js';
 
 /** 목장 생산물 모양 (손에 든 크기, 지오메트리·재질은 한 번만 만들어 함께 씀 → 끝나도 해제하지 않음) */
 let PROD_KIT = null;
@@ -230,7 +230,7 @@ export class RanchView {
     e.tagText = text;
     if (e.tag) { e.m.remove(e.tag); e.tag.userData.dispose(); e.tag = null; }
     if (!text) return;
-    e.tag = makeLabel(text, { color: '#231916', bg: 'rgba(255,248,225,0.92)', size: 30 });
+    e.tag = makeLabel(text, { color: '#231916', bg: 'rgba(255,248,225,0.92)', size: 30, scale: LABEL_SCALE.animal });
     e.tag.position.y = e.top + 0.3;
     e.m.add(e.tag);
   }
@@ -363,6 +363,8 @@ export class RanchView {
     this._call(e, 0.9);
     g.audio.play('pop', 0.5);
     g.player.unico.playAction('heart', 1.2);
+    g.juice?.pop?.(e.m, 0.18, 0.35); // 쓰다듬으면 동물이 몽글 (12-04 손맛 점검: 전엔 동물 자신은 반응 없음)
+    g.fx.burst(e.m.position.x, 0.9, e.m.position.z, 0xff8fb0, 6); // 분홍 — 수확의 금빛 별과 구별
     if (!e.a) g.fx.pop(e.m.position.x, e.m.position.z, '💕');
   }
 
@@ -474,7 +476,10 @@ export class RanchView {
       g.audio.play('win', 0.8);
       g.ui.toast(`💖 ${e.a.name}${josa(e.a.name, '와/과')} 더 친해졌어요! 하트 ${r.hearts}개${r.hearts === 3 ? ' · 이제 생산물이 2개씩!' : r.hearts === 4 ? ' · 가끔 특별한 생산물을 줘요!' : ''}`);
       g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
-    } else g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
+    } else if (!this._careToastDay || this._careToastDay[e.a.name] !== g.world.day) { // 같은 동물은 하루 한 번만 (매번 뜨면 시끄러움)
+      (this._careToastDay ||= {})[e.a.name] = g.world.day;
+      g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
+    }
     g.onEvent('animalcare');
   }
 
@@ -627,7 +632,9 @@ export class RanchView {
     g.player.unico.facing = Math.atan2(e.m.position.x - g.player.position.x, e.m.position.z - g.player.position.z);
     g.player.unico.playAction('scatter', 1.3);
     g.fx.burst(e.m.position.x, 0.4, e.m.position.z, 0xe8c66a, 10);
-    g.fx.pop(e.m.position.x, e.m.position.z, '❤️');
+    // 모이가 땅에 닿은 뒤(0.25초) 동물이 반가워함 — 전엔 뿌리기도 전에 하트가 먼저 뜸
+    const glad = () => { g.fx.pop(e.m.position.x, e.m.position.z, '❤️'); g.juice?.pop?.(e.m, 0.15, 0.3); };
+    if (typeof setTimeout === 'function') setTimeout(glad, 250); else glad();
   }
 
   collect(e) {

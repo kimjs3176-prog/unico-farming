@@ -7,7 +7,7 @@ import { PromptUI, promptKey } from '../src/ui/prompt.js';
 
 test('세로 폰: ☰ 를 펼치면 안내 말풍선·자동 칩이 두 줄 막대 위로, 올라간 E 버튼을 비킴', () => {
   assert.match(value(PHONE, '#ui.bar-open > .prompt', 'bottom'), /^calc\(124px/);
-  assert.match(value(PHONE, '#ui.bar-open > .auto-chip', 'bottom'), /^calc\(180px/);
+  assert.match(value(PHONE, '#ui.bar-open > .auto-chip', 'bottom'), /^calc\(124px/); // 자동 칩은 말풍선 자리 (오토플레이 중에는 말풍선을 숨김)
   assert.match(value(PHONE, '#ui.bar-open .touch-btn', 'bottom'), /^calc\(116px/);
   for (const sel of ['#ui.bar-open > .prompt', '#ui.bar-open > .auto-chip']) assert.match(value(PHONE, sel, 'max-width'), /- 152px\)$/);
   // 가로 폰은 막대가 한 줄이라 그대로
@@ -63,6 +63,20 @@ test('움직임 줄이기: 안내 말풍선은 흐려지기만 (움직이지 않
     assert.doesNotMatch(value(REDUCED, sel, 'transition'), /translate/);
   }
   assert.doesNotMatch(value(REDUCED, '.prompt.clickable', 'transition'), /translate|transform/);
+});
+
+test('오토플레이 중 → 안내 말풍선은 숨고 자동 칩이 그 자리에 (화면 아래 가운데 두 겹까지), 누를 것 없는 안내는 밝은 쪽지(.info)', () => {
+  const cls = new Set(['prompt', 'hidden']);
+  const el = { innerHTML: '', classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) } };
+  const ui = { ...PromptUI, prompt: el, game: { autoplay: { on: true } } };
+  ui.setPrompt({ label: '🥕 당근 심기', key: 'plant', onInteract() {} });
+  assert.ok(cls.has('hidden'), '오토플레이 중 숨김');
+  ui.game.autoplay.on = false;
+  ui.setPrompt({ label: '🍑 복숭아 나무 · 내일 다시 흔들 수 있어요', key: 'tree' });
+  assert.ok(!cls.has('hidden') && cls.has('info') && !cls.has('clickable'), [...cls].join(' '));
+  ui.setPrompt({ label: '🥕 당근 심기', key: 'plant', onInteract() {} });
+  assert.ok(cls.has('clickable') && !cls.has('info'), [...cls].join(' '));
+  for (const v of [PHONE, DESK]) assert.equal(value(v, '.auto-chip', 'bottom'), value(v, '.prompt', 'bottom'), '자동 칩 = 말풍선 자리');
 });
 
 test('setPrompt: 숨길 때 글을 지우지 않고, 대상 종류(key)가 바뀔 때만 톡 (글만 바뀌면 그대로)', () => {

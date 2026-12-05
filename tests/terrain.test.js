@@ -60,3 +60,20 @@ test('물가 모래 폭: 어디서나 0.8m 이상, 호수 부두 옆(서남쪽 -
   }
   assert.ok(sandWidth(lake, -1.15) > sandWidth(pond, -1.15) + 1.2, `물굽이 ${sandWidth(lake, -1.15)}`);
 });
+
+// 2026-12-05 품질 검토 1순위①: 낮은 컷신 카메라에서 맵 바깥 솟은 땅의 윗선(안개색 띠)이 하늘을 가로지르는 회색 호로 보임
+test('맵 바깥 솟은 땅은 먼 산(안개 낀 산 띠)보다 낮음 → 스폰에서 눈높이로 봐도 하늘에 회색 호가 걸리지 않음', async () => {
+  const { RIM_MAX } = await import('../src/game/terrain.js');
+  const EYE = 1.6, HILL_NEAR = { r: 125, base: 10 }; // world.js 먼 산 첫 겹 (반지름·가장 낮은 높이)
+  const hillDeg = Math.atan2(HILL_NEAR.base - EYE, HILL_NEAR.r) * 180 / Math.PI;
+  let worst = -90, at = null;
+  for (let a = 0; a < 360; a += 5) for (let d = 42; d <= 100; d += 2) {
+    const x = Math.cos(a * Math.PI / 180) * d, z = 9 + Math.sin(a * Math.PI / 180) * d;
+    if (Math.abs(x) > 70 || Math.abs(z) > 70) continue; // 지형 판(140m) 밖
+    if (HILLS.some((H) => Math.hypot(x - H.x, z - H.z) < H.r)) continue; // 이름 있는 언덕(오르는 곳)은 따로
+    const deg = Math.atan2(heightAt(x, z) - EYE, Math.hypot(x, z - 9)) * 180 / Math.PI;
+    if (deg > worst) { worst = deg; at = [x.toFixed(0), z.toFixed(0)]; }
+  }
+  assert.ok(worst < hillDeg, `가장 높이 보이는 땅 ${worst.toFixed(1)}° at (${at}) — 먼 산 아랫선 ${hillDeg.toFixed(1)}°`);
+  assert.equal(heightAt(0, -95 + 0), RIM_MAX, `가장자리 높이 ${heightAt(0, -95)}`);
+});

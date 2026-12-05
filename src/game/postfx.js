@@ -4,9 +4,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SkyEnvironment } from './sky_env.js';
 import { ColorGradeShader } from './surface.js';
 import { installGradeToneMapping, toneMappingFor } from './tonemap.js';
+import { StoryLookShader, storyLookWanted } from './story_look.js';
 import { visibleLabels, declutterLabels } from './label.js';
 
 installGradeToneMapping(); // 첫 셰이더 컴파일 전에: 저사양 톤 매핑에 색 보정을 넣어 둠
@@ -48,7 +49,7 @@ export function tiltFocus(camera) {
 /**
  * 후처리 파이프라인: 렌더 → 주변광 차폐(GTAO, 고사양) → 약한 블룸 → 톤매핑/sRGB 출력 → 색 보정
  *   → SMAA 안티앨리어싱 → 틸트시프트(화면 위·아래를 살짝 흐려 미니어처 디오라마 느낌) → 비네팅 → 이름표 (효과 밖에서 화면 색 그대로)
- * + 환경맵(RoomEnvironment PMREM) 으로 은은한 반사/간접광
+ * + 환경맵(하늘 SkyEnvironment PMREM) 으로 위에서 오는 간접광·은은한 반사
  * 후처리를 끈 저사양은 한 번에 그리고, 색 보정은 톤 매핑 안에서 (tonemap.js, 패스·그리기 추가 없음.
  *  비네팅은 넣지 않음: 그리기가 1번 늘고, 재 보니 보통보다 오히려 어두워짐)
  */
@@ -62,6 +63,7 @@ export class PostFX {
     // 무거운 패스(GTAO·블룸·SMAA·틸트시프트)는 따로 받아 끼움 (받는 동안은 기본 패스만으로 그림). 꺼진 효과는 만들지 않음
     this.output = new OutputPass();
     this.grade = new ShaderPass(ColorGradeShader);
+    if (storyLookWanted()) this.story = new ShaderPass(StoryLookShader); // 시험: ?look=story 동화풍 색감 (story_look.js)
     this._q = quality;
     // ready: 무거운 패스까지 준비되면 풀리는 약속 (부팅이 셰이더를 로딩 화면 뒤에서 준비하려고 잠깐 기다림). 실패해도 풀림
     this.ready = Promise.resolve();
@@ -99,9 +101,9 @@ export class PostFX {
     if (!this.envOn) return;
     ENV.get(scene)?.dispose();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const rt = pmrem.fromScene(room, 0.04);
-    room.dispose();
+    const sky = new SkyEnvironment();
+    const rt = pmrem.fromScene(sky, 0.04);
+    sky.dispose();
     pmrem.dispose();
     ENV.set(scene, rt);
     scene.environment = rt.texture;
@@ -137,7 +139,7 @@ export class PostFX {
   /** 패스 순서: 장면 → GTAO → 블룸 → 출력(톤 매핑) → 색 보정 → SMAA → 틸트시프트 → 비네트 */
   _order() {
     const C = this.composer, pr = C._pixelRatio || 1;
-    C.passes = [this.renderPass, this.gtao, this.bloom, this.output, this.grade, this.smaa, this.tiltH, this.tiltV, this.vignette].filter(Boolean);
+    C.passes = [this.renderPass, this.gtao, this.bloom, this.output, this.grade, this.story, this.smaa, this.tiltH, this.tiltV, this.vignette].filter(Boolean);
     for (const p of C.passes) p.setSize?.(C._width * pr, C._height * pr); // addPass 와 같이 크기 맞춤
   }
 
@@ -146,6 +148,7 @@ export class PostFX {
     this.composer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio()); // 모든 패스(GTAO 포함)를 기기 픽셀 크기로 맞춤 — GTAO 만 CSS 크기로 다시 줄이지 않음
     if (this.tiltH) { this.tiltH.uniforms.h.value = 1.6 / w; this.tiltV.uniforms.v.value = 1.6 / h; }
+    if (this.story) { const pr = this.renderer.getPixelRatio(); this.story.uniforms.res.value.set(w * pr, h * pr); }
   }
 
   /** 컴포저에 넣은 패스 전부 해제 (SMAA 렌더 타깃·셰이더 패스·출력 패스 포함). 환경맵은 다음 PostFX 가 다시 씀 */

@@ -51,7 +51,6 @@
 #start-btn:disabled { filter: grayscale(0.5) brightness(1.05); opacity: 0.75; }
 #start-btn:not(:disabled) { animation: startpulse 1.8s ease-in-out infinite; }
 @keyframes startpulse { 50% { transform: scale(1.03); box-shadow: 0 6px 0 var(--teal-d), 0 12px 26px rgba(30, 110, 100, 0.45); } }
-.pixel-link { color: var(--brown); font-weight: 700; text-decoration: none; border-bottom: 2px dotted var(--panel-edge); }
 .hint.keys { color: var(--brown); margin: 6px 0 0; }
 
 /* 마을 친구들 (boot.js 가 2D 초상화로 채움) */

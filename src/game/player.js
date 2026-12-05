@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Unico } from './unico.js';
+import { LABEL_SCALE } from './label.js';
+import { storyLookWanted } from './story_look.js';
 import { DEADZONE, RUN_ON, runBand } from './input.js';
 
 // 걷기·달리기 속도(m/s, 속도 배율 전). 짧은 다리라 걷기는 종종걸음, 달리기는 발이 공중에 뜨는 뜀박질 (unico.js bipedGait)
@@ -42,7 +44,7 @@ export function arriveSpeed(rem) {
 export class Player {
   constructor(assets, world, name) {
     this.name = name;
-    this.unico = new Unico(assets, { name: `⭐ ${name} (나)`, labelColor: '#ffffff', labelBg: 'rgba(36,157,146,0.95)', rig: 'biped' });
+    this.unico = new Unico(assets, { name: `⭐ ${name} (나)`, labelColor: '#ffffff', labelBg: 'rgba(36,157,146,0.95)', labelScale: LABEL_SCALE.hero, rig: 'biped' });
     this.unico.labelAlways = true;
     this.world = world;
     this.group = this.unico.group;
@@ -54,12 +56,25 @@ export class Player {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.035;
     this.ring.renderOrder = 4;
-    this.group.add(this.ring);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), new THREE.MeshBasicMaterial({ color: 0xfac03e }));
+    // 링·화살표는 한 묶음: 컷신 동안 통째로 숨김 (화살표 자체의 보임은 다른 코드가 따로 켜고 끔)
+    this.marks = new THREE.Group();
+    this.group.add(this.marks);
+    this.marks.add(this.ring);
+    if (storyLookWanted()) {
+      // 시험 동화풍 색감(?look=story)은 쨍한 색을 눌러 금색 링이 흐려짐 → 미리 진한 금색 + 갈색 먹선 테두리로 또렷하게
+      this.ring.material.color.setHex(0xf29a00);
+      this.ring.material.opacity = 1;
+      for (const [a, b] of [[0.72, 0.78], [0.95, 1.01]]) {
+        const edge = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: 0x6e4214, transparent: true, opacity: 0.85, depthWrite: false }));
+        edge.renderOrder = 4;
+        this.ring.add(edge);
+      }
+    }
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), new THREE.MeshBasicMaterial({ color: storyLookWanted() ? 0xf29a00 : 0xfac03e }));
     arrow.rotation.x = Math.PI;
     arrow.position.y = 3.0;
     this.arrow = arrow;
-    this.group.add(arrow);
+    this.marks.add(arrow);
     this.markT = 0;
     this.group.position.set(0, 0, 9);
     this.velocity = new THREE.Vector3();
@@ -179,6 +194,7 @@ export class Player {
     const pulse = 1 + Math.sin(this.markT * 3) * 0.06;
     this.ring.scale.set(pulse, pulse, 1);
     this.ring.visible = !this.unico.riding;
+    if (this.marks) this.marks.visible = !this._holds?.has('cine'); // 컷신은 영화처럼: 게임용 표시 없이
     this.arrow.position.y = (this.unico.riding ? 2.8 : 3.0) + Math.abs(Math.sin(this.markT * 3)) * 0.12;
     this.arrow.rotation.y += dt * 2;
   }

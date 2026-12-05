@@ -104,3 +104,42 @@ test('같은 콘텐츠만 계속하지 않음: 최근에 논 일을 많이 했�
   // 불청객은 최근 기록과 상관없이 바로
   assert.equal(chooseTask(base({ extra: [{ kind: 'spot', type: 'shoo', key: 's', x: 9, z: 0 }], plots, recent: Array(8).fill('shoo') })).key, 's');
 });
+
+// 이야기 목표 먼저 (2026-12-05 품질 검토 1순위②: 목표가 '첫 밭 갈기'인데 과일 흔들기·사료·여물통부터 하고 코인 250→34)
+test('이야기 목표가 밭 갈기 → 더 가까운 과일 흔들기·사료 주기·여물통보다 밭 갈기 먼저', () => {
+  const plots = [{ i: 0, x: 20, z: 0, type: 'till' }];
+  const animals = [{ id: 1, x: 3, z: 0, type: 'feed' }];
+  const extra = [{ type: 'shake', key: 'tree:0', x: 2, z: 0 }, { type: 'trough', key: 'trough', x: 4, z: 0 }];
+  const t = chooseTask(base({ plots, animals, extra, feed: 5, goal: 'till' }));
+  assert.equal(t?.type, 'till', `고른 일: ${t?.type}`);
+});
+
+test('이야기 목표가 없으면 예전 순서 그대로 (가까운 과일 흔들기)', () => {
+  const plots = [{ i: 0, x: 20, z: 0, type: 'till' }];
+  const extra = [{ type: 'shake', key: 'tree:0', x: 2, z: 0 }];
+  assert.equal(chooseTask(base({ plots, extra })).type, 'shake');
+});
+
+test('이야기 목표가 팔기 → 팔 것이 있으면 가방이 덜 찼어도 장터 먼저', () => {
+  const plots = [{ i: 0, x: 2, z: 0, type: 'water' }];
+  const t = chooseTask(base({ plots, sellCount: 3, goal: 'sell' }));
+  assert.equal(t?.kind, 'market', `고른 일: ${t?.type}`);
+  assert.equal(chooseTask(base({ plots, sellCount: 0, goal: 'sell' })).type, 'water'); // 팔 것이 없으면 다른 일
+});
+
+test('1장(첫 농사) 동안 장보기 → 사료·볍씨는 사지 않고 씨앗은 빈 밭 수만큼', () => {
+  const s = { money: 250, level: 1, seedsOwned: 0, plotsFree: 4, feed: 0, hungry: 6, riceFree: 2, riceSeeds: 0 };
+  const tut = shopList({ ...s, tutorial: true });
+  assert.equal(tut.feed, 0, `사료 ${tut.feed}개`);
+  assert.equal(tut.rice, 0, `볍씨 ${tut.rice}개`);
+  assert.equal(tut.seeds?.n, 4, `씨앗 ${tut.seeds?.n}개`);
+  const later = shopList(s);
+  assert.ok(later.feed > 0, `1장 뒤에는 사료도 삼: ${later.feed}개`);
+});
+
+test('이야기 목표가 씨앗 심기인데 갈아 둔 밭이 없음 → 사료 주기보다 밭 갈기 먼저 (심기 전 단계)', () => {
+  const plots = [{ i: 0, x: 15, z: 0, type: 'till' }, { i: 1, x: 16, z: 0, type: 'water' }];
+  const animals = [{ id: 1, x: 2, z: 0, type: 'feed' }];
+  const t = chooseTask(base({ plots, animals, feed: 5, goal: 'plant' }));
+  assert.equal(t?.type, 'till', `고른 일: ${t?.type}`);
+});

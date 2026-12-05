@@ -52,9 +52,12 @@ const isDone = (q, x) => (q.progress[x.id] || 0) >= x.goal;
  */
 export function pickTracked(q, { pinned = null, peersOnline = false } = {}) {
   if (pinned && BY_ID[pinned] && !q.claimed[pinned]) return BY_ID[pinned];
-  // 받을 보상: 장 순서대로
-  for (const c of CHAPTERS) for (const id of c.ids) { const x = BY_ID[id]; if (x && !q.claimed[id] && isDone(q, x)) return x; }
   const cur = currentChapter(q);
+  // 받을 보상: 장 순서대로. 1장(튜토리얼) 동안은 1장 것만 — 첫 수확의 대왕 당근·첫 판매의 천 코인이 목표를 빼앗지 않게 (12-04 처음 5분 점검). 창에서는 그대로 받을 수 있음
+  for (const c of CHAPTERS) {
+    if (cur?.n === 1 && c.n > 1) break;
+    for (const id of c.ids) { const x = BY_ID[id]; if (x && !q.claimed[id] && isDone(q, x)) return x; }
+  }
   const ok = (id) => BY_ID[id] && !q.claimed[id] && !QMETA[id].wait && (!QMETA[id].peers || peersOnline);
   if (cur) {
     for (const c of CHAPTERS) {

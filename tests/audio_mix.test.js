@@ -353,3 +353,14 @@ test('효과음 조리법은 Math.random 대신 a.rng 를 씀 (같은 씨앗이�
   const body = src.slice(src.indexOf('  tone('));
   assert.equal((body.match(/Math\.random/g) || []).length, 0);
 });
+
+test('대화 소리: Audio.has 로 tap·blip 이 있다고 알려 대화창이 click 대신 제 소리를 냄 (없는 이름은 false)', () => {
+  // 준비
+  const a = make();
+  // 확인
+  assert.equal(typeof a.has, 'function', 'has() 가 없으면 dialogue.js named() 가 늘 click 으로 떨어짐');
+  assert.equal(a.has('tap'), true);
+  assert.equal(a.has('blip'), true);
+  assert.equal(a.has('quest'), true);
+  assert.equal(a.has('없는소리'), false);
+});

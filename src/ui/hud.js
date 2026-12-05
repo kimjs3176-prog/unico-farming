@@ -17,7 +17,7 @@ export const LV_CHEER_AT = 500, LV_CARD_AFTER = 1400;
 /** 끊긴 뒤 이만큼 다시 붙지 못하면 알림 */
 export const NET_LOST_MS = 2500;
 /** 코인 날리기: 한 번에 날리는 개수(높음/낮음 품질), 동시에 떠 있는 코인 상한, 하나씩 떠나는 간격(ms), 날아가는 시간(ms), 안전하게 다 풀어 주는 시간(ms) */
-export const COIN_MAX = 8, COIN_MAX_LOW = 4, COIN_LIVE_CAP = 16, COIN_STAGGER = 45, COIN_FLIGHT = 600, COIN_SAFETY = 1300;
+export const COIN_MAX = 8, COIN_MAX_LOW = 4, COIN_LIVE_CAP = 16, COIN_STAGGER = 45, COIN_FLIGHT = 450, COIN_SAFETY = 1300;
 /** 날릴 코인 개수: 15코인마다 하나, 1개 ~ 상한 */
 export const coinCount = (amount, low) => Math.max(1, Math.min(low ? COIN_MAX_LOW : COIN_MAX, Math.ceil(amount / 15)));
 /** amount 를 n 개로 나눔 (합이 정확히 amount, 앞쪽이 1 많음) */

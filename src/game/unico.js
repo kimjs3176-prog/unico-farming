@@ -2,7 +2,7 @@ import { fetchModel } from './fetch_gz.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeLabel } from './label.js';
+import { makeLabel, EMOTE_QUIET, LABEL_SCALE } from './label.js';
 import { enhanceMaterial } from './surface.js';
 import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
 import { costumeShape } from './unico_costume.js';
@@ -118,11 +118,12 @@ const OFFICIAL = { body: 0xffffff, snout: 0xf7e1ec, mane: 0x30b6aa, maneD: 0x249
  * @param opts.yieldTo 나중 받기용: 받은 뒤·풀기 전·색 만들기 전에 기다릴 함수 (한가할 때) → 풀기·색 만들기가 한 프레임에 몰리지 않게
  * @param opts.data 미리 시작한 받기 (Promise<ArrayBuffer>) — 여러 파일을 나란히 받고 풀기만 차례로 할 때
  */
-export async function loadUnicoMesh(url, key = 'quad', { yieldTo = null, data = null } = {}) {
+export async function loadUnicoMesh(url, key = 'quad', { yieldTo = null, data = null, transform = null } = {}) {
   const ab = await (data ?? fetchModel(url)); // 배포 빌드는 미리 눌러 둔 .gz 를 받아 풂
   await unicoDecoderReady;
   if (yieldTo) await yieldTo();
   const r = parseUnicoBin(ab);
+  if (transform) transform(r); // 미리보기 시험 스타일 (story_style.js) — 게임은 쓰지 않음
   // 주민 종: bin 의 meta(뼈대·얼굴/옷 기준점)로 리그 등록 (원본·LOD 중 먼저 온 것). 나중 것은 같은 뼈대·모양인지 확인
   if (r.meta) {
     const base = key.replace(/_lod$/, ''), R = RIGS[base];
@@ -160,7 +161,7 @@ function skinGeometry(rig, pal, ao = false) {
     const src = S.geometry, g = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
     g.setIndex(src.index);
-    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: ao })); // 종만 가짜 AO·또렷한 경계 (유니콘은 그대로)
+    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: true, occlusion: S.occlusion })); // 가짜 AO 는 종만, 또렷한 경계는 모두 (12-04 리뷰: 유니코만 갈기 경계가 흐려 젤리처럼 보이고 주민과 그림체가 갈림)
     g.boundingSphere = src.boundingSphere.clone();
     S.byPalette.set(key, g);
   }
@@ -236,8 +237,8 @@ function buildTemplate(rig = 'quad') {
   const head = [], nose = [];
   for (const sx of [-1, 1]) {
     // 콧구멍: 주둥이 앞쪽 위 (입 메시에 함께 담음 — 머리 묶음에서 검은 재질 그룹이 빠져 그리기 1번 줄어듦)
-    const no = FACE ? onFrom(SN, V(sx * 0.32, 0.38, 1), 0.008) : onFace(V(sx * 0.17, -0.25, 0.95), 0.012);
-    nose.push(sph(0.024, { s: [1, 0.75, 0.55], q: outward(no.n), p: no.p.toArray() }, 10));
+    const no = FACE ? onFrom(SN, V(sx * 0.36, 0.34, 1), 0.008) : onFace(V(sx * 0.17, -0.25, 0.95), 0.012);
+    nose.push(sph(FACE ? 0.03 : 0.024, { s: FACE ? [1.1, 0.8, 0.5] : [1, 0.75, 0.55], q: outward(no.n), p: no.p.toArray() }, 10)); // 두 발: 콧구멍을 조금 크고 넓게 (12-04)
     // 볼: 주둥이 양옆 머리 표면
     const ch = onFace(FACE ? V(sx * FACE.cheek[0], FACE.cheek[1], FACE.cheek[2]) : V(sx * 0.75, -0.2, 0.62), 0.01);
     head.push([sph(0.09, { s: [1, 0.72, 0.28], q: outward(ch.n), p: ch.p.toArray() }, 16), C.pink()]);
@@ -674,6 +675,15 @@ function openMouthGeo(mouthAt, quad, nose, smile) {
   };
 }
 
+/** 주민 눈·볼터치를 얼굴 앞쪽(+z)으로 돌리는 각 (12-04 자연스러움 리뷰) */
+const EYE_FRONT = 6 * Math.PI / 180, CHEEK_FRONT = 10 * Math.PI / 180;
+/** 법선 n 을 +z 쪽으로 ang 만큼 돌림 (이미 거의 +z 면 그대로) */
+function toFront(n, ang) {
+  const ax = V(n.y, -n.x, 0); // n × z
+  if (ax.lengthSq() < 1e-6) return n.clone();
+  return n.clone().applyAxisAngle(ax.normalize(), ang).normalize();
+}
+
 function buildSpeciesTemplate(rig, sp) {
   const M = RIGS[rig].meta, A = M.anchors, L = M.lines, F = sp.face, pal = sp.palette;
   const v = (a) => V(a[0], a[1], a[2]);
@@ -692,7 +702,8 @@ function buildSpeciesTemplate(rig, sp) {
     face.push([cone(F.nose.r, 0.025, { s: [1, 1, 0.55], r: [Math.PI, 0, 0], p: at(A.nose, 0.004).toArray() }, 3), F.nose.color, 0.5]);
   }
   for (const pl of L.Y || []) face.push([tube(pl.map(v), F.mouth.r), F.mouth.color]);
-  if (F.cheek) for (const [s] of SIDE) { const a = A['cheek' + s]; if (a) face.push([sph(F.cheek.r, { s: [1, 0.72, 0.28], q: outward(v(a.n)), p: at(a, -0.01).toArray() }, 12), mixHex(F.cheek.color, pal[SLOTS[a.s]], 1 - F.cheek.a), 0.8]); }
+  // 볼터치: 얇게(두께 0.28 → 0.16) 묻어 표면 위로 약 0.002 만, 앞쪽으로 10° (12-04 리뷰: 옆에서 윤곽 위에 붙은 두꺼운 분홍 스티커) — 굽은 머리에 가장자리가 스며듦
+  if (F.cheek) for (const [s] of SIDE) { const a = A['cheek' + s]; if (a) { const n = toFront(v(a.n), CHEEK_FRONT); face.push([sph(F.cheek.r, { s: [1, 0.72, 0.16], q: outward(n), p: v(a.p).addScaledVector(n, -0.012).toArray() }, 14), mixHex(F.cheek.color, pal[SLOTS[a.s]], 1 - F.cheek.a), 0.8]); } }
   if (F.lids) for (const pl of L.lids || []) face.push([tube(pl.map(v), F.lids.r), F.lids.color]);
   if (F.crinkle) for (const pl of L.crinkle || []) face.push([tube(pl.map(v), F.crinkle.r), F.crinkle.color]);
   if (F.brows?.kind === 'flat') for (const [s] of SIDE) { const a = A['brow' + s]; face.push([sph(1, { s: [F.brows.r, 0.015, 0.012], q: outward(v(a.n)), p: at(a, 0.002).toArray() }, 10), F.brows.color, 0.8]); }
@@ -725,15 +736,16 @@ function buildSpeciesTemplate(rig, sp) {
   const eyes = [], happy = [];
   const eyeY = (A.eyeL.p[1] + A.eyeR.p[1]) / 2;
   for (const [s, sx] of SIDE) {
-    const a = A['eye' + s], n = v(a.n), f = frame(n), E = F.eye, r = E.r;
-    const c = at(a, -0.016);
+    // 12-04 자연스러움 리뷰: 옆에서 눈알이 얼굴 윤곽 밖으로 0.02 튀어나와 스티커처럼 → 앞쪽으로 6° 돌리고 0.008 더 묻음
+    const a = A['eye' + s], n = toFront(v(a.n), EYE_FRONT), f = frame(n), E = F.eye, r = E.r;
+    const c = v(a.p).addScaledVector(n, -0.024 - (F.eyeSink || 0));
     const q = new THREE.Quaternion().setFromAxisAngle(f.n, sx * (E.tilt || 0)).multiply(outward(n));
     eyes.push([sph(r, { s: E.s, q, p: c.toArray() }, 14), C.eye()]);
     let front = r * E.s[2]; // 눈 묶음의 맨 앞 (반짝임을 이 앞에)
     if (F.iris) {
       // 고양이: 호박색 홍채를 눈 앞면보다 0.004 앞으로 (검은 눈은 가는 테두리만), 그 앞에 세로 동공
       const ir = F.irisR, iz = ir * F.irisZ, at0 = front - iz + 0.004;
-      eyes.push([sph(ir, { s: [0.95, 1.05, F.irisZ], q, p: c.clone().addScaledVector(f.n, at0).toArray() }, 16), C.iris()]);
+      eyes.push([sph(ir, { s: [0.95, 1.05, F.irisZ], q, p: c.clone().addScaledVector(f.n, at0).toArray() }, 16), F.irisColor ?? C.iris()]);
       const P2 = F.pupil, pz = P2.r * P2.s[2], ap = at0 + iz + 0.004 - pz;
       eyes.push([sph(P2.r, { s: P2.s, q, p: c.clone().addScaledVector(f.n, ap).toArray() }, 12), C.eye()]);
       front = ap + pz;
@@ -778,7 +790,7 @@ function buildSpeciesTemplate(rig, sp) {
     }
   }
   if (wear.goggles) {
-    const a = A.forehead, n = v(a.n), f = frame(n), c0 = at(a, 0.025);
+    const a = A.forehead, n = v(a.n), f = frame(n), c0 = at(a, 0.008); // 이마에 붙게 (0.025 는 옆에서 떠 보였음, 12-04)
     for (const sx of [-1, 1]) {
       const p = c0.clone().addScaledVector(f.r, sx * 0.095);
       hw.push([torus(0.085, 0.018, { q: outward(n), p: p.toArray() }, TWO_PI, 18, 6), 0x3a3f45, HARD]);
@@ -792,7 +804,9 @@ function buildSpeciesTemplate(rig, sp) {
   if (wear.kerchief) {
     // 머릿수건 (얇은 천): 정수리~뒤통수만 덮는 낮은 덮개(위 0.4π) — 앞 단은 이마 위라 눈썹과 단 사이로 털이 보임.
     // 귀 자리는 천을 머리 속으로 눌러 구멍 (귀가 천을 뚫고 다 보이게), 뒤로 목덜미까지 늘어진 삼각 자락 + 오른쪽 뒤 매듭
-    const KR = [hr[0] + 0.015, hr[1] + 0.015, hr[2] + 0.015], KC = V(0, 0.06, -0.04), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25, 0, 0));
+    // 12-04 자연스러움 리뷰: 덮개 중심이 머리보다 0.07 위·0.05 뒤라 단이 머리에서 0.03 떠 딱딱한 그릇·투구처럼 보임
+    // → 머리 타원과 같은 중심, 반지름 +0.006 (천 두께만큼), 뒤로 0.25 → 0.15 rad 만 기울임
+    const KR = [hr[0] + 0.006, hr[1] + 0.006, hr[2] + 0.006], KC = V(...M.head.c), kq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, 0));
     const TH = 0.4 * Math.PI;
     const onDome = (th, ph, off = 0) => { // th: 꼭대기에서 내려온 각, ph: 방위(0 = 정면, + = 캐릭터 오른쪽 +x)
       const d = V(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
@@ -800,51 +814,38 @@ function buildSpeciesTemplate(rig, sp) {
       p.addScaledVector(n, off).applyQuaternion(kq).add(KC); n.applyQuaternion(kq);
       return { p, n };
     };
-    const dome = xf(new THREE.SphereGeometry(1, 30, 12, 0, TWO_PI, 0, TH), { s: KR, q: kq, p: KC.toArray() });
-    // 귀 구멍: 귀 뼈(귀 판 가운데) 0.14m 안의 천을 바깥 법선 반대로 최대 6cm 눌러 넣음 (가장자리는 부드럽게)
+    const dome = xf(new THREE.SphereGeometry(1, 48, 20, 0, TWO_PI, 0, TH), { s: KR, q: kq, p: KC.toArray() }); // 머리에 붙어 귀 구멍 가장자리가 머리와 만나는 선이 보이므로 촘촘히 (30×12 → 48×20)
+    // 귀: 천이 머리에 붙어 있으므로 귀가 천을 그대로 뚫고 나옴 (예전처럼 천을 6cm 눌러 구멍을 내면, 천이 머리 메시 속으로 들어가 만나는 선이 톱니로 보였음 — 12-04)
+    // 귀 근처(귀 뼈 0.15m 안)는 잔꽃 점만 뺌
     const ears = M.bones.filter((b) => b[0] === 'earL' || b[0] === 'earR').map((b) => V(...b[2]));
-    const P = dome.attributes.position, Nn = dome.attributes.normal, pv = V(0, 0, 0), nv = V(0, 0, 0);
     const holed = (p) => Math.max(0, ...ears.map((e) => 1 - THREE.MathUtils.smoothstep(p.distanceTo(e), 0.09, 0.15)));
-    for (let i = 0; i < P.count; i++) {
-      pv.fromBufferAttribute(P, i); nv.fromBufferAttribute(Nn, i);
-      const k = holed(pv);
-      if (k > 0) { pv.addScaledVector(nv, -0.06 * k); P.setXYZ(i, pv.x, pv.y, pv.z); }
-    }
-    dome.computeVertexNormals();
     hw.push([dome, wear.kerchief, CLOTH]);
-    // 단: 천 색 그대로 가는 말림 (굵은 테는 딱딱한 모자처럼 보여서 뺌) — 귀 구멍 자리는 건너뜀
+    // 단 말림은 뺌 (12-04 2차 리뷰: 머리에 붙은 덮개 끝의 테가 그릇 입술처럼 보임) — 매듭 가운데 색으로만 씀
     const hemC = mixHex(wear.kerchief, 0x8a6a40, 0.12);
-    let run = [];
-    const flush = () => { if (run.length > 2) hw.push([tube(run, 0.008), hemC, CLOTH]); run = []; };
-    for (let i = 0; i <= 28; i++) { const d = onDome(TH, (i / 28) * TWO_PI, 0.002); if (holed(d.p) > 0.05) flush(); else run.push(d.p); }
-    flush();
-    // 잔꽃 무늬: 작고 연한 점 (버섯 갓처럼 보이지 않게), 귀 구멍 근처는 빼고
+    // 잔꽃 무늬: 고르게 촘촘한 점은 소쿠리 구멍처럼 보임 (2차 리뷰) → 수를 반으로, 크기 두 배, 줄마다 엇갈리게
     const dot = mixHex(sp.kerchiefDot ?? 0xe86a7a, wear.kerchief, 0.3);
-    for (const [th, n0, cnt] of [[0.12, 0, 3], [0.23, 0.3, 6], [0.33, 0, 9]]) for (let i = 0; i < cnt; i++) {
+    for (const [th, n0, cnt] of [[0.14, 0.4, 2], [0.3, 0.1, 5]]) for (let i = 0; i < cnt; i++) {
       const d = onDome(th * Math.PI, n0 + (i / cnt) * TWO_PI, 0.002);
       if (holed(d.p) > 0) continue;
-      hw.push([sph(0.016, { s: [1, 1, 0.25], q: outward(d.n), p: d.p.toArray() }, 6), dot, CLOTH]);
+      hw.push([sph(0.03, { s: [1, 1, 0.18], q: outward(d.n), p: d.p.toArray() }, 8), dot, CLOTH]);
     }
     // 뒤 자락: 뒤 단에서 목덜미까지 늘어진 납작한 삼각 (r 0.12, 길이 0.18)
-    const bk = onDome(TH, Math.PI, -0.004), down = V(0, -1, -0.32).normalize();
-    hw.push([cone(0.12, 0.18, { s: [1, 1, 0.22], q: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), down), p: bk.p.clone().addScaledVector(down, 0.075).addScaledVector(bk.n, 0.006).toArray() }, 3), wear.kerchief, CLOTH]);
+    const bk = onDome(TH, Math.PI, -0.004), down = V(0, -1, -0.12).normalize();
+    hw.push([cone(0.11, 0.16, { s: [1, 1, 0.1], q: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), down), p: bk.p.clone().addScaledVector(down, 0.065).addScaledVector(bk.n, -0.012).toArray() }, 3), wear.kerchief, CLOTH]); // 납작하게 뒤통수에 붙임 (12-04)
     // 매듭: 오른쪽 뒤 단 (귀 뒤 — 옆·¾ 에서 보임) + 짧은 두 가닥
     const kd = onDome(TH, 2.05, 0.006), kp = kd.p, kn = kd.n, f = frame(kn);
     for (const s2 of [-1, 1]) hw.push([sph(0.05, { s: [1.25, 0.8, 0.5], q: outward(kn), p: kp.clone().addScaledVector(f.r, s2 * 0.042).addScaledVector(kn, 0.012).toArray() }, 10), wear.kerchief, CLOTH]);
     hw.push([sph(0.026, { q: outward(kn), p: kp.clone().addScaledVector(kn, 0.02).toArray() }, 8), hemC, CLOTH]);
     for (const s2 of [-1, 1]) {
       const dir = V(0, -1, 0).addScaledVector(f.r, s2 * 0.45).normalize();
-      hw.push([cone(0.035, 0.09, { s: [1, 1, 0.35], q: new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir), p: kp.clone().addScaledVector(kn, 0.012).addScaledVector(dir, 0.06).toArray() }, 3), wear.kerchief, CLOTH]);
+      hw.push([cone(0.03, 0.08, { s: [1, 1, 0.45], q: new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), dir), p: kp.clone().addScaledVector(kn, 0.008).addScaledVector(dir, 0.055).toArray() }, 8), wear.kerchief, CLOTH]); // 둥근 천 끈 (세모 3면은 깨진 사기 조각처럼 보였음, 12-04 리뷰)
     }
   }
   if (wear.glasses) {
-    const P2 = SIDE.map(([s, sx]) => { const a = A['eye' + s], n = v(a.n); return { sx, n, f: frame(n), p: v(a.p).addScaledVector(n, 0.035) }; });
+    const P2 = SIDE.map(([s, sx]) => { const a = A['eye' + s], n = v(a.n); return { sx, n, f: frame(n), p: v(a.p).addScaledVector(n, 0.022) }; }); // 얼굴에서 0.035 → 0.022 (2차 리뷰: 테가 얼굴 앞에 떠 보임)
     for (const g of P2) {
       hw.push([torus(0.085, 0.011, { q: outward(g.n), p: g.p.toArray() }, TWO_PI, 20, 6), wear.glasses, HARD]);
-      const rim = g.p.clone().addScaledVector(g.f.r, g.sx * 0.085);
-      // 안경다리: 머리 타원 옆면에 붙어 귀 쪽으로 (밖으로 떠 보이지 않게)
-      const side = (y, z) => { const c = M.head.c, k = 1 - ((y - c[1]) / hr[1]) ** 2 - ((z - c[2]) / hr[2]) ** 2; return V(g.sx * (c[0] + hr[0] * Math.sqrt(Math.max(0, k)) + 0.012), y, z); };
-      hw.push([tube([rim, side(g.p.y + 0.02, g.p.z - 0.1), side(g.p.y + 0.025, -0.06)], 0.008), wear.glasses, HARD]);
+      // 안경다리는 없음 (12-04 리뷰 두 번: 머리 타원을 따라가도, 짧게 꺾어 넣어도 볼 살 옆에서 노란 점·토막으로 떠 보임 → 치비 안경처럼 테만)
     }
     hw.push([seg(P2[0].p.clone().addScaledVector(P2[0].f.r, 0.085), P2[1].p.clone().addScaledVector(P2[1].f.r, -0.085), 0.009, 6), wear.glasses, HARD]);
   }
@@ -853,7 +854,7 @@ function buildSpeciesTemplate(rig, sp) {
     const base = v(A.crown.p).add(V(0, -0.03, -0.14));
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0));
     const place = (g) => { g.applyQuaternion(q); g.translate(base.x, base.y, base.z); return g; };
-    hw.push([place(cyl(0.4, 0.4, 0.03, {}, 36)), 0xe8c872, CLOTH]);
+    hw.push([place(cyl(0.34, 0.34, 0.03, {}, 36)), 0xe8c872, CLOTH]); // 챙 0.40 → 0.34: 귀를 가로지르지 않게 (12-04 리뷰)
     hw.push([place(cyl(0.22, 0.245, 0.18, { p: [0, 0.09, 0] }, 30)), 0xe8c872, CLOTH]);
     hw.push([place(torus(0.247, 0.024, { r: [Math.PI / 2, 0, 0], p: [0, 0.035, 0] }, TWO_PI, 30, 6)), wear.strawhat, CLOTH]);
   }
@@ -867,9 +868,10 @@ function buildSpeciesTemplate(rig, sp) {
     bw.push([bandGeo(pts, ns, 0.055, 0.022, true), wear.scarf, CLOTH]);
     // 매듭 삼각 두 장 (큰 것 + 0.4rad 돌린 작은 것): 턱받이 위쪽에 겹쳐 묶은 손수건처럼
     const fr = pts[0], n = V(fr.x, 0, fr.z).normalize();
-    const kp = fr.clone().addScaledVector(n, 0.03).add(V(0.05, -0.14, 0));
-    bw.push([cone(0.13, 0.22, { s: [1, 1, 0.45], r: [Math.PI + 0.2, 0, 0.15], p: kp.toArray() }, 3), wear.scarf, CLOTH]);
-    bw.push([cone(0.09, 0.16, { s: [1, 1, 0.4], r: [Math.PI + 0.12, 0, 0.55], p: kp.clone().add(V(0.06, 0.02, -0.012)).toArray() }, 3), mixHex(wear.scarf, 0x000000, 0.12), CLOTH]);
+    // 12-04 리뷰: 가슴에서 지느러미처럼 떠 보여서 — 조금 작고 납작하게, 가슴에 붙임 (앞으로 0.03 → 0.012, 두께 0.45 → 0.22)
+    const kp = fr.clone().addScaledVector(n, 0.012).add(V(0.05, -0.13, 0));
+    bw.push([cone(0.115, 0.2, { s: [1, 1, 0.22], r: [Math.PI + 0.26, 0, 0.15], p: kp.toArray() }, 3), wear.scarf, CLOTH]);
+    bw.push([cone(0.08, 0.14, { s: [1, 1, 0.2], r: [Math.PI + 0.2, 0, 0.55], p: kp.clone().add(V(0.06, 0.02, 0.004)).toArray() }, 3), mixHex(wear.scarf, 0x000000, 0.12), CLOTH]);
     broochAt = [fr.clone().addScaledVector(n, 0.04).add(V(0.03, -0.05, 0)), n];
   }
   if (wear.belt && M.rings.waist) {
@@ -939,7 +941,9 @@ const GAITS = {
 // ---- 두 발 유니콘 걸음 (주인공·접속자): 디딘 발이 땅에 붙어 미끄러지지 않는 걷기/달리기 ----
 /** 달리다 멈출 때 제동 자세 길이(초) */
 const SKID = 0.3;
-export const GAIT = { walkBeta: 0.5, runBeta: 0.36, runA: 0.8, cadMin: 1.5, cadMax: 3.8, maxSin: 0.95, runFrom: 2.6, runTo: 3.6 };
+/** 출발 예비 동작 길이(초): 웅크림 약 0.07초 + 밀고 나감 */
+const LAUNCH = 0.22;
+export const GAIT = { walkBeta: 0.5, runBeta: 0.32, runA: 0.85, cadMin: 1.5, cadMax: 3.8, maxSin: 0.95, runFrom: 2.6, runTo: 3.6 };
 const smooth01 = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** 달리기 섞임 0..1 (걸러 낸 속도 기준): 2.6m/s 아래는 걷기, 3.6m/s 위는 달리기 */
 export const runBlend = (v) => smooth01(GAIT.runFrom, GAIT.runTo, v);
@@ -952,7 +956,7 @@ export const runBlend = (v) => smooth01(GAIT.runFrom, GAIT.runTo, v);
  */
 export function bipedGait(v, L, r = 0) {
   const beta = GAIT.walkBeta + (GAIT.runBeta - GAIT.walkBeta) * r;
-  const A0 = (0.42 + 0.3 * Math.min(1, v / 4.6)) * (1 - r) + GAIT.runA * r;
+  const A0 = (0.56 + 0.2 * Math.min(1, v / 4.6)) * (1 - r) + GAIT.runA * r; // 12-04: 보폭을 키워 짧은 다리가 덜 종종거리게 (걷기 1.9m/s 2.87→2.47회/초)
   let A = A0, cad = (v * beta) / (2 * L * Math.sin(A0));
   if (!(cad >= GAIT.cadMin && cad <= GAIT.cadMax)) {
     cad = Math.min(GAIT.cadMax, Math.max(GAIT.cadMin, cad || 0));
@@ -1143,7 +1147,8 @@ export class Unico {
    * @param assets (사용 안 함, 호환용)
    * @param opts.name 이름표, opts.outfit { hat: 'straw'|'helmet'|null, goggles, scarf: 'red'|'green'|'blue'|null, sprout }
    */
-  constructor(assets, { name = '', labelColor = '#fff', labelBg, outfit = {}, palette = 'official', rig = 'quad', species = null } = {}) {
+  constructor(assets, { name = '', labelColor = '#fff', labelBg, labelScale = LABEL_SCALE.npc, outfit = {}, palette = 'official', rig = 'quad', species = null } = {}) {
+    this.labelScale = labelScale; // 이름표 크기 (LABEL_SCALE: 주민·다른 플레이어 npc, 나 hero)
     // 주민 동물 종 (species.js): 메시를 하나도 못 받았으면 예전 유니콘 주민으로 대체 — 게임은 멈추지 않음
     let sp = species ? SPECIES[species] || null : null;
     if (sp && !SKINS['v_' + sp.id] && !SKINS['v_' + sp.id + '_lod']) { console.warn('주민 종 메시가 없어 유니콘으로 대체:', species); sp = null; }
@@ -1348,7 +1353,7 @@ export class Unico {
 
   setName(name, color = '#fff', bg) {
     if (this.label) { this.group.remove(this.label); this.label.userData.dispose(); }
-    this.label = makeLabel(name, bg ? { color, bg } : { color });
+    this.label = makeLabel(name, bg ? { color, bg, scale: this.labelScale } : { color, scale: this.labelScale });
     this.label.position.y = this.labelY;
     this.group.add(this.label);
   }
@@ -1785,7 +1790,7 @@ export class Unico {
     const mane = this.maneBones;
     for (let i = 0; i < mane.length; i++) {
       const st = sp.mane[i];
-      const tx = clamp(lag * 0.6 + bounce * 0.5 + Math.sin(ph * 2) * 0.05 * w, -0.35, 0.35);
+      const tx = clamp(lag * 0.6 + bounce * 0.8 + Math.sin(ph * 2 - 0.9 - i * 0.6) * (0.05 + 0.08 * (this.runBlend || 0)) * w, -0.4, 0.4); // 달리면 크게, 뒤쪽 갈기일수록 늦게
       const tz = clamp(-turn * 0.35 - bodyRoll * 0.8 + Math.sin(this.t * 1.1 + i) * 0.03, -0.35, 0.35);
       spring(st, 'x', 'vx', tx, 140, 9, steps, h);
       spring(st, 'z', 'vz', tz, 130, 9, steps, h);
@@ -1830,7 +1835,7 @@ export class Unico {
       }
       // 카메라 바로 앞(3m 안)에서는 이름표·감정 아이콘이 화면을 가리지 않게 흐리게
       const near = THREE.MathUtils.clamp((d - 1.8) / 1.6, 0, 1);
-      if (this.emote) this.emote.visible = near > 0.3;
+      if (this.emote) this.emote.visible = near > 0.3 && !EMOTE_QUIET.on;
       if (this.bubble && this.bubbleFar) this.bubble.visible = d < this.bubbleFar;
       if (this.label && !this.labelAlways) {
       // 주민 동물 이름표는 내 캐릭터 곁에서만 (7m 안, 11m 에서 사라짐 — 줌을 멀리 빼도 옆 주민은 보임), 다른 접속자·유니콘 주민은 예전처럼 카메라에서 22m
@@ -1918,8 +1923,10 @@ export class Unico {
       const stL = uL < g.beta, stR = uR < g.beta;
       // 몸 높이: 디딘 다리가 기운 만큼 내려 발을 땅에 붙임 (달리면 절반만 → 덜 출렁, 발끝이 살짝 뜸)
       // 두 발이 다 뜬 순간(달리기)은 작게 떠오름
-      let drop = LEG_LEN * (1 - Math.cos(stL ? thL : stR ? thR : A * w)) * (1 - 0.5 * r), fly = 0;
-      if (!stL && !stR) fly = Math.sin(Math.PI * THREE.MathUtils.clamp(((uL % 0.5) - g.beta) / (0.5 - g.beta), 0, 1)) * 0.025 * r * w;
+      // 디딘 다리는 최대 STANCE_K 배까지 늘려 몸이 덜 내려가게 (무릎이 없는 짧은 다리 — 보폭을 키워도 걷기가 출렁이지 않게)
+      const thS = stL ? thL : stR ? thR : A * w, STANCE_K = 1.04;
+      let drop = Math.max(0, LEG_LEN - LEG_LEN * Math.cos(thS) * STANCE_K) * (1 - 0.5 * r), fly = 0;
+      if (!stL && !stR) fly = Math.sin(Math.PI * THREE.MathUtils.clamp(((uL % 0.5) - g.beta) / (0.5 - g.beta), 0, 1)) * 0.07 * r * w; // 달리기: 두 발이 뜬 순간 크게 (걷기와 확실히 다르게)
       bob = -drop + fly;
       const [Ll, Rl] = legs;
       Ll.rotation.set(thL, 0, 0); Rl.rotation.set(thR, 0, 0);
@@ -1927,11 +1934,14 @@ export class Unico {
       const hip = LEG_LEN - drop + fly, clr = (0.025 + 0.025 * r) * w;
       const swing = (th, uu) => THREE.MathUtils.clamp((hip - clr * Math.sin(Math.PI * (uu - g.beta) / (1 - g.beta))) / (LEG_LEN * Math.cos(th)), 0.72, 1);
       const own = this.action || this.swimming || this.riding; // 동작·수영·탑승이 다리를 정함
-      Ll.scale.y = stL || own ? 1 : swing(thL, uL);
-      Rl.scale.y = stR || own ? 1 : swing(thR, uR);
+      const stance = (th) => THREE.MathUtils.clamp((LEG_LEN - drop) / (LEG_LEN * Math.cos(th)), 1, STANCE_K); // 디딘 발이 땅에 닿게 늘림
+      Ll.scale.y = own ? 1 : stL ? stance(thL) : swing(thL, uL);
+      Rl.scale.y = own ? 1 : stR ? stance(thR) : swing(thR, uR);
+      // 달리기 착지: 몸을 잠깐 찌그러뜨림 (아래 bodySY)
+      if (walking && r > 0.5 && (stepL || stepR)) this._squash = 0.07;
       // 팔: 반대쪽 다리와 함께 흔들기, 달리면 크게 펌프하고 옆으로 벌림
       const [AL, AR] = arms;
-      const armK = (0.55 + 0.4 * sp01) * (1 - r) + 1.1 * r, asw = Math.sin(ph) * A * w, open = (0.14 + 0.05 * sp01 + 0.3 * r) * w;
+      const armK = (0.55 + 0.4 * sp01) * (1 - r) + 1.1 * r, asw = Math.sin(ph) * A * w, open = (0.14 + 0.05 * sp01 + 0.06 * r + 0.14 * r * Math.abs(Math.sin(ph))) * w; // 12-04: 달리기 팔 안쪽 각 0.49 고정 → 0.2 + 흔들림 끝에서 바깥으로 (팔이 배 앞에 숨지 않게)
       AL.rotation.set(-asw * armK, 0, -open); AR.rotation.set(asw * armK, 0, open);
       if (w < 0.5) { const br = Math.sin(this.t * 2.1) * 0.04; AL.rotation.z -= br; AR.rotation.z += br; }
       // 발 먼지: 발이 땅에 닿는 순간, 그 발 자리에서 (세 번째 값 = 달리기 섞임). 두 발짝에 한 번만 — 달리기 걸음이 빨라도 먼지 수는 예전보다 적게
@@ -1997,6 +2007,7 @@ export class Unico {
     // 몸: 빠를수록 앞으로 기울고, 디딘 발 쪽으로 살짝 기우뚱. 머리는 몸의 흔들림을 반쯤 상쇄(시선 안정)
     let bodyY = BODY_Y + bob, bodyPitch = Math.sin(ph * 2) * 0.025 * w + (bp ? (0.04 + 0.06 * sp01) * w : 0), bodyRoll = bp ? Math.sin(ph) * 0.045 * w * G.roll : 0;
     let headPitch = -Math.sin(ph * 2) * 0.02 * w - (bp ? 0.04 * sp01 * w : 0), headRoll = -bodyRoll * 0.5 * (G.steady ?? 1);
+    if (hero) headPitch += Math.sin(ph * 2 - 1.2) * 0.07 * r * w; // 달리기: 머리가 몸보다 늦게 끄덕 (따라오는 움직임)
     const breath = Math.sin(this.t * 2.1 * (G.breathF ?? 1)) * 0.012 * (G.breathA ?? 1) * (1 - w); // 숨쉬기: 가슴이 살짝 오르내림
     bodyY += breath;
     // 달리기 자세: 몸을 앞으로 숙이고 고개는 들어 시선 유지, 좌우 기우뚱은 줄임
@@ -2011,7 +2022,7 @@ export class Unico {
       if (sp.rest === 'backhand') { bodyPitch += 0.07; headPitch -= 0.05; }
       if (this._wagA) bodyRoll += 0.02 * Math.sin(this._wagPh) * (this._wagA / 0.45);
       if (this._squash > 0) { this._squash -= dt; bodySY = 0.94; }
-    }
+    } else if (hero && this._squash > 0) { this._squash -= dt; bodySY = 0.93; }
     // 돌 때 안쪽으로 살짝 기울기 (빠를수록 크게) — 자전거 타듯 몸이 회전을 따라감
     if (!this.swimming && !this.riding) bodyRoll += THREE.MathUtils.clamp(-this._turn * 0.028 * (0.3 + sp01), -0.11, 0.11) * w;
     // 가속하면 앞으로, 감속하면 뒤로 살짝 (속도 변화를 부드럽게 걸러서)
@@ -2024,10 +2035,21 @@ export class Unico {
     const reversed = walking && Math.abs(wrap(this.facing - (this._facingPrev ?? this.facing))) > 2;
     if (ranHard && ((this._wasWalking && !walking) || reversed)) { this._skid = SKID; this._skidAt = this.t; this._skidPuff = 2; this._settle = 0; }
     else if (this._wasWalking && !walking && !(this._skid > 0)) this._settle = 0.38;
+    // 출발 예비 동작 (12-04, 애니메이션 12원칙 '예비 동작'): 0.25초 넘게 서 있다가 걷기 시작하면
+    //  처음 0.07초 살짝 웅크렸다가(몸 낮춤·찌그러짐) 앞으로 밀고 나감. 위치는 첫 프레임부터 움직이므로 입력 반응은 늦지 않음
+    if (hero && walking && !this._wasWalking && (this._standT ?? 9) > 0.25 && !this.action && !this.swimming && !this.riding) this._launch = LAUNCH;
+    this._standT = walking ? 0 : (this._standT ?? 9) + dt;
     this._wasWalking = walking;
     this._rPrev = r;
     this._facingPrev = this.facing;
     if (this._settle > 0) { this._settle = Math.max(0, this._settle - dt); const k = 1 - this._settle / 0.38; bodyY -= Math.sin(k * Math.PI) * 0.035 * (bp ? 1 : 0.6); bodyPitch -= Math.sin(k * Math.PI) * 0.03; }
+    if (this._launch > 0) {
+      this._launch = Math.max(0, this._launch - dt);
+      const k = 1 - this._launch / LAUNCH; // 0 → 1
+      const crouch = k < 0.32 ? Math.sin(Math.PI * k / 0.32) : 0, push = k > 0.2 ? Math.sin(Math.PI * (k - 0.2) / 0.8) : 0;
+      bodyY -= 0.045 * crouch; bodySY = Math.min(bodySY, 1 - 0.07 * crouch);
+      bodyPitch += 0.04 * crouch + 0.11 * push; headPitch -= 0.06 * push; // 몸이 앞으로 나갈 때 머리는 살짝 뒤처짐
+    }
     let skidK = 0;
     if (this._skid > 0) {
       this._skid = Math.max(0, this._skid - dt);
@@ -2145,7 +2167,13 @@ export class Unico {
           headRoll = 0.3; headYaw = 0.25; headPitch = -0.15;
           if (bp) AR.rotation.set(-1.9, 0, -0.5);
           break;
-        case 'water': case 'tablet': case 'lab': // 두 손을 앞으로 (물뿌리개·태블릿)
+        case 'water': { // 물뿌리개: 0.1초 들어 올렸다가(예비 동작) 앞으로 기울여 붓기 (12-04)
+          const up = Math.min(1, a / 0.1), pour = a < 0.1 ? 0 : Math.min(1, (a - 0.1) / 0.12);
+          headPitch = 0.45 + 0.1 * pour + Math.sin(a * 8) * 0.06 * pour;
+          if (bp) { const ax = -1.0 - 0.3 * up * (1 - pour) + 0.2 * pour + Math.sin(a * 8) * 0.08 * pour; AL.rotation.set(ax, 0, 0.25); AR.rotation.set(ax, 0, -0.25); }
+          break;
+        }
+        case 'tablet': case 'lab': // 두 손을 앞으로 (태블릿)
           headPitch = 0.45 + Math.sin(a * 8) * 0.08;
           if (bp) { AL.rotation.set(-1.0, 0, 0.25); AR.rotation.set(-1.0 + Math.sin(a * 8) * 0.1, 0, -0.25); }
           break;
@@ -2166,7 +2194,8 @@ export class Unico {
         }
         case 'plant': { // 쪼그려 앉아 씨앗 넣고 토닥토닥
           const pat = Math.max(0, Math.sin(a * 11)) * 0.18;
-          bodyY -= 0.12; bodyPitch = 0.42; headPitch = 0.42;
+          const sq = Math.min(1, a / 0.1); // 0.1초에 걸쳐 쪼그려 앉음 (뚝 내려앉지 않게)
+          bodyY -= 0.12 * sq; bodyPitch = 0.42 * sq; headPitch = 0.42 * sq;
           if (bp) { AR.rotation.set(-0.55 + pat, 0, -0.08); AL.rotation.set(-0.5 - pat * 0.5, 0, 0.08); legs[0].rotation.x = 0.4; legs[1].rotation.x = -0.4; }
           else headPitch = 0.6 + pat;
           break;
@@ -2206,6 +2235,7 @@ export class Unico {
           const ax = -0.9 - back * 1.9 * (1 - thr) + thr * 0.05;
           bodyPitch = -0.14 * back * (1 - thr) + 0.14 * thr; headPitch = -0.2 * (1 - thr) + 0.12 * thr;
           if (bp) { AR.rotation.set(ax, 0, 0.15); AL.rotation.set(-0.9, 0, -0.2); legs[0].rotation.x = 0.25; legs[1].rotation.x = -0.2; }
+          if (a >= 0.32 && this._hitCyc !== -5 && this._hitCyc !== -3) { this._hitCyc = -5; this.onHit?.('castStart'); } // 던지기 시작 (휙 소리 자리)
           if (thr >= 1 && this._hitCyc !== -3) { this._hitCyc = -3; this.onHit?.('cast'); }
           break;
         }
@@ -2416,7 +2446,7 @@ export class Unico {
     else if (this._eyeAt) { this.eyesG.position.x = this._eyeAt.x + this._eyeYaw * 0.15; this.eyesHappy.position.x = this.eyesG.position.x; } // 유니코 눈 묶음은 눈 자리 기준 → 살짝 옆으로
     this.bodyG.position.y = bodyY;
     this.bodyG.rotation.set(bodyPitch, 0, bodyRoll);
-    if (sp) this.bodyG.scale.y = bodySY;
+    if (sp || hero) this.bodyG.scale.set(hero ? 1 + (1 - bodySY) * 0.6 : 1, bodySY, hero ? 1 + (1 - bodySY) * 0.6 : 1); // 찌그러질 때 옆으로 불룩 (부피 유지)
     this.headG.rotation.set(headPitch, headYaw, headRoll);
     this._secondary(dt, speed, w, ph, bodyY, bodyRoll, tailBase, bodyPitch, headPitch);
     // ---- 자세 전환 보간: 감정표현·탑승 상태가 바뀌면 0.3초 동안 이전 자세에서 새 자세로 이어 줌 ----

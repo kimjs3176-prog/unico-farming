@@ -150,6 +150,8 @@ const ITEM_ARC = 0.3;       // 흙 → 머리 위
 const ITEM_HOLD = 0.4;      // 머리 위에서 보여 주기
 const TUG = 0.15;           // 뽑기 전 포기가 쭉 늘어나는 시간
 const LEAVE = 0.25;         // 뽑힌 뒤 포기가 줄어들어 사라지는 시간
+/** 물 준 흙이 다 젖기까지(초), 작물이 물을 머금고 출렁하는 때(초) — 물방울이 닿는 0.2초 무렵 */
+const WET_FADE = 0.25, WET_POP = 0.2;
 const CHAIN = new Set(['till', 'weed', 'plant', 'water', 'fert', 'harvest']);
 const easeOutBack = (k) => { const c = 1.70158; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
 
@@ -220,7 +222,7 @@ export class FarmView {
     // 물 준 흙은 어둡게
     t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = o.material.clone(); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
     // 물 준 흙은 어둡게, 퇴비 준 흙은 검붉은 기름진 흙
-    t.plot.traverse((o) => { if (o.isMesh) { o.material.color.copy(o.userData.base).multiplyScalar(p.water > 0 ? 0.7 : 1); if (p.fert) o.material.color.multiply(FERT_TINT); } });
+    this._tintPlot(i, p.water > 0 ? (t.wetFade != null ? 1 - 0.3 * Math.min(1, t.wetFade / WET_FADE) : 0.7) : 1);
     const stage = this.sim.stage(i);
     const key = p.crop ? `${p.crop}_${stage}` : '';
     if (key !== t.cropKey) {
@@ -419,6 +421,8 @@ export class FarmView {
     g.world.scene.add(it.m);
     g.fx.burst(t.x, 0.3, t.z, 0x7a5636, 8); // 뽑는 순간은 흙만 튐 (별·축하는 머리 위에 닿을 때)
     g.audio.play('dig', 0.6);
+    g.juice?.feedback?.(1, it.from); // 쑥 뽑히는 손맛: 화면 살짝 밀림 + 0.035초 멈칫 (12-04 손맛 점검)
+    g.juice?.haptic?.(8);
     // 이름표·화살표가 수확물을 가리지 않게 잠깐 숨김 (원래 보이던 것만 나중에 되돌림)
     it.hid = [u.label, g.player.arrow].filter((o) => o?.visible);
     for (const o of it.hid) o.visible = false;
@@ -430,17 +434,29 @@ export class FarmView {
     const special = r.stars === 3 || r.giant;
     g.audio.play(harvestSound(r));
     g.juice?.haptic?.(15);
-    g.fx.burst(head.x, head.y, head.z, special ? 0xffd75a : 0xfff3a0, special ? 14 : 6);
+    g.fx.burst(head.x, head.y, head.z, 0xffd75a, special ? 14 : 10); // 모든 등급 금빛 별 (익은 작물 반짝임과 구별)
+    // 머리 위에 닿는 순간 번쩍 들기 (전엔 0.28초 늦게) + 결과 알림도 이때 (누르자마자 뜨면 무엇이 나올지 미리 알려 버림)
+    const u = g.player.unico;
+    if (!it.lifted && !g.home?.inside && (u.action === 'pull' || !u.action)) { it.lifted = true; u.playAction('lift', 0.6); }
+    this._toastItem(it);
     if (r.giant) { g.juice.shake(0.25); g.fx.burst(head.x, head.y, head.z, 0xfff3a0, 26); }
     if (special) g.juice.pop(g.player.group, 0.2);
     // 별은 수확물 위에서 천천히 떠오르기만 (가방으로는 작물만, 수확물을 가리지 않게)
     if (r.stars > 1) g.fx.pop(head.x, head.z, '⭐'.repeat(r.stars), { y: head.y + 1.05, vy: 0.35 });
   }
 
+  /** 수확 결과 알림 (한 번만) */
+  _toastItem(it) {
+    if (!it.msg) return;
+    this.game.ui.toast(it.msg);
+    it.msg = null;
+  }
+
   _endItem() {
     const it = this.item, g = this.game;
     if (!it) return;
     this.item = null;
+    this._toastItem(it); // 머리 위까지 못 가고 끝나도 알림은 꼭
     const u = g.player.unico;
     if (u.onHit === it.hit) u.onHit = null;
     const pos = it.m ? it.m.position.clone() : it.from.clone();
@@ -508,7 +524,7 @@ export class FarmView {
     if (r.stars === 3) g.onEvent('star3');
     const stars = '⭐'.repeat(r.stars);
     const grade = r.stars === 3 ? '특상품' : r.stars === 2 ? '상품' : '보통';
-    g.ui.toast(`${r.giant ? '🎉 대왕 ' : ''}${C.emoji} ${C.name} ×${r.amount} 수확! ${stars} ${grade}${r.regrow ? ` · 🌱 다시 열려요 (남은 ${r.left + 1}번)` : ''}`);
+    it.msg = `${r.giant ? '🎉 대왕 ' : ''}${C.emoji} ${C.name} ×${r.amount} 수확! ${stars} ${grade}${r.regrow ? ` · 🌱 다시 열려요 (남은 ${r.left + 1}번)` : ''}`; // 머리 위에 닿을 때 알림 (_apex)
     if (r.stars === 1 && !grace && !g.flags.qualityTip) {
       g.flags.qualityTip = true;
       const tip = '💡 물이 마르지 않게, 잡초 없이, 퇴비까지 주면 ⭐⭐⭐ 특상품이 나와요 (수확량 +1, 물을 안 주면 -1)';
@@ -531,9 +547,30 @@ export class FarmView {
     if (best >= 0) this.interact(best, type);
   }
 
+  /** 흙 색: k 배 밝기(물 준 흙 0.7), 퇴비 준 흙은 검붉게 */
+  _tintPlot(i, k) {
+    const t = this.tiles[i], fert = this.sim.plots[i].fert;
+    t.plot.traverse((o) => { if (o.isMesh && o.userData.base) { o.material.color.copy(o.userData.base).multiplyScalar(k); if (fert) o.material.color.multiply(FERT_TINT); } });
+  }
+
+  /** 물 준 흙이 물방울이 닿는 동안 서서히 젖음 + 작물이 물을 머금고 살짝 출렁 */
+  _animateWet(dt) {
+    for (let i = 0; i < this.tiles.length; i++) {
+      const t = this.tiles[i];
+      if (t.wetFade == null) continue;
+      const before = t.wetFade;
+      t.wetFade += dt;
+      if (before < WET_POP && t.wetFade >= WET_POP && t.crop) this.game.juice?.pop?.(t.crop, 0.12, 0.3);
+      if (this.sim.plots[i].water <= 0) { t.wetFade = null; continue; }
+      this._tintPlot(i, 1 - 0.3 * Math.min(1, t.wetFade / WET_FADE));
+      if (t.wetFade >= WET_FADE && t.wetFade >= WET_POP) t.wetFade = null;
+    }
+  }
+
   update(dt, playerPos) {
     this._animateCrops(dt);
     this._animateItem(dt);
+    this._animateWet(dt);
     this.sim.weedChance = this.grace ? 0 : 1 / 160;
     if (this.job) {
       const inp = this.game.input;
@@ -566,6 +603,7 @@ export class FarmView {
       const act = this.sim.actionFor(best, hasSeed, eco.count('compost') > 0);
       if (!act) return null;
       const label = act.type === 'plant' ? this.plantLabel() : act.label;
+      if (act.type === 'wait') return { d: bd, label, key: 'wait' }; // 자라는 중: 할 일이 없으니 E 키도 안 보임 (목장의 기다리기와 같게)
       return { d: bd, label, key: act.type, onInteract: () => this.interact(best, act.type) };
     }
     return null;
@@ -610,7 +648,7 @@ export class FarmView {
       }
     }
     else if (type === 'need_seed') g.ui.toast('씨앗이 없어요. 장터에서 씨앗을 구매하세요 🛒', { sfx: 'deny' });
-    else if (type === 'water') { this.sim.water(i); g.onEvent('water'); g.audio.play('water'); this.face(i); g.player.unico.playAction('water', 1.4); g.fx.sprinkle(this.tiles[i].x, this.tiles[i].z); }
+    else if (type === 'water') { this.tiles[i].wetFade = 0; this.sim.water(i); g.onEvent('water'); g.audio.play('water'); this.face(i); g.player.unico.playAction('water', 1.4); g.fx.sprinkle(this.tiles[i].x, this.tiles[i].z); }
     else if (type === 'harvest') this.harvest(i);
   }
 }

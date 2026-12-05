@@ -115,7 +115,7 @@ export const SPECIES = {
     face: {
       // 호박색은 눈 안에: 검은 눈(가는 테두리) 앞에 호박색 홍채 원판, 그 앞에 세로로 긴 검은 동공, 맨 앞 반짝임 (초상화와 같은 고양이 눈)
       eye: { r: 0.08, s: [0.92, 1.05, 0.5], tilt: 0.1, shine: [0.024, 0.011], hl3: false, open: 0.85 },
-      iris: 0xc9a33a, irisR: 0.068, irisZ: 0.3, pupil: { r: 0.045, s: [0.62, 1, 0.3] }, happy: EYE,
+      iris: 0xc9a33a, irisR: 0.068, irisZ: 0.3, eyeSink: 0.014, /* 12-04 2차 리뷰: 호박색 눈이 옆 윤곽 밖으로 */ pupil: { r: 0.045, s: [0.62, 1, 0.3] }, happy: EYE,
       nose: { kind: 'tri', r: 0.03, color: 0xf09aa8 },
       mouth: { r: 0.007, color: LINE }, cheek: { r: 0.075, color: 0xf7a1b5, a: 0.5 },
       whiskers: { kind: 'line', color: 0xf3f3f3, r: 0.0045, len: 0.17 },

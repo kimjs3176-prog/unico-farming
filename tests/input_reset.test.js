@@ -33,3 +33,23 @@ test('입력: reset 으로 눌린 것 모두 정리, 조이스틱 손가락을 �
   assert.equal(I.clicks.length, 0);
   assert.equal(I.interact(), false);
 });
+
+test('창이 열려 게임 입력이 꺼져도 → 창 키(Esc·I·Q)는 읽힘, 이동·E 는 막힘', () => {
+  // 준비: 창을 열면 ui.openPanel 이 input.enabled = false
+  const I = new Input({ addEventListener() {}, setPointerCapture() {} });
+  I.enabled = false;
+  for (const k of ['Escape', 'KeyI', 'KeyQ', 'KeyE']) { I.pressed.add(k); I.keys.add(k); }
+  // 확인
+  for (const k of ['Escape', 'KeyI', 'KeyQ']) assert.equal(I.uiPressed(k), true, k);
+  assert.equal(I.justPressed('KeyE'), false, '창 뒤에서 E 상호작용 없음');
+  assert.equal(I.interact(), false);
+});
+
+test('main.js: 창 닫기 키(Esc·I·Q)는 uiPressed 로 읽음 (justPressed 는 창이 열리면 늘 false)', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const k of ['Escape', 'KeyI', 'KeyQ']) {
+    assert.ok(src.includes(`input.uiPressed('${k}')`), k);
+    assert.ok(!src.includes(`input.justPressed('${k}')`), k);
+  }
+});

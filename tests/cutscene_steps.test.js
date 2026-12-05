@@ -9,7 +9,7 @@ globalThis.document ??= { createElement: el, getElementById: el, body: el() };
 globalThis.innerHeight ??= 800;
 const { introSteps, koatSteps, farmShot } = await import('../src/game/story_scenes.js');
 const { lakeIntroSteps } = await import('../src/game/view/lake_view.js');
-const { faceShot, posOf, faceY, liftFor, guessBoxTop, hudFrac, screenShare, bodyR, LISTENER_MAX } = await import('../src/game/cutscene.js');
+const { faceShot, posOf, faceY, liftFor, guessBoxTop, hudFrac, screenShare, bodyR, LISTENER_MAX, nearTall, NEAR_CLEAR } = await import('../src/game/cutscene.js');
 const { SPECIES } = await import('../src/game/species.js');
 const { LAYOUT } = await import('../src/game/world.js');
 const { fovFor } = await import('../src/game/camera.js');
@@ -82,6 +82,33 @@ for (const [name, make] of Object.entries(CASES)) for (const [an, { aspect, h }]
     // 첫 줄·마지막 줄·선물(present) 줄은 얼굴이 보여야 함
     const must = [lines[0], lines.at(-1), ...lines.filter((l) => l.emote === 'present')];
     for (const l of must) assert.ok(l.inWin, `보여야 함: ${l.text} → (${l.x}, ${l.y})`);
+  });
+}
+
+/** 첫 인사 두 사람 구도: 두 얼굴이 화면 가로 1/3·2/3 선(NDC ±1/3) 둘레 이 안에 (가로 화면), 세로 화면은 몸 폭 여유를 둔 이 안에 */
+const TWO_SHOT_X = { '가로 16:10': [0.15, 0.55], '세로 9:19.5': [0.1, 0.7] };
+/** 두 사람 구도에서 나(듣는 쪽)는 온몸이 보이되 화면 가로 이 비율을 넘지 않음 (어깨 너머 구도의 LISTENER_MAX 대신) */
+const TWO_SHOT_SHARE_MAX = 0.35;
+for (const [an, { aspect, h }] of Object.entries(ASPECTS)) {
+  test(`인트로 첫 인사 · ${an}: 안내 강아지와 내 얼굴이 둘 다 화면 안 양쪽 1/3 선 둘레 (내 캐릭터가 화면 끝에 잘리지 않음)`, () => {
+    // 준비: 첫 얼굴 구도까지 카메라를 돌림
+    const g = mockGame(aspect), steps = introSteps(g), i = steps.findIndex((s) => s.face);
+    let cam = null;
+    for (const s of steps.slice(0, i)) if (s.cam) cam = viewCam(s.cam[0], s.cam[1], aspect, 0);
+    // 실행
+    const f = faceShot(steps[i], cam.position, fovFor(aspect), aspect, null, {});
+    const view = viewCam(f.pos, f.look, aspect, liftFor(guessBoxTop(aspect), hudFrac(h)));
+    const at = (u) => { const p = posOf(u); return new THREE.Vector3(p.x, faceY(u), p.z).project(view); };
+    const guide = at(steps[i].face), me = at(g.player.unico);
+    // 확인
+    const [lo, hi] = TWO_SHOT_X[an];
+    for (const [who, v] of [['안내 강아지', guide], ['나', me]]) {
+      assert.ok(Math.abs(v.x) >= lo && Math.abs(v.x) <= hi, `${who} 얼굴 x ${v.x.toFixed(2)} (|x| ${lo}~${hi})`);
+      assert.ok(v.y >= -0.15 && v.y <= 0.75, `${who} 얼굴 y ${v.y.toFixed(2)} (대화창 위)`);
+    }
+    assert.ok(Math.sign(guide.x) !== Math.sign(me.x), `양쪽에 하나씩: 안내 강아지 ${guide.x.toFixed(2)}, 나 ${me.x.toFixed(2)}`);
+    const share = screenShare(f.pos, f.look, posOf(g.player.unico), faceY(g.player.unico), bodyR(g.player.unico), fovFor(aspect), aspect);
+    assert.ok(share <= TWO_SHOT_SHARE_MAX, `나의 화면 가로 비율 ${share.toFixed(2)} (최대 ${TWO_SHOT_SHARE_MAX})`);
   });
 }
 
@@ -163,6 +190,11 @@ for (const [an, { aspect, h }] of Object.entries(ASPECTS)) {
     for (const s of steps) {
       if (s.cam) { cam = { x: s.cam[0][0], z: s.cam[0][2] }; continue; }
       if (!s.face || !s.with || posOf(s.face) === g.pet.e.m.position) continue;
+      if (s.two) { // 첫 인사 두 사람 구도는 듣는 쪽도 온몸 — 따로 시험 (TWO_SHOT_*)
+        prev = faceShot(s, cam, fovFor(aspect), aspect, null, { prev });
+        cam = { x: prev.pos[0], z: prev.pos[2] };
+        continue;
+      }
       const f = (prev = faceShot(s, cam, fovFor(aspect), aspect, null, { prev }));
       const m = frameOf(f, s, aspect, h);
       assert.ok(m.share < 0.25, `듣는 쪽 비율 ${m.share.toFixed(2)}`);
@@ -230,4 +262,24 @@ test('반려견 이름 카드 구도: 낮은 카메라(0.6m)·반려견은 카�
     const toCam = Math.atan2(f.pos[0] - far, f.pos[2] - 9.5);
     assert.ok(Math.abs(Math.atan2(Math.sin(f.yaw - toCam), Math.cos(f.yaw - toCam))) < 1e-6, '카메라를 똑바로');
   }
+});
+
+test('얼굴 구도: 기본 카메라 자리 곁(1.5m 안)에 나무가 있으면 그 나무에서 떨어진 자리로', () => {
+  // 준비: 나무 없이 고른 자리 바로 옆에 키 큰 나무를 둠
+  const sp = unico(0, 0, 'cat'), me = unico(3, 0);
+  const step = { face: sp, with: me, two: true };
+  const free = faceShot(step, { x: 0, z: 8 }, 45, 1.6, null, {});
+  const fx = free.look[0] - free.pos[0], fz = free.look[2] - free.pos[2], fl = Math.hypot(fx, fz);
+  const tree = { x: free.pos[0] + (fx / fl) * 1.2, z: free.pos[2] + (fz / fl) * 1.2, hx: 0.4, hz: 0.4, h: 4 }; // 카메라 바로 앞 1.2m
+  // 실행
+  const f = faceShot(step, { x: 0, z: 8 }, 45, 1.6, null, { near: nearTall([tree]) });
+  // 확인: 새 자리에서는 그 나무가 카메라 앞 NEAR_CLEAR 안에 걸리지 않음
+  assert.equal(nearTall([tree])(f.pos, f.look), false, `새 카메라 (${f.pos.map((v) => v.toFixed(1))}) 앞 ${NEAR_CLEAR}m 안에 나무`);
+  assert.ok(Math.hypot(f.pos[0] - free.pos[0], f.pos[2] - free.pos[2]) > 0.5, '다른 자리로 옮김');
+  assert.equal(nearTall([tree])(free.pos, free.look), true, '시험 나무가 원래 자리 앞에 걸림');
+  assert.equal(nearTall([{ ...tree, h: 0.8 }])(free.pos, free.look), false, '낮은 물체(울타리·화분)는 피하지 않음');
+  const behind = { ...tree, x: free.pos[0] - (fx / fl) * 1.2, z: free.pos[2] - (fz / fl) * 1.2 };
+  assert.equal(nearTall([behind])(free.pos, free.look), false, '카메라 뒤 나무는 화면에 안 나오므로 피하지 않음');
+  const around = { ...tree, x: free.pos[0] + 0.3, z: free.pos[2], hx: 1.5, hz: 1.5 };
+  assert.equal(nearTall([around])(free.pos, free.look), true, '카메라가 나무 갓 안에 들어가면 피함');
 });

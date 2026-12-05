@@ -132,13 +132,13 @@ test('날씨 창·행동 메뉴·카메라 단추: 이모지 대신 자체 아�
   assert.doesNotMatch(ab, /🎥|👒/);
 });
 
-test('제목 화면: 기능 칩·주사위·도트 판·조작법이 이모지 대신 #t- 아이콘, 빌드가 그 그림을 넣음', async () => {
+test('제목 화면: 기능 칩·주사위·조작법이 이모지 대신 #t- 아이콘, 빌드가 그 그림을 넣음', async () => {
   const { titleIconsSvg, TITLE_ICONS } = await import('../vite.config.js');
   const html = read('index.html');
   const card = html.slice(html.indexOf('<div class="loading-card">'), html.indexOf('<div class="title-friends"'));
   assert.doesNotMatch(card, EMOJI_RE);
   const used = [...card.matchAll(/href="#t-([\w-]+)"/g)].map((m) => m[1]);
-  assert.equal(used.length, 7);
+  assert.equal(used.length, 6);
   for (const n of used) assert.ok(TITLE_ICONS.includes(n), n);
   assert.match(html, /<!--title-icons-->/);
   // 넣는 그림: id 가 게임 묶음(#i-)과 겹치지 않고, 원본과 같은 그림

@@ -3,8 +3,9 @@
  * 리틀엔디언, 헤더 80바이트 + 구역(각 4바이트 정렬):
  *   0 u32 magic 'UNC2' · 4 u16 version 1 · 6 u16 posBits 14 · 8 u32 nVerts · 12 u32 nIdx · 16 u32 step(µm)
  *   20 f32×3 bboxMin · 32 f32×3 bboxMax · 44 u32×6 구역 바이트 수 [pos, nrm, skin, slot, idx, meta]
- *   68 u32 shapeHash · 72 u32 flags(bit0 lod, bit1 meta) · 76 u32 0
- * 구역: pos Uint16×4(14비트) / nrm 8면체 Int8×4 / skin Uint8×8 [i0..i3, w0..w3](합 255) / slot Uint8×8 / idx 코덱 v1 / meta JSON
+ *   68 u32 shapeHash · 72 u32 flags(bit0 lod, bit1 meta, bit2 occlusion) · 76 u32 0
+ * 구역: pos Uint16×4(14비트) / nrm 8면체 Int8×4 / skin Uint8×8 [i0..i3, w0..w3](합 255) / slot Uint8×8 [슬롯 0..4, 가림, 0, 0] / idx 코덱 v1 / meta JSON
+ *   가림(flags bit2): Blender 로 구운 주변 가림 AO ×255 (255 = 트인 곳) — scripts/lib/ao_bake.mjs
  * 주의: 정점 스트림은 반드시 코덱 v0 (encodeVertexBufferLevel(…, 2, 0)) — 기본 encodeVertexBuffer(v1)는 three r182 디코더가 못 읽음
  */
 import { MeshoptEncoder } from 'meshoptimizer';
@@ -19,9 +20,10 @@ const vbuf = (u8, n, stride) => MeshoptEncoder.encodeVertexBufferLevel(u8, n, st
 /**
  * @param o.geometry position(Float32×3), normal(Float32 또는 Int8 정규화), skinIndex, skinWeight(Float32 또는 Uint8 정규화), index
  * @param o.slotWeights Float32Array(n*5, 합 1) 또는 Uint8Array(n*5, 합 ≈255)
+ * @param o.occlusion Float32Array(n, 0..1) 주변 가림 (없으면 null)
  * @returns Uint8Array (같은 입력 → 같은 바이트)
  */
-export function encodeUNC2({ geometry: g, slotWeights, step = 0, shapeHash = 0, lod = false, meta = null }) {
+export function encodeUNC2({ geometry: g, slotWeights, step = 0, shapeHash = 0, lod = false, meta = null, occlusion = null }) {
   const n0 = g.attributes.position.count;
   const P = g.attributes.position.array, Na = g.attributes.normal, SI = g.attributes.skinIndex.array, SWa = g.attributes.skinWeight;
   const N = Na.array, SW = SWa.array;
@@ -47,6 +49,7 @@ export function encodeUNC2({ geometry: g, slotWeights, step = 0, shapeHash = 0, 
     w[0] += 255 - (w[0] + w[1] + w[2] + w[3]);
     for (let k = 0; k < 4; k++) { sk[j * 8 + k] = w[k] ? SI[i * 4 + k] : 0; sk[j * 8 + 4 + k] = w[k]; }
     for (let s = 0; s < 5; s++) sl[j * 8 + s] = slotU8 ? slotWeights[i * 5 + s] : Math.round(slotWeights[i * 5 + s] * 255);
+    if (occlusion) sl[j * 8 + 5] = Math.round(Math.min(1, Math.max(0, occlusion[i])) * 255);
   }
   const metaBytes = meta ? new TextEncoder().encode(JSON.stringify(meta)) : new Uint8Array(0);
   const streams = [
@@ -69,7 +72,7 @@ export function encodeUNC2({ geometry: g, slotWeights, step = 0, shapeHash = 0, 
   let o = HEADER;
   streams.forEach((s, k) => { dv.setUint32(44 + k * 4, s.length, true); out.set(s, o); o += (s.length + 3) & ~3; });
   dv.setUint32(68, shapeHash >>> 0, true);
-  dv.setUint32(72, (lod ? 1 : 0) | (meta ? 2 : 0), true);
+  dv.setUint32(72, (lod ? 1 : 0) | (meta ? 2 : 0) | (occlusion ? 4 : 0), true);
   dv.setUint32(76, 0, true);
   return out;
 }

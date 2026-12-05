@@ -201,6 +201,8 @@ export class Input {
 
   isDown(code) { return this.enabled && this.keys.has(code); }
   justPressed(code) { return this.enabled && this.pressed.has(code); }
+  /** 창을 여닫는 키(Esc·I·Q): 창이 열려 게임 입력이 꺼져(enabled=false) 있어도 읽음 */
+  uiPressed(code) { return this.pressed.has(code); }
 
   /** 걷기 키(Shift)를 누르고 있나 — 키보드는 늘 끝까지 기울인 것과 같아 기본은 달리기, Shift 를 누르는 동안 걷기 */
   walkHeld() { return this.isDown('ShiftLeft') || this.isDown('ShiftRight'); }
