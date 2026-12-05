@@ -147,7 +147,7 @@ export async function askFarmImport(code) {
 
 /** 부팅 오류 코드 → 로딩 카드 문구 */
 export const BOOT_ERR = {
-  'E-GL': { text: '이 기기에서는 3D 화면을 켤 수 없어요', sub: '브라우저를 최신으로 바꾸면 3D로 즐길 수 있어요. 지금은 도트(2.5D) 버전으로 바로 놀 수 있어요.' },
+  'E-GL': { text: '이 기기에서는 3D 화면을 켤 수 없어요', sub: '브라우저를 최신으로 바꾸거나 다른 기기에서 열어 주세요. 그래픽 가속(하드웨어 가속)을 켜면 될 때도 있어요.' },
   'E-NET': { text: '농장을 불러오지 못했어요', sub: '인터넷 연결을 확인해 주세요. 연결되면 자동으로 다시 시도해요.', subOnline: '연결이 불안정해 받다가 멈췄어요. 잠시 뒤 다시 시도해 주세요.' },
   'E-BOOT': { text: '농장을 여는 중에 문제가 생겼어요', sub: '다시 시도하면 대부분 해결돼요. 농장 기록은 그대로예요.' },
   'E-START': { text: '농장을 만드는 중에 문제가 생겼어요', sub: '다시 시도하면 대부분 해결돼요. 농장 기록은 그대로예요.' },
@@ -165,11 +165,11 @@ export function isLocalHost(host = '') {
   return /^(localhost|127\.|\[?::1\]?$)/.test(String(host));
 }
 
-/** 줄 끝에서 쪼개지면 어색한 말 (도트(2.5D) 버전 등) */
-const NOWRAP = /도트\(2\.5D\) 버전/g;
+/** 줄 끝에서 쪼개지면 어색한 말 */
+const NOWRAP = /하드웨어 가속/g;
 
 /**
- * 로딩 카드를 오류 안내로 바꿈: 진행 막대·닉네임·기능 칩·조작 안내를 숨기고 큰 단추는 [다시 시도](새로고침) — WebGL2 가 없으면 [도트(2.5D) 버전으로 하기]
+ * 로딩 카드를 오류 안내로 바꿈: 진행 막대·닉네임·기능 칩·조작 안내를 숨기고 큰 단추는 [다시 시도](새로고침)
  * E-NET 이면 망이 돌아올 때 저절로 새로고침 (카드를 거두면 그 듣기도 뗌)
  * @param opt.onTry3d 있으면 작은 [그래도 3D로 시도] 단추
  * @returns 카드를 원래대로 되돌리는 함수
@@ -180,10 +180,9 @@ export function bootErrorCard(code, err, opt = {}) {
   if (!card) return () => {};
   const info = BOOT_ERR[code] || BOOT_ERR['E-BOOT'];
   const lt = document.getElementById('loading-text'), btn = document.getElementById('start-btn');
-  const pixelHint = code === 'E-GL' ? card.querySelector('a[href="./pixel.html"]')?.closest('.hint') : null; // 큰 단추와 겹치는 작은 링크
   // 오류 안내와 겨루는 첫 화면 꾸밈(기능 칩·조작 안내)도 숨김
   const keys = card.querySelector('.hint.keys');
-  const hidden = [card.querySelector('.bar'), card.querySelector('.name-row'), pixelHint, card.querySelector('.feature-row'), keys?.closest?.('.howto') || keys].filter(Boolean);
+  const hidden = [card.querySelector('.bar'), card.querySelector('.name-row'), card.querySelector('.feature-row'), keys?.closest?.('.howto') || keys].filter(Boolean);
   const was = { text: lt?.textContent, css: lt?.style.cssText, label: btn?.textContent, onclick: btn?.onclick, disabled: btn?.disabled, disp: hidden.map((el) => el.style.display), card: card.style.cssText };
   for (const el of hidden) el.style.display = 'none';
   card.classList?.add('boot-error');
@@ -220,8 +219,7 @@ export function bootErrorCard(code, err, opt = {}) {
   let wait = null;
   if (btn) {
     btn.disabled = false;
-    if (code === 'E-GL') { btn.textContent = '🎮 도트(2.5D) 버전으로 하기'; btn.onclick = () => { location.href = './pixel.html'; }; }
-    else { btn.textContent = '🔄 다시 시도'; btn.onclick = () => location.reload(); }
+    btn.textContent = '🔄 다시 시도'; btn.onclick = () => location.reload();
     const row = make('div', 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px');
     const note = make('p', 'margin:6px 0 0');
     note.className = 'hint';
@@ -312,7 +310,7 @@ export async function boot(Game) {
   try {
     const gl = probeWebGL2();
     if (!gl.ok) {
-      // WebGL2 없음: 도트 판을 권하고, 그래도 3D 를 고르면 이어서 받음
+      // WebGL2 없음: 안내하고, 그래도 3D 를 고르면 이어서 받음
       await new Promise((resolve) => fail('E-GL', new Error(`WebGL2 를 만들 수 없음${gl.why ? `: ${gl.why}` : ''}`), { onTry3d: resolve }));
       unfail();
     }

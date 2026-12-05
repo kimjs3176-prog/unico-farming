@@ -200,7 +200,7 @@ test('모델 캐시 버전: 파일 내용 해시를 주소에 붙이고, 미리 
     assert.equal(l.as, 'fetch');
     assert.equal(l.crossOrigin, 'anonymous', 'fetch() 기본 자격 증명 모드와 맞춤');
   }
-  assert.equal(plug.transformIndexHtml('<html></html>', { filename: '/x/pixel.html' }), '<html></html>', '도트 판은 그대로');
+  assert.equal(plug.transformIndexHtml('<html></html>', { filename: '/x/other.html' }), '<html></html>', 'index.html 이 아닌 페이지는 그대로');
   // 다른 base 에서도 fetchModel 주소(BASE_URL + models/)와 같음
   plug.configResolved({ base: '/farm/' });
   const e2 = [];

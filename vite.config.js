@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 
 const MODELS = 'public/models';
-// 첫 화면에 꼭 필요한 큰 모델: 게임 코드가 실행되기 전부터 받기 시작 (index.html 만, 도트 판 제외, .gz 를 쓰는 브라우저만)
+// 첫 화면에 꼭 필요한 큰 모델: 게임 코드가 실행되기 전부터 받기 시작 (.gz 를 쓰는 브라우저만)
 const PRELOAD = ['q_nature.glb', 'unico_biped.bin', 'q_farm.glb', 'villager_puppy.bin'];
 
 /** 모델 파일별 내용 해시 앞 10자 → 바뀐 파일만 새 주소(?v=)로 받고, 그대로인 파일은 브라우저 캐시를 계속 씀 */
@@ -27,7 +27,7 @@ export function preloadSource(hrefs) {
   return `if('DecompressionStream'in self)for(const h of ${JSON.stringify(hrefs)})document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:h}));\n`;
 }
 
-/** 빌드한 index.html 에 미리 받기 스크립트 (도트 판 제외). 파일 이름에 내용 해시 → /assets 오래 캐시 */
+/** 빌드한 index.html 에 미리 받기 스크립트. 파일 이름에 내용 해시 → /assets 오래 캐시 */
 function modelPreload(versions) {
   let base = '/';
   const files = PRELOAD.filter((f) => versions[f]);
@@ -48,22 +48,18 @@ function modelPreload(versions) {
   };
 }
 
-/** 도트 판 파일 (서비스 워커가 손대지 않음: 목록에 넣지 않고 요청도 그대로 통과) */
-export const PIXEL_RE = /pixel|Galmuri/i;
-
 /**
  * 서비스 워커 본문 (sw.js). c: { cache, base, core, modelsGz, modelsRaw, extra }
  *  - 설치: core 는 모두(addAll), 모델·초상화는 되는 만큼(allSettled). skipWaiting 은 설정의 '지금 새로 고침'(SKIP_WAITING)으로만
  *  - 켜질 때: 다른 'unico-*' 캐시 지우기 + 내비게이션 미리 받기
  *  - 화면(내비게이션)은 '/'·'/index.html' 만: 망 먼저, 끊기거나 4초 넘으면 캐시한 index.html (내비게이션 응답은 캐시에 쓰지 않음 → 캐시의 index.html 과 해시 파일이 늘 짝)
- *  - /assets/*·?v= 주소·/portraits/*: 캐시 먼저. 구글 글꼴 파일(fonts.gstatic.com): 캐시 주고 뒤에서 새로 받기. 글꼴 CSS·다른 출처·Range·/ws·도트 판은 그대로 통과
+ *  - /assets/*·?v= 주소·/portraits/*: 캐시 먼저. 구글 글꼴 파일(fonts.gstatic.com): 캐시 주고 뒤에서 새로 받기. 글꼴 CSS·다른 출처·Range·/ws 는 그대로 통과
  */
 export function swSource(c) {
   return `// 유니코 팜 서비스 워커 (vite.config.js 가 빌드 때 만듦 — 고치지 말 것)
 const CACHE = ${JSON.stringify(c.cache)}, BASE = ${JSON.stringify(c.base)};
 const CORE = ${JSON.stringify(c.core)};
 const MODELS_GZ = ${JSON.stringify(c.modelsGz)}, MODELS_RAW = ${JSON.stringify(c.modelsRaw)}, EXTRA = ${JSON.stringify(c.extra)};
-const PIXEL = ${PIXEL_RE};
 const CORE_SET = new Set(CORE);
 const NAV_MS = 4000;
 self.addEventListener('install', (e) => {
@@ -125,7 +121,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (!u.pathname.startsWith(BASE)) return;
   const p = '/' + u.pathname.slice(BASE.length);
-  if (p.startsWith('/ws') || PIXEL.test(p)) return;
+  if (p.startsWith('/ws')) return;
   if (req.mode === 'navigate') {
     if (p === '/' || p === '/index.html') e.respondWith(nav(e));
     return;
@@ -136,7 +132,7 @@ self.addEventListener('fetch', (e) => {
 `;
 }
 
-/** 서비스 워커에 미리 넣을 목록: 3D 판 첫 화면(index.html)이 쓰는 청크·CSS + 공용 파일 + 모델(.gz·원본) + 초상화. 도트 판·아이템 아이콘 판은 뺌 */
+/** 서비스 워커에 미리 넣을 목록: 3D 판 첫 화면(index.html)이 쓰는 청크·CSS + 공용 파일 + 모델(.gz·원본) + 초상화. 아이템 아이콘 판은 뺌 */
 export function swLists(bundle, versions, base = '/', publicDir = 'public') {
   const chunks = Object.values(bundle);
   const main = chunks.find((x) => x.type === 'chunk' && x.isEntry && x.facadeModuleId && /index\.html$/.test(x.facadeModuleId))
@@ -158,7 +154,6 @@ export function swLists(bundle, versions, base = '/', publicDir = 'public') {
     'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'portraits/cheer.webp']
     .filter((p) => p === '' || p === 'index.html' || pub(p))
     .concat([...files].sort())
-    .filter((p) => !PIXEL_RE.test(p))
     .map((p) => base + p);
   const names = Object.keys(versions).sort();
   const modelsGz = names.map((f) => `${base}models/${f}.gz?v=${versions[f]}`);
@@ -199,7 +194,7 @@ function readGitHead() {
 }
 
 /**
- * 빌드한 HTML(3D 판·도트 판)에 <meta name="unico-build"> 를 넣음.
+ * 빌드한 index.html 에 <meta name="unico-build"> 를 넣음.
  * 게임 코드는 이 meta 를 읽을 것: JS 상수로 넣으면 문서만 바뀐 커밋에도 큰 main 청크 해시가 바뀌어 폰이 다시 받음 (index.html 은 오래 캐시하지 않음)
  */
 function buildMeta(id) {
@@ -213,7 +208,7 @@ function buildMeta(id) {
 }
 
 /** 제목 화면(index.html)이 쓰는 자체 아이콘 */
-export const TITLE_ICONS = ['wheat', 'rod', 'flask', 'koat', 'dice', 'gamepad', 'help'];
+export const TITLE_ICONS = ['wheat', 'rod', 'flask', 'koat', 'dice', 'help'];
 
 /**
  * 그림 묶음(icons.svg)에서 몇 개만 골라 '#t-이름' 으로 바꾼 작은 SVG (게임의 '#i-이름' 과 id 가 겹치지 않게)
@@ -261,8 +256,7 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 1200,
       // three.js 는 따로 묶어 둠: 게임 코드만 바뀐 업데이트에서는 브라우저 캐시의 three 청크를 그대로 재사용
       rollupOptions: {
-        // 3D 판(index.html)과 도트 판(pixel.html) 두 페이지
-        input: { main: 'index.html', pixel: 'pixel.html' },
+        input: { main: 'index.html' },
         // three 는 한 청크로 묶되, 보통·높음 화질에서만 쓰는 무거운 화면 효과(GTAO·블룸·SMAA·틸트시프트)는 빼서
         // postfx_passes.js 를 부를 때 따로 받게 함 → 저사양 폰의 첫 화면 내려받기가 줄어듦
         output: { manualChunks: (id) => (id.includes('node_modules/three') && !LAZY_THREE.test(id) ? 'three' : undefined) } },

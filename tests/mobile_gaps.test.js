@@ -267,7 +267,7 @@ test('부팅: WebGL2 확인이 모델 받기보다 먼저, 받기·입장 실패
   assert.match(body, /catch \(e\) \{[^}]*started = false;\n\s+btn\.disabled = false;\n\s+fail\(bootCode\(e, 'start'\), e\);/);
   assert.match(body, /onFetchRetry\(/, "느린 망: '연결이 느려요…' 문구");
   assert.match(boot, /btn\.onclick = \(\) => location\.reload\(\)/, '다시 시도는 새로고침 (반쯤 만든 게임을 다시 쓰지 않음)');
-  assert.match(boot, /location\.href = '\.\/pixel\.html'/, 'WebGL2 가 없으면 도트 판으로');
+  assert.doesNotMatch(boot, /pixel\.html/, '도트 판은 지움 — WebGL2 가 없으면 안내와 [그래도 3D로 시도]만');
 });
 
 /** 아주 작은 가짜 DOM (부팅 오류 카드 시험용) */
@@ -289,7 +289,7 @@ class El {
   closest(sel) { let n = this; while (n && !(sel === '.hint' && n.className === 'hint')) n = n.parent; return n; }
   all() { return [this, ...this.children.flatMap((c) => c.all())]; }
   querySelector(sel) {
-    const m = { '.bar': (n) => n.className === 'bar', '.name-row': (n) => n.className === 'name-row', '.feature-row': (n) => n.className === 'feature-row', '.hint.keys': (n) => n.className === 'hint keys', 'a[href="./pixel.html"]': (n) => n.tag === 'a' && n.attrs.href === './pixel.html' }[sel];
+    const m = { '.bar': (n) => n.className === 'bar', '.name-row': (n) => n.className === 'name-row', '.feature-row': (n) => n.className === 'feature-row', '.hint.keys': (n) => n.className === 'hint keys' }[sel];
     return this.all().slice(1).find(m) || null;
   }
 }
@@ -300,15 +300,13 @@ function loadingCard() {
   const bar = new El('div', { class: 'bar' }), row = new El('label', { class: 'name-row' }), btn = new El('button');
   btn.textContent = '입장하기';
   btn.disabled = true;
-  const hint = new El('p', { class: 'hint' });
-  hint.append(new El('a', { href: './pixel.html' }));
   const chips = new El('div', { class: 'feature-row' }), keys = new El('p', { class: 'hint keys' });
-  card.append(chips, lt, bar, row, btn, hint, keys);
+  card.append(chips, lt, bar, row, btn, keys);
   const doc = { querySelector: (s) => (s === '#loading .loading-card' ? card : null), getElementById: (id) => ({ 'loading-text': lt, 'start-btn': btn })[id] || null, createElement: (t) => new El(t) };
-  return { card, lt, bar, row, btn, hint, chips, keys, doc };
+  return { card, lt, bar, row, btn, chips, keys, doc };
 }
 
-test('부팅 오류 카드: E-GL 은 큰 [도트(2.5D)] 단추 + 겹치는 작은 도트 링크·막대·닉네임·기능 칩·조작 안내 숨김, 코드는 단추 아래 알약, 되돌리면 원래대로', async () => {
+test('부팅 오류 카드: E-GL 은 큰 [다시 시도] 단추 + 막대·닉네임·기능 칩·조작 안내 숨김, 코드는 단추 아래 알약, 되돌리면 원래대로', async () => {
   const { bootErrorCard } = await import('../src/boot.js');
   const D = loadingCard();
   const keep = [globalThis.document, globalThis.location];
@@ -318,18 +316,18 @@ test('부팅 오류 카드: E-GL 은 큰 [도트(2.5D)] 단추 + 겹치는 작�
     let tried = 0;
     const undo = bootErrorCard('E-GL', new Error('Error creating WebGL context.'), { onTry3d: () => tried++ });
     assert.equal(D.lt.textContent, '이 기기에서는 3D 화면을 켤 수 없어요');
-    assert.deepEqual([D.bar, D.row, D.hint, D.chips, D.keys].map((e) => e.style.display), ['none', 'none', 'none', 'none', 'none']);
+    assert.deepEqual([D.bar, D.row, D.chips, D.keys].map((e) => e.style.display), ['none', 'none', 'none', 'none']);
     assert.ok(D.card.classList.contains('boot-error'));
     assert.match(D.card.style.width, /100vw - 32px/, '좁은 화면도 양옆 16px');
-    assert.equal(D.btn.textContent, '🎮 도트(2.5D) 버전으로 하기');
+    assert.equal(D.btn.textContent, '🔄 다시 시도');
     assert.equal(D.btn.disabled, false);
     D.btn.onclick();
-    assert.equal(location.href, './pixel.html');
+    assert.ok(location.reloaded, '다시 시도는 새로고침');
     const sub = D.card.children[2];
     assert.equal(sub.text, BOOT_ERR['E-GL'].sub);
     const nw = sub.children.find((n) => n.tag === 'span');
-    assert.equal(nw.textContent, '도트(2.5D) 버전');
-    assert.equal(nw.style.whiteSpace, 'nowrap', '도트(2.5D) 가 줄 끝에서 쪼개지지 않게');
+    assert.equal(nw.textContent, '하드웨어 가속');
+    assert.equal(nw.style.whiteSpace, 'nowrap', '하드웨어 가속이 줄 끝에서 쪼개지지 않게');
     const pill = D.card.all().find((n) => n.tag === 'span' && /^오류 코드/.test(n.textContent));
     assert.equal(pill.textContent, '오류 코드 E-GL');
     assert.ok(D.card.children.indexOf(pill.parent) > D.card.children.indexOf(D.btn), '코드는 단추 아래');
@@ -339,18 +337,18 @@ test('부팅 오류 카드: E-GL 은 큰 [도트(2.5D)] 단추 + 겹치는 작�
     assert.equal(tried, 1);
     undo();
     assert.equal(D.lt.textContent, '농장 준비 중…');
-    assert.deepEqual([D.bar, D.row, D.hint, D.chips, D.keys].map((e) => e.style.display), ['', '', '', '', '']);
+    assert.deepEqual([D.bar, D.row, D.chips, D.keys].map((e) => e.style.display), ['', '', '', '']);
     assert.ok(!D.card.classList.contains('boot-error'));
     assert.equal(D.card.style.cssText, '');
     assert.equal(D.btn.textContent, '입장하기');
     assert.equal(D.btn.disabled, true);
-    assert.equal(D.card.children.length, 7, '더한 줄은 모두 지움');
-    // 그 밖의 오류: [다시 시도] = 새로고침, 도트 링크는 그대로 둠, [그래도 3D] 없음
+    assert.equal(D.card.children.length, 6, '더한 줄은 모두 지움');
+    // 그 밖의 오류: [다시 시도] = 새로고침, [그래도 3D] 없음
     const D2 = loadingCard();
     globalThis.document = D2.doc;
     bootErrorCard('E-START', new Error('x'));
     assert.equal(D2.btn.textContent, '🔄 다시 시도');
-    assert.equal(D2.hint.style.display, '');
+    location.reloaded = false;
     D2.btn.onclick();
     assert.ok(location.reloaded);
     assert.deepEqual(D2.card.all().filter((n) => n.className === 'ghost').map((b) => b.textContent), ['📋 진단 정보 복사']);

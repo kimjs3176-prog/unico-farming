@@ -54,7 +54,6 @@ const ROUTES = {
 function* jsFiles(dir) {
   for (const f of readdirSync(new URL(dir, ROOT))) {
     const p = `${dir}/${f}`;
-    if (p === 'src/pixel') continue;
     if (statSync(new URL(p, ROOT)).isDirectory()) yield* jsFiles(p);
     else if (p.endsWith('.js')) yield p;
   }
