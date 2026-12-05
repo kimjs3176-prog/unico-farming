@@ -2,7 +2,7 @@ import { fetchModel } from './fetch_gz.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeLabel } from './label.js';
+import { makeLabel, EMOTE_QUIET, LABEL_SCALE } from './label.js';
 import { enhanceMaterial } from './surface.js';
 import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
 import { costumeShape } from './unico_costume.js';
@@ -1147,7 +1147,8 @@ export class Unico {
    * @param assets (사용 안 함, 호환용)
    * @param opts.name 이름표, opts.outfit { hat: 'straw'|'helmet'|null, goggles, scarf: 'red'|'green'|'blue'|null, sprout }
    */
-  constructor(assets, { name = '', labelColor = '#fff', labelBg, outfit = {}, palette = 'official', rig = 'quad', species = null } = {}) {
+  constructor(assets, { name = '', labelColor = '#fff', labelBg, labelScale = LABEL_SCALE.npc, outfit = {}, palette = 'official', rig = 'quad', species = null } = {}) {
+    this.labelScale = labelScale; // 이름표 크기 (LABEL_SCALE: 주민·다른 플레이어 npc, 나 hero)
     // 주민 동물 종 (species.js): 메시를 하나도 못 받았으면 예전 유니콘 주민으로 대체 — 게임은 멈추지 않음
     let sp = species ? SPECIES[species] || null : null;
     if (sp && !SKINS['v_' + sp.id] && !SKINS['v_' + sp.id + '_lod']) { console.warn('주민 종 메시가 없어 유니콘으로 대체:', species); sp = null; }
@@ -1352,7 +1353,7 @@ export class Unico {
 
   setName(name, color = '#fff', bg) {
     if (this.label) { this.group.remove(this.label); this.label.userData.dispose(); }
-    this.label = makeLabel(name, bg ? { color, bg } : { color });
+    this.label = makeLabel(name, bg ? { color, bg, scale: this.labelScale } : { color, scale: this.labelScale });
     this.label.position.y = this.labelY;
     this.group.add(this.label);
   }
@@ -1834,7 +1835,7 @@ export class Unico {
       }
       // 카메라 바로 앞(3m 안)에서는 이름표·감정 아이콘이 화면을 가리지 않게 흐리게
       const near = THREE.MathUtils.clamp((d - 1.8) / 1.6, 0, 1);
-      if (this.emote) this.emote.visible = near > 0.3;
+      if (this.emote) this.emote.visible = near > 0.3 && !EMOTE_QUIET.on;
       if (this.bubble && this.bubbleFar) this.bubble.visible = d < this.bubbleFar;
       if (this.label && !this.labelAlways) {
       // 주민 동물 이름표는 내 캐릭터 곁에서만 (7m 안, 11m 에서 사라짐 — 줌을 멀리 빼도 옆 주민은 보임), 다른 접속자·유니콘 주민은 예전처럼 카메라에서 22m

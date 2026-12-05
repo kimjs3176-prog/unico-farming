@@ -19,6 +19,15 @@ export const SELL_AT = 24;        // 작물·생산물이 이만큼 모이면 �
 export const RESERVE = 30;        // 장 볼 때 남겨 두는 돈
 export const MAX_BUY = 10;        // 한 번에 사는 씨앗·사료 최대 수
 export const RECENT_W = 4;        // 최근에 같은 콘텐츠를 한 번 할 때마다 붙는 거리 (한 가지만 계속하지 않게)
+export const GOAL_TIER = 0;       // 지금 이야기 목표를 채우는 일의 급 (수확·불청객 쫓기와 같은 맨 앞)
+
+/** 이야기 목표(퀘스트 event) → 그 목표를 채우는 할 일 (오토플레이가 튜토리얼 목표를 따라가게) */
+export const GOAL_TASKS = {
+  till: ['till'], plant: ['plant', 'till'], water: ['water'], harvest: ['harvest'], sell: ['market'], // 심기는 갈아 둔 밭이 있어야 함 → 밭 갈기도
+  feed: ['feed', 'trough'], collect: ['collect'], shake: ['shake'], weed: ['weed', 'rice_weed'], fert: ['fert'],
+  riceplant: ['rice_till', 'rice_flood', 'rice_plant'], thresh: ['rice_harvest'], animalcare: ['brush', 'pet'],
+  bug: ['bug'], lookout: ['lookout'], chest: ['chest'], shoo: ['shoo'], honey: ['honey'],
+};
 
 /** 할 일의 콘텐츠 묶음: 밭 / 목장 / 논 / 꿀 … (최근에 많이 한 묶음은 조금 뒤로) */
 export function categoryOf(t) {
@@ -49,14 +58,15 @@ export function bestUnlocked(level) {
 
 /**
  * 장보기 목록
- * @param s { money, level, seedsOwned, plotsFree: 심을 수 있는(빈·갈아 둔) 밭 수, feed, hungry: 배고픈 동물 수 }
+ * @param s { money, level, seedsOwned, plotsFree: 심을 수 있는(빈·갈아 둔) 밭 수, feed, hungry: 배고픈 동물 수,
+ *   tutorial: 1장(첫 농사) 동안 — 사료·볍씨는 사지 않고 씨앗만 (첫 목표 전에 코인을 목장에 다 쓰지 않게) }
  * @returns { seeds: { crop, n } | null, feed: n, cost }
  */
 export function shopList(s) {
   let money = s.money - RESERVE, cost = 0;
   const out = { seeds: null, feed: 0, cost: 0 };
   // 사료가 먼저 (동물은 사료가 없으면 아무것도 못 만듦)
-  const fNeed = Math.min(MAX_BUY, Math.max(0, s.hungry - s.feed));
+  const fNeed = s.tutorial ? 0 : Math.min(MAX_BUY, Math.max(0, s.hungry - s.feed));
   const fn = Math.max(0, Math.min(fNeed, Math.floor(money / FEED_PRICE)));
   if (fn > 0) { out.feed = fn; money -= fn * FEED_PRICE; cost += fn * FEED_PRICE; }
   const sNeed = Math.min(MAX_BUY, Math.max(0, s.plotsFree - s.seedsOwned));
@@ -67,7 +77,7 @@ export function shopList(s) {
     if (n > 0) { out.seeds = { crop, n }; cost += n * CROPS[crop].seedPrice; money -= n * CROPS[crop].seedPrice; }
   }
   // 볍씨: 모낼 논(빈 논·물 댄 논) 수만큼
-  const rNeed = Math.min(MAX_BUY, Math.max(0, (s.riceFree || 0) - (s.riceSeeds || 0)));
+  const rNeed = s.tutorial ? 0 : Math.min(MAX_BUY, Math.max(0, (s.riceFree || 0) - (s.riceSeeds || 0)));
   const rn = Math.max(0, Math.min(rNeed, Math.floor(money / ITEMS.rice_seed.price)));
   if (rn > 0) { out.rice = rn; cost += rn * ITEMS.rice_seed.price; }
   out.cost = cost;
@@ -95,7 +105,8 @@ function bestUnlockedAffordable(level, money) {
  *   shop: shopList 결과(팔고 난 돈 기준), skip: Set(키) — 잠시 건너뛸 대상,
  *   extra: [{ type, key, x, z, tier? }] — 그 밖의 콘텐츠 할 일 (type 은 PRIORITY 키),
  *   riceBlocked: 볍씨가 없어 모내기를 못 하는 논이 있음,
- *   recent: [카테고리] — 최근에 한 일 (categoryOf)
+ *   recent: [카테고리] — 최근에 한 일 (categoryOf),
+ *   goal: 지금 이야기 목표의 퀘스트 event (GOAL_TASKS 키) — 그 일을 맨 앞 급으로
  * }
  * @returns { kind: 'plot'|'animal'|'market', type, key, x, z, i?, id? } | null
  */
@@ -119,17 +130,20 @@ export function chooseTask(s) {
   if (s.riceBlocked) blocked = true;
   const buys = s.shop && (s.shop.feed > 0 || s.shop.seeds || s.shop.rice > 0);
   const full = (s.sellCount || 0) >= SELL_AT;
-  if (s.market && (full || (blocked && buys))) {
+  const goal = new Set(GOAL_TASKS[s.goal] || []);
+  const sellGoal = goal.has('market') && (s.sellCount || 0) > 0;
+  if (s.market && (full || sellGoal || (blocked && buys))) {
     // 가방이 찼거나 할 일이 없으면 최우선, 씨앗·사료 때문에 막혔으면 심기와 같은 급 (밭만 잔뜩 갈아 두지 않게)
-    const tier = full || !cands.length ? PRIORITY.collect : blocked ? PRIORITY.plant : PRIORITY.market;
+    const tier = sellGoal ? GOAL_TIER : full || !cands.length ? PRIORITY.collect : blocked ? PRIORITY.plant : PRIORITY.market;
     add({ kind: 'market', type: 'market', key: 'market', x: s.market.x, z: s.market.z, tier });
   }
   if (!cands.length) return null;
   const pos = s.pos || { x: 0, z: 0 };
   const recent = {};
   for (const c of s.recent || []) recent[c] = (recent[c] || 0) + 1;
-  const score = (t) => (t.tier ?? PRIORITY[t.type]) * TIER_W + Math.hypot(t.x - pos.x, t.z - pos.z)
-    + (t.type === 'shoo' ? 0 : (recent[categoryOf(t)] || 0) * RECENT_W);
+  const onGoal = (t) => goal.has(t.type);
+  const score = (t) => (onGoal(t) ? GOAL_TIER : t.tier ?? PRIORITY[t.type]) * TIER_W + Math.hypot(t.x - pos.x, t.z - pos.z)
+    + (t.type === 'shoo' || onGoal(t) ? 0 : (recent[categoryOf(t)] || 0) * RECENT_W);
   let best = cands[0], bs = score(best);
   for (const t of cands) { const v = score(t); if (v < bs) { bs = v; best = t; } }
   return best;

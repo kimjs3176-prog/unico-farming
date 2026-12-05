@@ -1,6 +1,7 @@
 import { LAYOUT } from './world.js';
 import { CROPS, PRODUCTS } from './sim/crops.js';
 import { chooseTask, shopList, bestSeed, categoryOf, TASK_LABEL } from './sim/autoplay.js';
+import { currentChapter } from './sim/chapters.js';
 import { NavGrid } from './sim/path.js';
 import { autoAllowed, hudParams } from './sim/hud_reveal.js';
 
@@ -74,9 +75,16 @@ export class AutoPlay {
     const plotsFree = fs.plots.filter((p) => p.state === 'empty' || p.state === 'tilled').length;
     const hungry = rs.animals.filter((a) => !rs.isBaby(a) && !a.product && a.fedTimer <= 0).length;
     const rice = this._riceInfo();
-    const shop = shopList({ money: eco.money + sellValue, level: g.quests.level, seedsOwned, plotsFree, feed: eco.inventory.feed + rs.trough, hungry, riceFree: rice.free, riceSeeds: eco.count('rice_seed') });
+    const { goal, tutorial } = this._story();
+    const shop = shopList({ money: eco.money + sellValue, level: g.quests.level, seedsOwned, plotsFree, feed: eco.inventory.feed + rs.trough, hungry, riceFree: rice.free, riceSeeds: eco.count('rice_seed'), tutorial });
     return { pos: g.player.position, plots, animals, feed: eco.inventory.feed, sellCount, shop, market: this._marketSpot(), skip: new Set(this.skip.keys()),
-      extra: this._extras(), riceBlocked: rice.blocked, recent: this.recent };
+      extra: this._extras(), riceBlocked: rice.blocked, recent: this.recent, goal };
+  }
+
+  /** 지금 이야기 목표(따라가는 퀘스트의 event, 다 했으면 없음)와 1장(첫 농사) 중인가 */
+  _story() {
+    const g = this.g, cur = g.guide?.current?.();
+    return { goal: cur && !cur.complete ? cur.event : null, tutorial: currentChapter(g.quests)?.n === 1 };
   }
 
   _riceInfo() {
@@ -341,7 +349,7 @@ export class AutoPlay {
       plotsFree: fs.plots.filter((p) => p.state === 'empty' || p.state === 'tilled').length,
       feed: eco.inventory.feed + rs.trough,
       hungry: rs.animals.filter((a) => !rs.isBaby(a) && !a.product && a.fedTimer <= 0).length,
-      riceFree: this._riceInfo().free, riceSeeds: eco.count('rice_seed'),
+      riceFree: this._riceInfo().free, riceSeeds: eco.count('rice_seed'), tutorial: this._story().tutorial,
     });
     const bought = [];
     if (list.feed && eco.buyFeed(list.feed)) bought.push(`🌾 사료 ${list.feed}개`);

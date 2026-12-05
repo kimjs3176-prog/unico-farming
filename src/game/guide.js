@@ -466,6 +466,8 @@ export class Guide {
       const fwd = Math.atan2(-Math.sin(fc.yaw), -Math.cos(fc.yaw));
       ang = -(toT - fwd) * 180 / Math.PI;
     } else { this.marker.visible = false; this.chevron.visible = false; }
+    // 컷신 동안은 목표 빛기둥·발밑 화살표를 숨김 — 밭을 짚는 장면({ marker: true } 스텝)만 빛기둥을 보임
+    if (g.cinema?.locked) { this.chevron.visible = false; if (!g.cinema.showMarker) this.marker.visible = false; }
     // 첫 농사 동안: 머리 위 '나' 화살표는 숨김 (이름표가 이미 있어 '여기로' 표시와 헷갈림)
     const hideArrow = !!(tgt && cur && FARM_TUTORIAL.has(cur.id.split(':')[0]));
     if (g.player?.arrow && (hideArrow || this._arrowHid)) { g.player.arrow.visible = !hideArrow; this._arrowHid = hideArrow; }

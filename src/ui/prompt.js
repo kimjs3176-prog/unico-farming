@@ -108,13 +108,15 @@ export const PromptUI = {
     // 터치 화면: E 버튼이 할 일 (대화 중에는 main.js 가 null 을 넘기므로 대화창은 직접 봄)
     const a = touchUI() ? touchAction(p, this.game.dialogue, this._touchExtra(p)) : null;
     if (a) this.updateTouchBtn(a, p);
-    if (!p) {
+    // 오토플레이가 움직이는 동안은 안내 말풍선을 숨김: 그 자리에 자동 칩이 뜸 (화면 아래 가운데가 세 겹으로 쌓이지 않게)
+    if (!p || this.game?.autoplay?.on) {
       if (!this._promptOff) { this._promptOff = true; el.classList.add('hidden'); }
       return;
     }
     const wasOff = this._promptOff !== false;
     if (wasOff) { this._promptOff = false; el.classList.remove('hidden'); }
     el.classList.toggle('clickable', !!p.onInteract);
+    el.classList.toggle('info', !p.onInteract); // 누를 것이 없는 안내(나무 이름·'내일 다시')는 밝은 쪽지 모양 — 짙은 알약·E 는 '지금 누를 수 있는 것' 전용
     // 키보드는 [E], 터치는 버튼과 같은 동사 — 글에 이미 동사가 있으면 생략, 키보드 안내 '(E / 탭)' 은 뺌 (사용자가 정한 이름 등은 esc)
     const label = a ? touchLabel(p.label) : p.label;
     const key = p.onInteract ? (a ? (a.verb && !verbInLabel(a.verb, label) ? `<kbd class="tv">${esc(a.verb)}</kbd> ` : '') : '<kbd>E</kbd> ') : '';

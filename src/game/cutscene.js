@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SURF } from './surface.js';
+import { EMOTE_QUIET } from './label.js';
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -186,18 +187,48 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - ax - dx * t, pz - az - dz * t);
 }
 
+/** 화면을 가릴 수 있는 물체 {x, z, r}: 작은 소품(가로등·우체통, 충돌 반지름) + 키 1.2m 넘는 배치물(나무·가게, 반폭) */
+export function occluders(world) {
+  const out = (world?.obstacles || []).filter((o) => o.r <= 0.8).map((o) => ({ x: o.x, z: o.z, r: Math.max(o.r, 0.15) }));
+  for (const o of world?.placed || []) if (o.h > 1.2) out.push({ x: o.x, z: o.z, r: Math.max(o.hx, o.hz) });
+  return out;
+}
 /** 두 사람 구도에서 듣는 쪽이 화면 가로에서 차지해도 되는 최대 비율 (어깨·등 가장자리만) */
 export const LISTENER_MAX = 0.22;
+/**
+ * 두 사람 구도({ face, with, two: true }, 인트로 첫 인사): 듣는 쪽(나)도 온몸이 보이게 두 얼굴을 화면 양쪽 1/3 선 둘레에
+ *  theta = 말하는 쪽→듣는 쪽 방향에서 카메라가 돈 각(°, 90 이면 옆모습), fit = 두 얼굴이 들어올 가로 범위(NDC), 세로 화면은 더 넓게
+ */
+export const TWO_SHOT = { theta: 62, thetaTall: 38, D: 3.6, maxD: 12, fit: 0.5, fitTall: 0.68 };
+/** 카메라 둘레에 키 큰 물체(나무·가게)가 이만큼(m) 안에 있으면 피함 — 화면 끝을 덮는 흐린 덩어리가 되지 않게 */
+export const NEAR_CLEAR = 1.5;
+/**
+ * world.placed(배치 기록: 가운데·반폭·높이)로 '카메라(pos → look) 앞 NEAR_CLEAR 안에 키 1.2m 넘는 물체가 화면에 걸리나'
+ * 카메라 옆·뒤에 있는 나무는 화면에 안 나오므로 셈하지 않음
+ */
+export function nearTall(placed) {
+  const tall = (placed || []).filter((o) => o.h > 1.2);
+  return (pos, look, fov = 45, aspect = 1.6) => tall.some((o) => {
+    const p = { x: Math.max(o.x - o.hx, Math.min(o.x + o.hx, pos[0])), z: Math.max(o.z - o.hz, Math.min(o.z + o.hz, pos[2])) }; // 상자에서 카메라에 가장 가까운 점
+    const d = Math.hypot(p.x - pos[0], p.z - pos[2]);
+    if (d >= NEAR_CLEAR) return false;
+    if (d < 0.5) return true; // 카메라가 나무 갓·차양 안이거나 바로 붙음 → 앞뒤 없이 화면을 덮음
+    return [p, o].some((q) => Math.abs(ndcX(pos, look, q, Math.min(o.h, pos[1] + 0.5), fov, aspect)) < 1.2);
+  });
+}
+/** 두 사람 구도(가로 화면)에서 듣는 쪽이 이 각(°)보다 등을 돌리면 감점 (처음 보는 내 캐릭터가 뒷모습만 나오지 않게) */
+export const TWO_BACK_MAX = 100;
 
 /**
  * 말하는 쪽 얼굴 구도 { face } 스텝 → { pos, look, lift, yaw, key, share } (그 순간 위치로)
  *  - with: 함께 담을 상대 (보통 나) → 두 사람 구도, 말하는 쪽 얼굴이 3/4 앞. 상대는 화면 가장자리에 어깨만 (LISTENER_MAX 이하, 1.6m 이상 떨어짐)
- *    profile: true → 두 사람을 옆(90°)에서 조금 낮게 (건네주기 장면)
+ *    profile: true → 두 사람을 옆(90°)에서 조금 낮게 (건네주기 장면), two: true → 두 사람 다 온몸이 보이게 양쪽 1/3 선에 (TWO_SHOT, 첫 인사)
  *  - toward: [x, z] 소개하는 곳 → 그곳을 등지고 카메라 쪽을 보는 구도 (뒤로 그곳이 보임)
  *  - 둘 다 없으면 지금 바라보는 쪽 2.5m 앞을 상대로
  *  - avoid: 화면 밖으로 빼고 싶은 인물, blocked(x, z): 건물·소품 자리인가 (가리지 않는 각도·쪽을 고름)
  *  ctx: { soft(x, z): 가로등·우체통 같은 작은 소품 근처인가 (카메라→얼굴 선과 얼굴 뒤 배경에서 조금만 감점),
- *         clear: [{x, z}] 카메라→얼굴 선을 막으면 안 되는 사람 (함께 담지 않는 나), prev: 바로 앞 얼굴 구도 (같은 둘이면 다른 자리로) }
+ *         clear: [{x, z}] 카메라→얼굴 선을 막으면 안 되는 사람 (함께 담지 않는 나), prev: 바로 앞 얼굴 구도 (같은 둘이면 다른 자리로),
+ *         near(pos, look, fov, aspect): 카메라 바로 앞에 키 큰 물체가 걸리나 (nearTall), occ: [{x, z, r}] 화면을 가릴 수 있는 물체 (두 사람 구도에서 두 얼굴 사이·둘레를 덮으면 감점, occluders) }
  *  yaw = 말하는 쪽 몸 방향 (카메라 쪽으로 돌림, 반려견은 카메라를 똑바로)
  */
 export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, ctx = {}) {
@@ -206,7 +237,8 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   const pet = isPet(who), fS = faceY(who);
   let L, faceL = null, theta = 30 * DEG, cheat = 60 * DEG;
   const W = step.with && posOf(step.with);
-  if (W && Math.hypot(W.x - S.x, W.z - S.z) > 0.3) { L = W; faceL = faceY(step.with); theta = (step.profile ? 90 : 35) * DEG; cheat = (step.profile ? 10 : 20) * DEG; }
+  const two = !!(step.two && W);
+  if (W && Math.hypot(W.x - S.x, W.z - S.z) > 0.3) { L = W; faceL = faceY(step.with); theta = (step.profile ? 90 : two ? (aspect < 1 ? TWO_SHOT.thetaTall : TWO_SHOT.theta) : 35) * DEG; cheat = (step.profile ? 10 : two ? 35 : 20) * DEG; }
   else if (step.toward) {
     const dx = step.toward[0] - S.x, dz = step.toward[1] - S.z, d = Math.hypot(dx, dz) || 1;
     L = { x: S.x - (dx / d) * 2.5, z: S.z - (dz / d) * 2.5 };
@@ -221,6 +253,8 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   if (pet) cheat = Math.PI; // 반려견은 카메라를 똑바로 봄 (이름 카드에서 눈을 맞춤)
   const opts = pet
     ? { theta: 60 * DEG, D: 2.4, maxD: 3.4, camY: 0.6, lookY: 0.5, lookMix: Math.min(0.15, 0.3 / fd), faceS: fS, faceL: null } // 낮게, 거의 눈높이. 시선은 반려견에서 0.3m 안 (주인이 멀어도 가운데)
+    : two && faceL
+      ? { theta, D: TWO_SHOT.D, maxD: TWO_SHOT.maxD, camY: Math.max(fS, faceL) + 0.35, lookY: (fS + faceL) / 2 - 0.05, lookMix: 0.5, faceS: fS, faceL, fit: tall ? TWO_SHOT.fitTall : TWO_SHOT.fit }
     : step.profile && faceL
       ? { theta, D: tall ? 5.2 : 4.2, maxD: tall ? 12 : 8, camY: fS + 0.05, lookY: fS * 0.5 + faceL * 0.5 - 0.15, lookMix: tall ? 0.4 : 0.5, faceS: fS, faceL, fit: tall ? 0.72 : 0.7 }
       : { theta, D: faceL ? (tall ? 5.0 : 4.4) : tall ? 6.0 : 5.4, maxD: faceL ? 8 : 7, camY: fS + 0.35, lookY: faceL ? fS * 0.7 + faceL * 0.3 - 0.05 : fS - 0.1, lookMix: faceL ? 0.3 : 0, faceS: fS, faceL, fit: tall ? 0.75 : 0.8 };
@@ -230,6 +264,7 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   const score = (sh) => {
     let n = 0;
     const cx = sh.pos[0], cz = sh.pos[2];
+    if (ctx.near?.(sh.pos, sh.look, fov, aspect)) n += 4; // 카메라 바로 앞 나무·가게
     if (blocked) {
       if (blocked(cx, cz)) n += 3;
       const L0 = Math.hypot(S.x - cx, S.z - cz) || 1, tMax = Math.max(0, 1 - 1.3 / L0); // 말하는 쪽 1.3m 안(자기 자리)은 빼고
@@ -240,9 +275,26 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
       for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, L0 - 0.8); if (soft(cx + ux * t, cz + uz * t)) n += 0.5; } // 카메라→얼굴 선 (얼굴 앞 0.8m 까지)
       for (const t of [0.8, 1.6, 2.6]) if (soft(S.x + ux * t, S.z + uz * t)) n += 0.4; // 얼굴 바로 뒤 배경 (가로등 기둥이 머리에서 솟지 않게)
     }
+    if (two && ctx.occ) { // 두 사람 구도: 두 사람보다 1m 넘게 앞에 선 물체(가로등·나무·우체통)가 화면에서 두 얼굴 사이·둘레를 덮으면 크게 감점
+      const xs = ndcX(sh.pos, sh.look, S, fS, fov, aspect), xl = ndcX(sh.pos, sh.look, W, faceL, fov, aspect);
+      const lo = Math.min(xs, xl) - 0.2, hi = Math.max(xs, xl) + 0.2, front = Math.min(Math.hypot(S.x - cx, S.z - cz), Math.hypot(W.x - cx, W.z - cz)) - 1;
+      const k = Math.tan((fov * DEG) / 2) * aspect;
+      for (const o of ctx.occ) {
+        const d = Math.hypot(o.x - cx, o.z - cz);
+        if (d > front || d < 0.05) continue;
+        const x = ndcX(sh.pos, sh.look, o, sh.pos[1], fov, aspect), half = o.r / (d * k);
+        if (x + half > lo && x - half < hi) n += 3;
+      }
+    }
     if (A && Math.abs(ndcX(sh.pos, sh.look, A, faceY(step.avoid), fov, aspect)) < 1.1) n += 5;
     if (Math.abs(ndcX(sh.pos, sh.look, S, fS, fov, aspect)) > (opts.fit ?? 0.8) + 0.05) n += 8; // 말하는 얼굴이 화면 끝에 걸림
-    if (faceL != null) {
+    if (two) { // 두 사람 구도: 듣는 쪽(나)도 온몸이 화면 안, 카메라와 붙지 않게, 등만 보이지 않게
+      if (!tall && facingAngle(cheatYaw(W, S, sh.pos, 12 * DEG), W, sh.pos) > TWO_BACK_MAX) n += 3; // 세로 폰은 좁아 3/4 뒷모습 어깨 너머도 허용
+      if (Math.abs(ndcX(sh.pos, sh.look, W, faceL, fov, aspect)) > opts.fit + 0.05) n += 8;
+      if (Math.hypot(W.x - cx, faceL - sh.pos[1], W.z - cz) < 2.4) n += 6;
+      const dS = Math.hypot(S.x - cx, S.z - cz), dW = Math.hypot(W.x - cx, W.z - cz);
+      if (dW < dS && segDist(W.x, W.z, cx, cz, S.x, S.z) < bodyR(step.with) + 0.15) n += 6;
+    } else if (faceL != null) {
       const sw = step.with, share = screenShare(sh.pos, sh.look, W, faceL, bodyR(sw), fov, aspect);
       sh.share = share;
       if (share > LISTENER_MAX) n += 6 + share * 4;
@@ -263,7 +315,7 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   // toward 인데 그쪽이 다 막히면 마지막으로 소개하는 곳 쪽에서 (그곳은 카메라 뒤로 빠지지만 얼굴은 보임)
   const Ls = step.toward && blocked ? [L, { x: 2 * S.x - L.x, z: 2 * S.z - L.z }] : [L];
   // 옆모습(profile)은 90° 를 넘겨 말하는 쪽 뒤로 돌지 않게 (얼굴이 보이는 쪽으로만)
-  const dts = step.profile ? [0, -15, 10, -30] : faceL != null ? [0, 20, -15, 10, 40, -25] : [0, 20, -20, 40];
+  const dts = step.profile ? [0, -15, 10, -30] : two ? [0, -10, 10, -20, 20, -30, 30] : faceL != null ? [0, 20, -15, 10, 40, -25] : [0, 20, -20, 40];
   const Ds = faceL != null ? [opts.D, opts.D + 1.4, opts.D + 2.8] : [opts.D];
   search: for (const LL of Ls) for (const sd of [side, -side]) for (const D of Ds) for (const dt of dts) {
     const th = opts.theta + dt * DEG;
@@ -461,7 +513,8 @@ export class Cinematics {
   }
 
   async _play(steps) {
-    this.locked = true; this.skipping = false; this._lastFace = null;
+    this.locked = true; this.skipping = false; this._lastFace = null; this.showMarker = false;
+    EMOTE_QUIET.on = true;
     const g = this.game, P = g.player;
     P.hold ? P.hold('cine') : (P.frozen = true);
     try {
@@ -478,13 +531,19 @@ export class Cinematics {
           continue;
         }
         if (this.skipping) continue;
+        if (s.cam || s.face) this.showMarker = !!s.marker; // 목표 빛기둥은 { marker: true } 장면에만 (guide.js)
         if (s.cam) { this.shot(...s.cam); if (s.hold !== false) await this.wait((s.cam[2] ?? 1.2) * (s.hold ?? 1)); }
         else if (s.face) {
           const cam = g.camera, W0 = g.world, me = !s.with && P.unico !== s.face ? P.position : null; // 함께 담지 않는 나도 얼굴을 가리면 안 됨
-          const blocked = (x, z) => !!W0?.isBlocked?.(x, z, 0.35);
           const props = (W0?.obstacles || []).filter((o) => o.r <= 0.8); // 가로등·우체통·화분 같은 작은 소품
+          // 막힘 = 건물·물·큰 물체만 (작은 소품은 soft·props 로 따로 조금만 감점 — 두 번 세면 우체통 하나 때문에 좋은 쪽을 버림)
+          const big = (W0?.obstacles || []).filter((o) => o.r > 0.8);
+          const blocked = (x, z) => !!(W0?.inWater?.(x, z, 0.35) || big.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.35)
+            || (W0?.boxes || []).some((b) => x > b.x0 - 0.35 && x < b.x1 + 0.35 && z > b.z0 - 0.35 && z < b.z1 + 0.35));
           const soft = (x, z) => props.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.9);
-          const f = faceShot(s, cam.position, cam.fov, cam.aspect, blocked, { soft, clear: me ? [me] : [], prev: this._lastFace });
+          const near = nearTall(W0?.placed);
+          const occ = s.two ? occluders(W0) : null;
+          const f = faceShot(s, cam.position, cam.fov, cam.aspect, blocked, { soft, near, occ, clear: me ? [me] : [], prev: this._lastFace });
           this._lastFace = f;
           if (f) {
             if (!isPet(s.face)) this.faceLock(s.face, f.yaw);
@@ -502,6 +561,7 @@ export class Cinematics {
       }
     } finally {
       document.body?.classList?.remove('cine');
+      EMOTE_QUIET.on = false; this.showMarker = false;
       this.release();
       P.unhold ? P.unhold('cine') : (P.frozen = false);
       this.locked = false;

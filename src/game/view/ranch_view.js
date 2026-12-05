@@ -9,7 +9,7 @@ import { processorPanel } from './farmcraft_view.js';
 import { signTexture, attachSign } from './koat_view.js';
 import { LAYOUT } from '../world.js';
 import { PRODUCTS, ANIMALS } from '../sim/crops.js';
-import { makeLabel } from '../label.js';
+import { makeLabel, LABEL_SCALE } from '../label.js';
 
 /** 목장 생산물 모양 (손에 든 크기, 지오메트리·재질은 한 번만 만들어 함께 씀 → 끝나도 해제하지 않음) */
 let PROD_KIT = null;
@@ -230,7 +230,7 @@ export class RanchView {
     e.tagText = text;
     if (e.tag) { e.m.remove(e.tag); e.tag.userData.dispose(); e.tag = null; }
     if (!text) return;
-    e.tag = makeLabel(text, { color: '#231916', bg: 'rgba(255,248,225,0.92)', size: 30 });
+    e.tag = makeLabel(text, { color: '#231916', bg: 'rgba(255,248,225,0.92)', size: 30, scale: LABEL_SCALE.animal });
     e.tag.position.y = e.top + 0.3;
     e.m.add(e.tag);
   }

@@ -17,6 +17,9 @@ export const CHESTS = [
   { id: 'c4', x: 13, z: 37.5 }, { id: 'c5', x: -37.5, z: 6.5 }, { id: 'c6', x: 1, z: 38 },
 ];
 
+/** 맵 바깥 솟은 땅의 최대 높이(m): 먼 산 첫 겹(world.js, 반지름 125m·높이 10m 부터)보다 낮게 보이도록 — 스폰 눈높이에서 약 3° 아래 */
+export const RIM_MAX = 4;
+
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /** (x,z) 의 지면 높이(m) */
@@ -29,9 +32,9 @@ export function heightAt(x, z) {
     // 둥근 언덕 + 꼭대기는 살짝 평평 (전망대 자리)
     h = Math.max(h, H.h * smooth(Math.min(1, t * 1.15)));
   }
-  // 맵 바깥으로 갈수록 완만히 솟는 지형 (경계 너머 숲이 언덕 위로)
+  // 맵 바깥으로 갈수록 완만히 솟는 지형 (경계 너머 숲이 언덕 위로) — RIM_MAX 까지만 (더 높으면 낮은 카메라에서 하늘에 회색 호)
   const R = Math.hypot(x, z);
-  if (R > 42) h += (R - 42) * 0.35;
+  if (R > 42) h += Math.min(RIM_MAX, (R - 42) * 0.35);
   return h;
 }
 

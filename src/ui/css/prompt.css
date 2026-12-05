@@ -12,6 +12,8 @@
 @media (max-width: 600px) { .prompt { bottom: 140px; font-size: 13px; } }
 @media (max-width: 600px) { .touch-btn { bottom: 20px; } }
 
+/* 누를 것이 없는 안내: 밝은 쪽지 (짙은 알약 + E 는 누를 수 있는 것만) */
+.prompt.info { background: var(--panel); color: var(--brown); border: 2px solid var(--panel-edge); font-weight: 600; box-shadow: 0 2px 0 rgba(107,74,46,0.15); padding: 6px 14px; }
 /* 클릭 가능한 상호작용 안내 */
 .prompt.clickable { cursor: pointer; pointer-events: auto; transition: transform 0.1s, opacity 0.12s ease-out, translate 0.14s cubic-bezier(.3,1.4,.5,1); }
 .prompt.clickable:hover { transform: translateX(-50%) scale(1.04); background: #3a2b26; }

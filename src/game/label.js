@@ -10,6 +10,14 @@ const FAMILY = `'Unico Coin', Jua, "Noto Sans KR", "Apple SD Gothic Neo", "Malgu
  */
 export const LABELS = new Set();
 /**
+ * 이름표 크기(글자 1px 당 m, makeLabel scale). 글씨 위계: 화면 목표 카드(제목 17px)가 머리 위 이름표보다 커 보이게
+ * (2026-12-05 품질 검토 1순위③: NPC 이름표 약 28px·내 이름표 약 22px 가 목표 카드 15px 보다 컸음)
+ * base = 예전 기본값, npc = 주민·다른 플레이어, hero = 내 이름표 (링·화살표가 이미 나를 가리킴), animal = 목장 동물 이름·하트
+ */
+export const LABEL_SCALE = { base: 0.0055, npc: 0.004, hero: 0.0034, animal: 0.004 };
+/** 컷신 동안 머리 위 감정 아이콘(👋🎉…)을 숨김: 가까이 찍어 몸짓이 그대로 보이므로 하늘에 뜬 그림 글자는 군더더기 (Cinematics 가 켜고 끔) */
+export const EMOTE_QUIET = { on: false };
+/**
  * 목록에 넣고, 부모에서 떼면(remove) 빼고 다시 붙이면(add) 다시 넣음 → dispose 없이 떼어 버린 이름표가 목록에 남아 쌓이지 않음
  * (조상째 떼면 그대로 남으므로 버릴 때는 userData.dispose 를 부르는 것이 맞음)
  */
@@ -58,7 +66,7 @@ const hasLetters = (t) => /[\p{L}\p{N}+\-]/u.test(t);
  * icon: 자체 아이콘 이름 (icons.svg) — 글 왼쪽에 그림, 그림이 늦게 읽히면 읽힌 뒤 다시 그림
  * 오래된 기기에 없는 새 이모지(🪱·🫏 등)는 옛 이모지로 바꿔 그림 (fixEmoji)
  */
-export function makeLabel(text, { color = '#ffffff', bg = 'rgba(35,25,22,0.75)', size = 42, scale = 0.0055, icon = null } = {}) {
+export function makeLabel(text, { color = '#ffffff', bg = 'rgba(35,25,22,0.75)', size = 42, scale = LABEL_SCALE.base, icon = null } = {}) {
   text = fixEmoji(text);
   const font = `${size}px ${FAMILY}`;
   const canvas = document.createElement('canvas');
