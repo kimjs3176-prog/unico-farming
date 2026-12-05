@@ -114,6 +114,20 @@
         if (++frames === 30) window.__ready = true;
       });
       window.__chars = chars;
+      // ?export: 유니티 시범판용 GLB 내보내기 (scripts/export-unity-pilot.cjs 가 부름) — 이름표·그림자 원판 빼고, 보이는 몸만
+      if (q.has('export')) {
+        const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+        window.__exportGLB = async (i) => {
+          const u = chars[i];
+          u.clearAction?.(); u.moving = false;
+          for (const o of [u.shadow, ...(u.footShadows || [])]) if (o) o.visible = false;
+          u.group.traverse((o) => { if (o.isSprite) o.visible = false; });
+          u.group.position.set(0, 0, 0); u.facing = u.yaw = 0; u.update(0.016, camera); u.group.updateMatrixWorld(true);
+          const buf = await new GLTFExporter().parseAsync(u.group, { binary: true, onlyVisible: true });
+          let s = ''; const b = new Uint8Array(buf); for (let k = 0; k < b.length; k += 0x8000) s += String.fromCharCode(...b.subarray(k, k + 0x8000));
+          return btoa(s);
+        };
+      }
     }
 
     if (q.has('portraits')) portraitSheet();
