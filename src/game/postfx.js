@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SkyEnvironment } from './sky_env.js';
 import { ColorGradeShader } from './surface.js';
 import { installGradeToneMapping, toneMappingFor } from './tonemap.js';
 import { StoryLookShader, storyLookWanted } from './story_look.js';
@@ -49,7 +49,7 @@ export function tiltFocus(camera) {
 /**
  * 후처리 파이프라인: 렌더 → 주변광 차폐(GTAO, 고사양) → 약한 블룸 → 톤매핑/sRGB 출력 → 색 보정
  *   → SMAA 안티앨리어싱 → 틸트시프트(화면 위·아래를 살짝 흐려 미니어처 디오라마 느낌) → 비네팅 → 이름표 (효과 밖에서 화면 색 그대로)
- * + 환경맵(RoomEnvironment PMREM) 으로 은은한 반사/간접광
+ * + 환경맵(하늘 SkyEnvironment PMREM) 으로 위에서 오는 간접광·은은한 반사
  * 후처리를 끈 저사양은 한 번에 그리고, 색 보정은 톤 매핑 안에서 (tonemap.js, 패스·그리기 추가 없음.
  *  비네팅은 넣지 않음: 그리기가 1번 늘고, 재 보니 보통보다 오히려 어두워짐)
  */
@@ -101,9 +101,9 @@ export class PostFX {
     if (!this.envOn) return;
     ENV.get(scene)?.dispose();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const rt = pmrem.fromScene(room, 0.04);
-    room.dispose();
+    const sky = new SkyEnvironment();
+    const rt = pmrem.fromScene(sky, 0.04);
+    sky.dispose();
     pmrem.dispose();
     ENV.set(scene, rt);
     scene.environment = rt.texture;
