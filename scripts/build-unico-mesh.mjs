@@ -8,9 +8,11 @@
  *   node scripts/build-unico-mesh.mjs --unicorn     # 유니콘 4개만 다시 굽기 (유니콘 모양을 고쳤을 때만)
  *   node scripts/build-unico-mesh.mjs --only=biped,biped_lod   # 유니콘도 이름을 적으면 그것만
  *   node scripts/build-unico-mesh.mjs --convert     # 예전 v1 유니코 bin 4개 → UNC2 (모양 그대로, 한 번만)
- * 두 발 유니코·주민은 Blender(Cycles)로 주변 가림(AO)을 구워 같이 담음 (scripts/lib/ao_bake.mjs) — bpy 가 든 python 이 필요:
- *   UNICO_BPY_PYTHON=/경로/bpyenv/bin/python node scripts/build-unico-mesh.mjs   (설치: python3.13 -m venv bpyenv && bpyenv/bin/pip install bpy)
- *   --no-ao: AO 없이 굽기 (게임은 AO 가 없으면 예전 색 그대로)
+ * Blender 가 필요 (bpy 가 든 python — 설치: python3.13 -m venv bpyenv && bpyenv/bin/pip install bpy):
+ *   UNICO_BPY_PYTHON=/경로/bpyenv/bin/python node scripts/build-unico-mesh.mjs
+ *   - 두 발 유니코(주인공): SDF 한 덩어리 몸 → Blender 다듬기(QuadriFlow 리메시·세분·자동 웨이트, scripts/lib/blender_refine.mjs) (12-05)
+ *   - 두 발 유니코·주민 원본: Blender(Cycles)로 주변 가림(AO)을 구워 같이 담음 (scripts/lib/ao_bake.mjs)
+ *   --no-blender: Blender 없이 (유니코는 예전 SDF 몸·따로 뽑는 팔, AO 없음 — 게임은 AO 가 없으면 예전 색 그대로)
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -18,7 +20,12 @@ import { buildUnicoGeometry, parseUnicoBin, unicoDecoderReady } from '../src/gam
 import { encodeUNC2, ready as encoderReady } from './lib/unc2.mjs';
 import { SPECIES_IDS, speciesShape, shapeHash, bakeMeta } from './lib/species_shapes.mjs';
 import { bakeAO, bpyAvailable, BPY_PYTHON } from './lib/ao_bake.mjs';
-import { RIGS } from '../src/game/unico_mesh.js';
+import { RIGS, bonePos, armOut, ARM_K } from '../src/game/unico_mesh.js';
+import { refineInBlender, heroBones } from './lib/blender_refine.mjs';
+/** 두 발 유니코 Blender 다듬기: [QuadriFlow 목표 사각면, 세분 단계] — 세분 뒤 면은 ×4 (원본 약 1.55만 정점, LOD 약 3.6천) */
+const HERO_REFINE = { biped: [4000, 1], biped_lod: [950, 1] };
+/** Blender 다듬기 입력 SDF 간격(m): 면 수는 리메시가 정하므로 LOD 도 고운 모양에서 */
+const HERO_SRC_STEP = 0.022;
 
 const OUT = new URL('../public/models/', import.meta.url);
 const UNICORN = [['quad', 'unico_body.bin', 0.032], ['biped', 'unico_biped.bin', 0.022], ['quad_lod', 'unico_body_lod.bin', 0.062], ['biped_lod', 'unico_biped_lod.bin', 0.046]];
@@ -29,9 +36,9 @@ const unicorn = !!arg('unicorn');
 const want = (key) => (only ? only.includes(key) : unicorn ? !key.startsWith('v_') : key.startsWith('v_'));
 const kb = (n) => (n / 1000).toFixed(1) + 'KB';
 const gz = (u8) => zlib.gzipSync(u8, { level: 9 }).length;
-const withAO = !arg('no-ao');
+const withAO = !arg('no-blender');
 if (withAO && !arg('convert') && !bpyAvailable()) {
-  console.error(`Blender(bpy) 를 '${BPY_PYTHON}' 에서 찾지 못함 — UNICO_BPY_PYTHON 에 bpy 가 든 python 을 적거나 --no-ao 로 AO 없이 구우세요`);
+  console.error(`Blender(bpy) 를 '${BPY_PYTHON}' 에서 찾지 못함 — UNICO_BPY_PYTHON 에 bpy 가 든 python 을 적거나 --no-blender 로 구우세요`);
   process.exit(1);
 }
 /** 두 발(팔 있음) 원본 메시만 AO 를 구움 — 네 발 유니코(KOAT 담당)는 예전 굽기 그대로, LOD(16 m 밖)는 AO 가 안 보여 용량만 늘어 뺌 */
@@ -62,7 +69,10 @@ for (const [key, file, step] of UNICORN) {
   if (!want(key)) continue;
   const t = Date.now();
   const rig = key.replace('_lod', '');
-  const r = buildUnicoGeometry(step, rig);
+  const refine = withAO && HERO_REFINE[key];
+  const r = refine
+    ? refineInBlender(buildUnicoGeometry(HERO_SRC_STEP, rig, { joinArms: true }), heroBones(RIGS, bonePos, armOut, ARM_K), { faces: refine[0], subdiv: refine[1] })
+    : buildUnicoGeometry(step, rig);
   const occlusion = occ(r.geometry, RIGS[rig].bones.map((b) => b[0]), key.endsWith('_lod'));
   write(file, encodeUNC2({ geometry: r.geometry, slotWeights: r.slotWeights, step, lod: key.endsWith('_lod'), occlusion }), `${r.stats.verts} verts, ${r.stats.tris} tris, ${Date.now() - t}ms${occlusion ? ' +AO' : ''}`);
 }

@@ -9,7 +9,8 @@ globalThis.fetch = async (url) => {
   const b = readFileSync(new URL(`../public/models/${url}`, import.meta.url));
   return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
 };
-const ctx2d = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+// 모르는 메서드는 빈 함수 (동작을 틀면 이름표·말풍선을 다시 그림 — species.test.js 와 같은 흉내)
+const ctx2d = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }), measureText: () => ({ width: 60 }) }, { get: (t, k) => (k in t ? t[k] : () => {}) });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
 globalThis.window ??= { addEventListener() {}, innerWidth: 390 };
 
@@ -201,4 +202,55 @@ test('서 있다가 출발하면 0.1초 안에 살짝 웅크렸다가 앞으로 
   for (let k = 0; k < 6; k++) { u.moving = false; u.update(1 / 60, null); }
   const b = go(0.2);
   assert.ok(b.minSY > 0.97, `곧바로 다시 출발하면 웅크리지 않음 ${b.minSY.toFixed(3)}`);
+});
+
+// 12-05: 주인공 몸은 Blender 로 팔까지 한 덩어리 + 자동 웨이트 (blender/refine_character.py).
+// 예전에 팔을 따로 뽑은 까닭(팔을 들면 겨드랑이 면이 뒤집힘)이 다시 생기지 않는지 실제 뼈대로 잰다.
+/** 이웃과 반대쪽을 보는(접힌) 삼각형 비율 상한 — 12-05 굽기 최대 0.09%(들기 28/30928), 예전 따로 뽑은 팔 0.03% */
+const FOLD_MAX = 0.002;
+/** 거의 납작하게 눌린 삼각형(넓이가 쉬는 자세의 5% 미만) 비율 상한 — 12-05 최대 0.06% */
+const SQUASH_MAX = 0.002;
+test('주인공이 팔을 든 자세(만세·들기·손 흔들기·괭이질·물 주기)에서 살이 접히거나 눌리지 않음', () => {
+  const cam = new THREE.PerspectiveCamera(); cam.position.set(0, 2, 6);
+  const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const [pose, t1] of [['cheer', 1], ['lift', 0.5], ['wave', 0.5], ['hoe', 0.4], ['water', 0.5]]) {
+    // 준비: 쉬는 자세 정점
+    const u = new Unico(null, { rig: 'biped' });
+    u.labelAlways = true;
+    new THREE.Scene().add(u.group);
+    u.update(1 / 30, cam);
+    u.root.updateMatrixWorld(true);
+    const sk = u.skin, I = sk.geometry.index.array, n = sk.geometry.attributes.position.count, T = I.length / 3;
+    const pos = () => { const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) sk.getVertexPosition(i, v).toArray(p, i * 3); return p; };
+    const rest = pos();
+    const area = (p, k) => a.fromArray(p, I[k + 1] * 3).sub(b.fromArray(p, I[k] * 3)).cross(b.fromArray(p, I[k + 2] * 3).sub(v.fromArray(p, I[k] * 3))).length();
+    // 실행: 자세를 잡은 뒤 가장 나쁜 순간
+    u.playAction(pose, 3);
+    let fold = 0, squash = 0;
+    for (let t = 0; t < t1 + 0.6; t += 1 / 30) {
+      u.update(1 / 30, cam);
+      if (t < t1) continue;
+      u.root.updateMatrixWorld(true);
+      const p = pos(), fn = new Float32Array(T * 3), vn = new Float32Array(n * 3);
+      let sq = 0;
+      for (let k = 0, f = 0; k < I.length; k += 3, f++) {
+        a.fromArray(p, I[k + 1] * 3).sub(b.fromArray(p, I[k] * 3));
+        b.fromArray(p, I[k + 2] * 3).sub(v.fromArray(p, I[k] * 3));
+        a.cross(b);
+        if (a.length() < area(rest, k) * 0.05) sq++;
+        a.toArray(fn, f * 3);
+        for (let j = 0; j < 3; j++) for (let c = 0; c < 3; c++) vn[I[k + j] * 3 + c] += fn[f * 3 + c];
+      }
+      let fo = 0;
+      for (let k = 0, f = 0; k < I.length; k += 3, f++) {
+        a.set(0, 0, 0);
+        for (let j = 0; j < 3; j++) a.add(b.fromArray(vn, I[k + j] * 3).normalize());
+        if (v.fromArray(fn, f * 3).dot(a) < 0) fo++;
+      }
+      fold = Math.max(fold, fo); squash = Math.max(squash, sq);
+    }
+    // 확인
+    assert.ok(fold / T <= FOLD_MAX, `${pose}: 접힌 삼각형 ${fold}/${T} (${(fold / T * 100).toFixed(3)}%)`);
+    assert.ok(squash / T <= SQUASH_MAX, `${pose}: 눌린 삼각형 ${squash}/${T} (${(squash / T * 100).toFixed(3)}%)`);
+  }
 });

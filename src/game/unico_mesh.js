@@ -34,6 +34,12 @@ export const ARM_SHAPE = () => ({ root: 1.22, tip: 1.15, inset: 0.035 });
 export const SHOULDER_K = 0.95;
 /** 어깨 받침(팔 뼈) 반지름 = 몸 어깨 공 × ARM_SKIRT, 팔과 녹이는 폭 ARM_FILLET (m) — 주민도 같은 값 (species_shapes.mjs V_ARM) */
 export const ARM_SKIRT = 0.95, ARM_FILLET = 0.07;
+/**
+ * 두 발 유니코 팔·손 (12-05): 굵기는 ARM_R 배. 팔꿈치는 어깨→손의 elbowAt 자리에서 바깥 elbowOut·뒤 elbowBack(m)로 살짝 굽음,
+ * 손목은 손 중심에서 wristBack 만큼 어깨 쪽. 손 = 벙어리장갑 타원 반지름 mitten(m, x 가 손바닥 두께) + 엄지 [안, 위, 앞, 반지름]
+ */
+export const HERO_ARM = { upper: [1.18, 0.98], fore: 0.86, elbowAt: 0.5, elbowOut: 0.02, elbowBack: 0.05, wristBack: 0.045,
+  mitten: [0.068, 0.088, 0.082], mittenTilt: 0.15, thumb: [0.03, 0.02, 0.06, 0.04] };
 /** 몸통 윗끝(목 자리)을 이만큼 높이고 넓힘 (m) — 머리 밑이 가는 목처럼 보이지 않게 (2026-11-30, 사용자 요청 '목 줄이기'). 주민 종은 종마다 윗끝 값에 더함 */
 export const NECK_DT = 0.05, NECK_DR = 0.05;
 export const NECK_TOP = 0.95 + NECK_DT, NECK_R = 0.14 + NECK_DR;
@@ -125,7 +131,7 @@ function primitivesBiped() {
   push(squashZ(rcone([0, 0.46, 0.01], [0, NECK_TOP, 0], 0.28, NECK_R), 0.9), 0, 'body', 'body'); // 몸통 윗끝을 넓고 높게 → 머리 밑이 가는 목처럼 보이지 않게
   push(sph([0, 0.52, 0.07], 0.235), 0.12, 'body', 'body'); // 배 아래를 조금 올려 다리가 더 보이게 (12-04)
   // 뒷목 채움 (12-04 자연스러움 리뷰: 옆에서 뒤통수가 목 위로 0.17H 튀어나와 공이 말뚝에 꽂힌 듯 — 주민 NAPE 와 같은 방식)
-  push(ell([0, 1.05, -0.13], [0.2, 0.15, 0.15]), 0.12, 'body', 'body'); // 2차 리뷰: 0.13H 남음 → 더 크게
+  push(ell([0, 1.06, -0.17], [0.21, 0.2, 0.19]), 0.14, 'body', 'body'); // 2차 리뷰: 0.13H 남음 → 더 크게. 12-05 Blender 시범: 뒤통수에서 등으로 비탈지게 (뒤로 4cm·위아래 +5cm)
   // 큰 머리: 몸통 위에 얹혀 부드럽게 이어짐. 둥근 이마를 더해 공처럼 (주민 강아지와 같은 방식)
   push(ell([Hb.x, Hb.y, Hb.z], [0.44, 0.42, 0.42]), 0.16, 'body', 'head');
   push(sph(add(Hb, [0, 0.12, 0.04]), 0.31), 0.2, 'body', 'head');
@@ -149,11 +155,19 @@ function primitivesBiped() {
     // 어깨 받침 (12-04 3차 리뷰: 팔은 몸과 따로 뽑는 닫힌 덩어리라 몸과 안 녹아 뿌리가 둥근 마개로 보임 — 주민 V_ARM.skirt 와 같은 방식):
     //  팔 뼈를 따르는 어깨 공을 몸 어깨 공 자리에 조금 작게 두고 팔을 ARM_FILLET 폭으로 녹여 붙여 몸 표면에서 비스듬히 빠져나오게
     push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K * ARM_SKIRT), 0, 'body', bone);
+    // 12-05 (사용자 "팔·손이 어색해", Blender 다듬기와 함께): 곧은 원통 + 공 손 → 팔꿈치가 살짝 굽어 가늘어지는 팔 + 벙어리장갑 손
+    const A = HERO_ARM, root = armRoot(shoulder, hand, ARM_SHAPE().inset);
+    const d = hand.map((v, i) => v - shoulder[i]), L = Math.hypot(...d), u = d.map((v) => v / L);
+    const elbow = shoulder.map((v, i) => v + d[i] * A.elbowAt + [sx * A.elbowOut, 0, -A.elbowBack][i]);
+    const wrist = hand.map((v, i) => v - u[i] * A.wristBack);
     P.push({
-      f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: ARM_FILLET, slot: 'body', bone,
-      paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
+      f: (x, y, z) => Math.min(rcone(root, elbow, ARM_R * A.upper[0], ARM_R * A.upper[1])(x, y, z), rcone(elbow, wrist, ARM_R * A.upper[1], ARM_R * A.fore)(x, y, z)),
+      k: ARM_FILLET, slot: 'body', bone,
+      paint: { f: sph(hand, A.mitten[1] + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 손을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
     });
-    push(sph(hand, 0.067 * ARM_SHAPE().tip * 1.2), 0.03, 'hoof', bone); // 손: 팔 끝보다 조금 둥글고 큰 발굽 손 (12-04)
+    // 벙어리장갑 손: 손바닥이 몸 쪽(x)을 보는 납작한 타원 + 앞쪽 안으로 엄지 하나
+    push(ell(hand, A.mitten, sx * A.mittenTilt), 0.035, 'hoof', bone);
+    push(sph(hand.map((v, i) => v + [-sx * A.thumb[0], A.thumb[1], A.thumb[2]][i]), A.thumb[3]), 0.02, 'hoof', bone);
   }
   // 갈기 (2026-12-04 리뷰: 구슬 꿰미 → 한 덩어리): 정수리 → 뒤통수 → 등까지 굵기가 줄어드는 관 하나 + 다발 몇 개.
   //  구에서 구로 이어지는 원뿔(rcone)이라 마디가 생기지 않는다. 앞머리는 뿔·새싹(왼쪽)을 피해 오른쪽에서 이마로 쓸어내림.
@@ -167,6 +181,8 @@ function primitivesBiped() {
   //  예전: 굵은 관을 머리에 넓게 녹여(k 0.06~0.07) 가장자리 없는 젤리처럼 보였고, 가닥으로 나누면 가시·땋은 머리처럼 보였음
   //  → 옆으로 납작한 둥근 혹(폭 x 0.075, 높이·깊이 0.1)을 20°마다 겹쳐 놓고 서로·머리와 좁게(k 0.025) 이어 물결 윤곽이 살게
   const MANE_K = 0.025;
+  // 등으로 이어지는 갈기 끝 [y, z, 반지름] — 12-05: 뒷목 채움 표면 위에 반쯤 묻히게 (안쪽에 두면 채움에 가려 갈기가 목에서 끊김)
+  const MANE_BACK = [[1.0, -0.33, 0.085], [0.9, -0.31, 0.075], [0.8, -0.25, 0.06]];
   //  폭(x)은 높이의 1.5배: 좁으면 뒤에서 구슬 꿰미(애벌레)처럼 보임 — 뒤에서는 넓은 띠, 옆에서는 물결
   const MANE_W = 1.5;
   //  혹 사이 골은 바깥 물결에만 남기고 뒤에서는 메움(혹 사이 낮은 받침, 0.4 안쪽): 골이 깊으면 뒤에서 방석을 쌓은 것처럼 보임.
@@ -181,7 +197,7 @@ function primitivesBiped() {
     }
   });
   // 목을 따라 등 위까지 (원본 옆모습: 목 뒤로 이어짐), 아래로 갈수록 작게
-  for (const [y, z, r] of [[1.0, -0.21, 0.085], [0.88, -0.22, 0.075]]) push(ell([0, y, z], [r * MANE_W, r, r]), MANE_K, 'mane', 'maneN');
+  for (const [y, z, r] of MANE_BACK) push(ell([0, y, z], [r * MANE_W, r, r]), MANE_K, 'mane', 'maneN');
   // 꼬리: 엉덩이에서 뒤·위로 말리며 끝으로 갈수록 가늘게
   chain([[[0, 0.44, -0.3], 0.08, 'tail'], [[0, 0.42, -0.42], 0.08, 'tail'], [[0, 0.5, -0.53], 0.07, 'tail2'], [[0, 0.63, -0.57], 0.05, 'tail3'],
     [[0, 0.75, -0.53], 0.018, 'tail3']], 0.07, 'mane'); // 끝은 뾰족한 술, 몸 옆으로 안 나오게 뒤에서 말림
@@ -240,7 +256,7 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * @param opts.thick 모양 객체일 때 귀·꼬리 뼈 프리미티브를 이만큼 두껍게 (LOD 전용)
  * @returns { geometry (position, normal, skinIndex, skinWeight, index), slotWeights: Float32Array(n*5), sdf, stats }
  */
-export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {}) {
+export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0, joinArms = false } = {}) {
   const shape = typeof rig === 'string' ? null : rig;
   let P, sdf, bounds, boneNames, sigma, PAINT = [];
   if (!shape) {
@@ -255,7 +271,8 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {
     PAINT = (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i);
   }
   const bake = (primitives, field) => extractSurface(step, primitives, field, bounds, boneNames, sigma, PAINT);
-  if (!boneNames.includes('armL')) return bake(P, sdf);
+  // joinArms: 팔까지 한 덩어리로 (Blender 다듬기 입력 — scripts/lib/blender_refine.mjs 가 자동 웨이트로 다시 붙임)
+  if (joinArms || !boneNames.includes('armL')) return bake(P, sdf);
 
   // 겨드랑이를 가로지르는 삼각형은 팔을 들면 뒤집힌다. 같은 피벗에서 겹치는
   // 닫힌 어깨와 둥근 팔을 따로 추출하고, 그리기와 UNC2 저장에는 한 메시로 합친다.

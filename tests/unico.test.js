@@ -151,9 +151,10 @@ test('두 발 유니코의 어깨는 양쪽 1.5cm 안쪽에서 일반·원거리
       u.root.updateMatrixWorld(true);
       arm.getWorldPosition(pivot);
       for (const mesh of [u.skin, u.skinLod]) {
-        const { position, skinIndex } = mesh.geometry.attributes;
+        const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+        // 팔 뼈만 따르는(가중치 1) 정점 — 12-05 부터 어깨 살은 자동 웨이트로 몸통과 섞여 팔과 똑같이 돌지 않음
         let i = 0;
-        while (i < position.count && skinIndex.getX(i) !== bone) i++;
+        while (i < position.count && !(skinIndex.getX(i) === bone && skinWeight.getX(i) > 0.999)) i++;
         assert.ok(i < position.count);
         before.fromBufferAttribute(position, i);
         before.x += dx;
