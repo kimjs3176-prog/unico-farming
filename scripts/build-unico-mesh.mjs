@@ -8,12 +8,17 @@
  *   node scripts/build-unico-mesh.mjs --unicorn     # 유니콘 4개만 다시 굽기 (유니콘 모양을 고쳤을 때만)
  *   node scripts/build-unico-mesh.mjs --only=biped,biped_lod   # 유니콘도 이름을 적으면 그것만
  *   node scripts/build-unico-mesh.mjs --convert     # 예전 v1 유니코 bin 4개 → UNC2 (모양 그대로, 한 번만)
+ * 두 발 유니코·주민은 Blender(Cycles)로 주변 가림(AO)을 구워 같이 담음 (scripts/lib/ao_bake.mjs) — bpy 가 든 python 이 필요:
+ *   UNICO_BPY_PYTHON=/경로/bpyenv/bin/python node scripts/build-unico-mesh.mjs   (설치: python3.13 -m venv bpyenv && bpyenv/bin/pip install bpy)
+ *   --no-ao: AO 없이 굽기 (게임은 AO 가 없으면 예전 색 그대로)
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { buildUnicoGeometry, parseUnicoBin, unicoDecoderReady } from '../src/game/unico_mesh.js';
 import { encodeUNC2, ready as encoderReady } from './lib/unc2.mjs';
 import { SPECIES_IDS, speciesShape, shapeHash, bakeMeta } from './lib/species_shapes.mjs';
+import { bakeAO, bpyAvailable, BPY_PYTHON } from './lib/ao_bake.mjs';
+import { RIGS } from '../src/game/unico_mesh.js';
 
 const OUT = new URL('../public/models/', import.meta.url);
 const UNICORN = [['quad', 'unico_body.bin', 0.032], ['biped', 'unico_biped.bin', 0.022], ['quad_lod', 'unico_body_lod.bin', 0.062], ['biped_lod', 'unico_biped_lod.bin', 0.046]];
@@ -24,6 +29,13 @@ const unicorn = !!arg('unicorn');
 const want = (key) => (only ? only.includes(key) : unicorn ? !key.startsWith('v_') : key.startsWith('v_'));
 const kb = (n) => (n / 1000).toFixed(1) + 'KB';
 const gz = (u8) => zlib.gzipSync(u8, { level: 9 }).length;
+const withAO = !arg('no-ao');
+if (withAO && !arg('convert') && !bpyAvailable()) {
+  console.error(`Blender(bpy) 를 '${BPY_PYTHON}' 에서 찾지 못함 — UNICO_BPY_PYTHON 에 bpy 가 든 python 을 적거나 --no-ao 로 AO 없이 구우세요`);
+  process.exit(1);
+}
+/** 두 발(팔 있음) 원본 메시만 AO 를 구움 — 네 발 유니코(KOAT 담당)는 예전 굽기 그대로, LOD(16 m 밖)는 AO 가 안 보여 용량만 늘어 뺌 */
+const occ = (geometry, bones, lod = false) => (withAO && !lod && bones.includes('armL') ? bakeAO(geometry, bones) : null);
 
 await encoderReady;
 await unicoDecoderReady;
@@ -49,8 +61,10 @@ if (arg('convert')) {
 for (const [key, file, step] of UNICORN) {
   if (!want(key)) continue;
   const t = Date.now();
-  const r = buildUnicoGeometry(step, key.replace('_lod', ''));
-  write(file, encodeUNC2({ geometry: r.geometry, slotWeights: r.slotWeights, step, lod: key.endsWith('_lod') }), `${r.stats.verts} verts, ${r.stats.tris} tris, ${Date.now() - t}ms`);
+  const rig = key.replace('_lod', '');
+  const r = buildUnicoGeometry(step, rig);
+  const occlusion = occ(r.geometry, RIGS[rig].bones.map((b) => b[0]), key.endsWith('_lod'));
+  write(file, encodeUNC2({ geometry: r.geometry, slotWeights: r.slotWeights, step, lod: key.endsWith('_lod'), occlusion }), `${r.stats.verts} verts, ${r.stats.tris} tris, ${Date.now() - t}ms${occlusion ? ' +AO' : ''}`);
 }
 
 for (const sp of SPECIES_IDS) {
@@ -66,7 +80,8 @@ for (const sp of SPECIES_IDS) {
   let top = -Infinity;
   for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]);
   const meta = bakeMeta(sp, shape, { top });
-  if (want(key)) write(`villager_${sp}.bin`, encodeUNC2({ geometry: full.geometry, slotWeights: full.slotWeights, step: 0.03, shapeHash: hash, meta }), `${full.stats.verts} verts, ${full.stats.tris} tris, ${Date.now() - t}ms`);
+  const bones = shape.bones.map((b) => b[0]);
+  if (want(key)) write(`villager_${sp}.bin`, encodeUNC2({ geometry: full.geometry, slotWeights: full.slotWeights, step: 0.03, shapeHash: hash, meta, occlusion: occ(full.geometry, bones) }), `${full.stats.verts} verts, ${full.stats.tris} tris, ${Date.now() - t}ms${withAO ? ' +AO' : ''}`);
   if (want(key + '_lod')) {
     t = Date.now();
     const lod = buildUnicoGeometry(0.055, shape, { thick: 0.012 });

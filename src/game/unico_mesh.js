@@ -399,6 +399,8 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
   return { geometry: geo, slotWeights: slotW, sdf, stats: { verts: nV, tris: idx.length / 3, grid: [nx, ny, nz], clip } };
 }
 
+/** 구운 주변 가림을 색에 얼마나 곱할지 (1 = 그대로, 0 = 안 씀) */
+export const OCCLUSION_K = 0.7;
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /**
@@ -406,8 +408,9 @@ const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t
  * @param slotWeights Uint8Array(n*5, 합 ≈255) 또는 Float32Array(n*5, 합 1)
  * @param opts.ao 가짜 AO (주민 종만): 아래를 향한 면을 살짝 어둡게. normals 는 법선 속성
  * @param opts.sharp 슬롯 경계를 또렷하게 (주민 종만): 가중치를 2.2 제곱한 뒤 다시 정규화 → 가면·패치·턱받이 가장자리가 번진 얼룩처럼 안 보임 (용량 0)
+ * @param opts.occlusion Blender 로 구운 주변 가림 Uint8Array(n, 255 = 트인 곳) — 목 밑·겨드랑이·귀 사이를 부드럽게 어둡게 (OCCLUSION_K 만큼)
  */
-export function colorAttribute(slotWeights, palette, { normals = null, ao = false, sharp = false } = {}) {
+export function colorAttribute(slotWeights, palette, { normals = null, ao = false, sharp = false, occlusion = null } = {}) {
   const S = SLOTS.length, n = slotWeights.length / S;
   const cols = SLOTS.map((s) => new THREE.Color(palette[s]));
   const u8 = slotWeights instanceof Uint8Array;
@@ -418,6 +421,7 @@ export function colorAttribute(slotWeights, palette, { normals = null, ao = fals
     for (let s = 0; s < S; s++) { let w = slotWeights[i * S + s]; if (sharp) w = (u8 ? w / 255 : w) ** 2.2; r += cols[s].r * w; g += cols[s].g * w; b += cols[s].b * w; tot += w; }
     let k = u8 || sharp ? 1 / (tot || 1) : 1;
     if (nrm) k *= 0.82 + 0.18 * smooth(-0.6, 0.6, nrm.getY(i));
+    if (occlusion) k *= 1 - OCCLUSION_K * (1 - occlusion[i] / 255);
     arr[i * 3] = Math.round(clamp01(r * k) * 65535); arr[i * 3 + 1] = Math.round(clamp01(g * k) * 65535); arr[i * 3 + 2] = Math.round(clamp01(b * k) * 65535);
   }
   return new THREE.BufferAttribute(arr, 3, true);
@@ -431,7 +435,7 @@ let DECODER_OK = false;
 export const unicoDecoderReady = MeshoptDecoder.supported ? MeshoptDecoder.ready.then(() => { DECODER_OK = true; }) : Promise.resolve();
 
 /**
- * build-unico-mesh.mjs 가 만든 바이너리 → { geometry, slotWeights: Uint8Array(n*5), meta, shapeHash, lod }
+ * build-unico-mesh.mjs 가 만든 바이너리 → { geometry, slotWeights: Uint8Array(n*5), occlusion: Uint8Array(n) | null, meta, shapeHash, lod }
  *  v1('UNIC'): Float32 위치 그대로. UNC2: meshopt 정점 코덱 v0 + 14비트 위치 + 8면체 법선 (scripts/lib/unc2.mjs)
  */
 export function parseUnicoBin(ab) {
@@ -459,7 +463,9 @@ export function parseUnicoBin(ab) {
   const Q = (1 << bits) - 1;
   const sc = [0, 1, 2].map((k) => (mx[k] - mn[k]) / Q);
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), slot = new Uint8Array(n * SLOTS.length);
+  const occlusion = flags & 4 ? new Uint8Array(n) : null;
   for (let i = 0; i < n; i++) {
+    if (occlusion) occlusion[i] = sl[i * 8 + 5];
     for (let k = 0; k < 3; k++) { pos[i * 3 + k] = mn[k] + q[i * 4 + k] * sc[k]; nor[i * 3 + k] = nr[i * 4 + k]; }
     for (let k = 0; k < 4; k++) { si[i * 4 + k] = sk[i * 8 + k]; sw[i * 4 + k] = sk[i * 8 + 4 + k]; }
     for (let s = 0; s < SLOTS.length; s++) slot[i * SLOTS.length + s] = sl[i * 8 + s];
@@ -472,7 +478,7 @@ export function parseUnicoBin(ab) {
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   const meta = metaBytes && flags & 2 ? JSON.parse(new TextDecoder().decode(metaBytes)) : null;
-  return { geometry: geo, slotWeights: slot, meta, shapeHash, lod: !!(flags & 1) };
+  return { geometry: geo, slotWeights: slot, occlusion, meta, shapeHash, lod: !!(flags & 1) };
 }
 
 /** 예전 형식(헤더 Uint32[4] + Float32 위치 …) — 옛 bin·개발용 */
@@ -494,7 +500,7 @@ function parseV1(ab, dv) {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(sw), 4, true));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
-  return { geometry: geo, slotWeights: new Uint8Array(sl), meta: null, shapeHash: 0, lod: false };
+  return { geometry: geo, slotWeights: new Uint8Array(sl), occlusion: null, meta: null, shapeHash: 0, lod: false };
 }
 
 /** 주민 종 리그 등록: bin 의 meta(뼈대·앵커)로 RIGS[key] 를 만듦. 몸 모양 SDF 는 런타임에 없음 */

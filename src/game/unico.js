@@ -161,7 +161,7 @@ function skinGeometry(rig, pal, ao = false) {
     const src = S.geometry, g = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
     g.setIndex(src.index);
-    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: true })); // 가짜 AO 는 종만, 또렷한 경계는 모두 (12-04 리뷰: 유니코만 갈기 경계가 흐려 젤리처럼 보이고 주민과 그림체가 갈림)
+    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: true, occlusion: S.occlusion })); // 가짜 AO 는 종만, 또렷한 경계는 모두 (12-04 리뷰: 유니코만 갈기 경계가 흐려 젤리처럼 보이고 주민과 그림체가 갈림)
     g.boundingSphere = src.boundingSphere.clone();
     S.byPalette.set(key, g);
   }
