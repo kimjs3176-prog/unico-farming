@@ -79,3 +79,75 @@ export function heroBones(RIGS, bonePos, armOut, ARM_K) {
   };
   return RIGS.biped.bones.map(([n, p]) => ({ name: n, parent: p ? names.indexOf(p) : -1, head: SEG[n][0], tail: SEG[n][1] }));
 }
+
+/**
+ * 팔 웨이트가 어깨 이음새에서 섞이는 폭(m): 팔 표면과 몸 표면까지 거리 차가 ±ARM_BAND/2 안이면 섞임.
+ * ARM_SMOOTH: 이음새 안(거리 차 ARM_BAND 이내)의 몫을 메시 이웃과 평균하는 횟수 — 정점마다 거리로만 정하면
+ * 몫이 들쭉날쭉해, 팔을 들 때 어깨에 가는 줄무늬로 늘어남 (12-05 만세 확대 사진).
+ * 이음새 밖(분명히 팔·분명히 몸)은 0·1 그대로 고정해 평균이 몸통으로 번지지 않음
+ */
+export const ARM_BAND = 0.1, ARM_SMOOTH = 8;
+
+/**
+ * 팔 웨이트를 원래 모양(SDF)으로 다시 정함 (12-05, 사용자 "팔을 들고 점프할 때 인체 연결이 매우 어색해"):
+ * 뼈 열 자동 웨이트는 팔 영향을 몸통 옆·목까지 넓게 퍼뜨려, 만세에서 몸통 윗부분이 팔과 함께 끌려 올라감.
+ * → 팔 몫 = 0.5 + (몸까지 거리 − 팔까지 거리) / ARM_BAND (0..1) 를 이웃과 ARM_SMOOTH 번 평균.
+ *   팔 위는 1, 몸통 위는 0, 이음새 몇 cm 만 섞임.
+ *   나머지 몫은 Blender 웨이트(팔 뼈 뺀 것)를 그대로 비율대로 — 목·엉덩이·꼬리·갈기는 자동 웨이트 그대로.
+ * @param P 모양 프리미티브 (bone, f, skirt) — 어깨 받침(skirt)은 팔 거리에서 뺌
+ */
+export function armWeightsFromShape(geometry, P, boneNames) {
+  const pos = geometry.attributes.position.array, SI = geometry.attributes.skinIndex.array, SW = geometry.attributes.skinWeight.array;
+  const I = geometry.index.array;
+  const n = pos.length / 3, B = boneNames.length;
+  const arms = ['armL', 'armR'].map((name) => ({ bi: boneNames.indexOf(name), prims: P.filter((q) => q.bone === name && !q.skirt) }));
+  const rest = P.filter((q) => q.bone !== 'armL' && q.bone !== 'armR');
+  const body = boneNames.indexOf('body');
+  // 1) 정점마다 거리로 팔 몫
+  let share = arms.map(() => new Float32Array(n));
+  const fixed = new Uint8Array(n); // 이음새 밖: 평균하지 않음
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    let dRest = Infinity;
+    for (const q of rest) dRest = Math.min(dRest, q.f(x, y, z));
+    let near = Infinity;
+    arms.forEach((a, k) => {
+      let d = Infinity;
+      for (const q of a.prims) d = Math.min(d, q.f(x, y, z));
+      share[k][i] = Math.min(1, Math.max(0, 0.5 + (dRest - d) / ARM_BAND));
+      near = Math.min(near, Math.abs(dRest - d));
+    });
+    fixed[i] = near > ARM_BAND ? 1 : 0;
+  }
+  // 2) 이음새 안만 메시 이웃과 평균 (줄무늬 걷기)
+  const nb = Array.from({ length: n }, () => new Set());
+  for (let t = 0; t < I.length; t += 3) for (let j = 0; j < 3; j++) { const a = I[t + j], b = I[t + (j + 1) % 3]; nb[a].add(b); nb[b].add(a); }
+  for (let it = 0; it < ARM_SMOOTH; it++) {
+    share = share.map((s) => {
+      const out = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (fixed[i]) { out[i] = s[i]; continue; }
+        let v = s[i], c = 1; for (const j of nb[i]) { v += s[j]; c++; } out[i] = v / c;
+      }
+      return out;
+    });
+  }
+  // 3) 팔 몫 + 나머지를 Blender 비팔 웨이트에 나눔
+  const w = new Float32Array(B);
+  for (let i = 0; i < n; i++) {
+    w.fill(0);
+    let armSum = 0;
+    arms.forEach((a, k) => { const v = share[k][i] > 0.999 ? 1 : share[k][i] < 0.001 ? 0 : share[k][i]; w[a.bi] = v; armSum += v; });
+    if (armSum > 1) { for (const a of arms) w[a.bi] /= armSum; armSum = 1; }
+    let other = 0;
+    for (let k = 0; k < 4; k++) { const b = SI[i * 4 + k]; if (b !== arms[0].bi && b !== arms[1].bi) other += SW[i * 4 + k]; }
+    const left = 1 - armSum;
+    if (other > 1e-6) for (let k = 0; k < 4; k++) { const b = SI[i * 4 + k]; if (b !== arms[0].bi && b !== arms[1].bi) w[b] += SW[i * 4 + k] / other * left; }
+    else w[body] += left;
+    const order = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4);
+    const sum = order.reduce((s, b) => s + w[b], 0);
+    order.forEach((b, o) => { SI[i * 4 + o] = w[b] > 0 ? b : 0; SW[i * 4 + o] = w[b] / sum; });
+  }
+  geometry.attributes.skinIndex.needsUpdate = geometry.attributes.skinWeight.needsUpdate = true;
+  return geometry;
+}

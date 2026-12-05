@@ -20,8 +20,8 @@ import { buildUnicoGeometry, parseUnicoBin, unicoDecoderReady } from '../src/gam
 import { encodeUNC2, ready as encoderReady } from './lib/unc2.mjs';
 import { SPECIES_IDS, speciesShape, shapeHash, bakeMeta } from './lib/species_shapes.mjs';
 import { bakeAO, bpyAvailable, BPY_PYTHON } from './lib/ao_bake.mjs';
-import { RIGS, bonePos, armOut, ARM_K } from '../src/game/unico_mesh.js';
-import { refineInBlender, heroBones } from './lib/blender_refine.mjs';
+import { RIGS, bonePos, armOut, ARM_K, makeSDF } from '../src/game/unico_mesh.js';
+import { refineInBlender, heroBones, armWeightsFromShape } from './lib/blender_refine.mjs';
 /** 두 발 유니코 Blender 다듬기: [QuadriFlow 목표 사각면, 세분 단계] — 세분 뒤 면은 ×4 (원본 약 1.55만 정점, LOD 약 3.6천) */
 const HERO_REFINE = { biped: [4000, 1], biped_lod: [950, 1] };
 /** Blender 다듬기 입력 SDF 간격(m): 면 수는 리메시가 정하므로 LOD 도 고운 모양에서 */
@@ -73,6 +73,7 @@ for (const [key, file, step] of UNICORN) {
   const r = refine
     ? refineInBlender(buildUnicoGeometry(HERO_SRC_STEP, rig, { joinArms: true }), heroBones(RIGS, bonePos, armOut, ARM_K), { faces: refine[0], subdiv: refine[1] })
     : buildUnicoGeometry(step, rig);
+  if (refine) armWeightsFromShape(r.geometry, makeSDF(rig).P, RIGS[rig].bones.map((b) => b[0])); // 팔 웨이트는 모양으로 (만세에서 몸통이 끌려 올라가지 않게)
   const occlusion = occ(r.geometry, RIGS[rig].bones.map((b) => b[0]), key.endsWith('_lod'));
   write(file, encodeUNC2({ geometry: r.geometry, slotWeights: r.slotWeights, step, lod: key.endsWith('_lod'), occlusion }), `${r.stats.verts} verts, ${r.stats.tris} tris, ${Date.now() - t}ms${occlusion ? ' +AO' : ''}`);
 }

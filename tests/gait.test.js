@@ -254,3 +254,37 @@ test('주인공이 팔을 든 자세(만세·들기·손 흔들기·괭이질·�
     assert.ok(squash / T <= SQUASH_MAX, `${pose}: 눌린 삼각형 ${squash}/${T} (${(squash / T * 100).toFixed(3)}%)`);
   }
 });
+
+// 12-05 사용자 "팔을 들고 점프할 때 인체 연결이 매우 어색해": Blender 뼈 열 웨이트가 팔 영향을 몸통 옆·목까지
+// 퍼뜨려, 만세에서 몸통 윗부분이 팔과 함께 끌려 올라갔다. 이제 팔 웨이트는 원래 모양(SDF)에서 정함
+// (scripts/lib/blender_refine.mjs armWeightsFromShape). 모양으로 보아 분명히 몸인 곳은 팔을 따르지 않아야 한다.
+/** "분명히 몸": 몸 표면까지 거리가 팔 표면까지보다 이만큼(m) 이상 가까운 정점 */
+const TORSO_MARGIN = 0.1;
+/** 그런 정점이 따르는 팔 웨이트 합 상한 */
+const ARM_LEAK_MAX = 0.01;
+test('주인공 몸통·목 정점은 팔 뼈를 따르지 않음 — 만세에서 몸통이 팔에 끌려 올라가지 않게 (팔 끝은 팔만 따름)', async () => {
+  // 준비
+  const { parseUnicoBin, unicoDecoderReady, makeSDF, RIGS } = await import('../src/game/unico_mesh.js');
+  await unicoDecoderReady;
+  const b = readFileSync(new URL('../public/models/unico_biped.bin', import.meta.url));
+  const { geometry: g } = parseUnicoBin(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const P = makeSDF('biped').P, names = RIGS.biped.bones.map((x) => x[0]);
+  const armBones = new Set([names.indexOf('armL'), names.indexOf('armR')]);
+  const isArm = (q) => q.bone === 'armL' || q.bone === 'armR';
+  const arm = P.filter((q) => isArm(q) && !q.skirt), rest = P.filter((q) => !isArm(q));
+  const pos = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+  // 실행
+  let torso = 0, leak = 0, worst = 0, tip = 0, tipBad = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const dA = Math.min(...arm.map((q) => q.f(x, y, z))), dR = Math.min(...rest.map((q) => q.f(x, y, z)));
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (armBones.has(SI.getComponent(i, k))) w += SW.getComponent(i, k);
+    if (dR < dA - TORSO_MARGIN) { torso++; if (w > ARM_LEAK_MAX) leak++; worst = Math.max(worst, w); }
+    if (dA < dR - TORSO_MARGIN) { tip++; if (w < 1 - ARM_LEAK_MAX) tipBad++; }
+  }
+  // 확인
+  assert.ok(torso > 1000 && tip > 100, `분류된 정점 몸 ${torso} · 팔 ${tip}`);
+  assert.equal(leak, 0, `팔 웨이트 ${ARM_LEAK_MAX} 넘는 몸 정점 ${leak}/${torso} (최대 ${worst.toFixed(3)})`);
+  assert.equal(tipBad, 0, `팔을 다 따르지 않는 팔 정점 ${tipBad}/${tip}`);
+});

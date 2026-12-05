@@ -154,7 +154,7 @@ function primitivesBiped() {
     push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K), 0.13, 'body', 'body'); // 어깨 공 = 팔 뿌리 자리·굵기 (팔이 몸에 꽂힌 관처럼 안 보이게)
     // 어깨 받침 (12-04 3차 리뷰: 팔은 몸과 따로 뽑는 닫힌 덩어리라 몸과 안 녹아 뿌리가 둥근 마개로 보임 — 주민 V_ARM.skirt 와 같은 방식):
     //  팔 뼈를 따르는 어깨 공을 몸 어깨 공 자리에 조금 작게 두고 팔을 ARM_FILLET 폭으로 녹여 붙여 몸 표면에서 비스듬히 빠져나오게
-    push(sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K * ARM_SKIRT), 0, 'body', bone);
+    P.push({ f: sph(armRoot(shoulder, hand, ARM_SHAPE().inset), ARM_R * ARM_SHAPE().root * SHOULDER_K * ARM_SKIRT), k: 0, slot: 'body', bone, skirt: true }); // skirt: 팔 웨이트 계산에서 뺌 (blender_refine.mjs)
     // 12-05 (사용자 "팔·손이 어색해", Blender 다듬기와 함께): 곧은 원통 + 공 손 → 팔꿈치가 살짝 굽어 가늘어지는 팔 + 벙어리장갑 손
     const A = HERO_ARM, root = armRoot(shoulder, hand, ARM_SHAPE().inset);
     const d = hand.map((v, i) => v - shoulder[i]), L = Math.hypot(...d), u = d.map((v) => v / L);
