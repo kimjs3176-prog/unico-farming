@@ -149,7 +149,7 @@ test('잰 크기(fixtures/music_levels.json): 모든 테마·변주가 음악 �
   for (const k of ['water', 'roof']) assert.ok(LV.amb[k].rms >= BED_RMS[0] && LV.amb[k].rms <= BED_RMS[1], `${k}: ${LV.amb[k].rms}`);
 });
 
-test('도트 판(테마를 켜지 않은 Music)은 예전 음악 그대로: setScene 이 0.35 문턱, 마디 상태를 쓰지 않음', () => {
+test('테마를 켜지 않은 Music 은 기본 음악 그대로: setScene 이 0.35 문턱, 마디 상태를 쓰지 않음', () => {
   const m = new Music({});
   m.setScene({ daylight: 0.34, kind: 'clear', precip: 0, wind: 0.1 });
   assert.equal(m.mood, 'night');

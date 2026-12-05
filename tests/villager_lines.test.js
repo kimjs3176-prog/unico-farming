@@ -69,7 +69,7 @@ test('말투: 주민은 플레이어에게 반말 (해요체 끝맺음 없음), 
   for (const t of all('granny')) assert.ok(/(단다|거라|니|구나|란다|지|마|게|다)[.!?~… 💕🙏]*$/.test(t.trim()), `할머니 해라체: ${t}`);
 });
 
-test('하트 보상: 주민마다 다르고, 칸마다 돈·씨앗·아이템 중 하나 (도트 판도 무언가 받음), ♥5 는 주민 칭호', () => {
+test('하트 보상: 주민마다 다르고, 칸마다 돈·씨앗·아이템 중 하나, ♥5 는 주민 칭호', () => {
   for (const id of IDS) {
     const R = VILLAGER_HEART_REWARDS[id];
     assert.equal(R.length, 5);

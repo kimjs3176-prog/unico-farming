@@ -18,7 +18,7 @@ export class FishingSim {
   /**
    * 찌 던지기
    * @param ctx.lake 낚시터(호수)면 호수 전용 물고기 등장, ctx.rare 희귀 확률 배수(낚싯대·떡밥), ctx.bait 떡밥: 입질이 빨라짐
-   * @param ctx.season 계절 id (주면 제철 ×3·철 지남 ×0.25, 안 주면 예전 그대로 — 도트 판)
+   * @param ctx.season 계절 id (주면 제철 ×3·철 지남 ×0.25, 안 주면 계절과 무관하게)
    */
   cast({ night = false, raining = false, paddy = false, lake = false, cold = false, rare = 1, bait = false, season } = {}) {
     this.state = 'waiting';
@@ -94,7 +94,7 @@ export class FishingSim {
 
 /**
  * 곤충 등장 추첨 (시간대·날씨, season 을 주면 계절도)
- * season 이 없으면 예전과 똑같이 (도트 판 bugs.js). 있으면 제철 ×3·철 지남 ×0.25, 반딧불이·매미·호랑나비는 여름만,
+ * season 이 없으면 계절과 무관하게. 있으면 제철 ×3·철 지남 ×0.25, 반딧불이·매미·호랑나비는 여름만,
  * 고추잠자리·귀뚜라미는 가을만, 겨울엔 나는 곤충은 희귀한 것(★3 이상)만
  */
 export function rollBug(rng = Math.random, { night = false, raining = false, season } = {}) {

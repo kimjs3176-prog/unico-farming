@@ -43,7 +43,7 @@ export function weatherIco(w) {
 
 /**
  * 오래된 기기(Windows 10·옛 안드로이드·iOS)에 없는 Emoji 13 이후 글자 → 옛 이모지 또는 자체 아이콘
- * items.js·decor.js 의 글자는 도트 판과 함께 쓰므로 고치지 않고, 3D 판 화면이 보여 줄 때만 바꿈
+ * items.js·decor.js 의 글자(이모지)는 저장·규칙 데이터라 고치지 않고, 화면이 보여 줄 때만 바꿈
  * ico: 자체 아이콘 이름 (HTML 자리), alt: 글자만 쓸 수 있는 자리(알림·캔버스)
  */
 export const EMOJI_OVERRIDE = {

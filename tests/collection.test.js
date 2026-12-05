@@ -10,7 +10,7 @@ import { LEVEL_GIFTS } from '../src/game/sim/unlocks.js';
 import { encodeLook, decodeLook } from '../src/game/sim/costume.js';
 import { sanitizeLook } from '../server/rooms.js';
 
-test('출하 목록은 작물 5 · 쌀 ★1~★5 · 가공품 · 황금 생산물 3 = 25종이고 도트 판 탭은 세 칸 그대로', () => {
+test('출하 목록은 작물 5 · 쌀 ★1~★5 · 가공품 · 황금 생산물 3 = 25종이고 기본 탭은 세 칸 그대로', () => {
   assert.equal(SHIP_IDS.length, 25);
   for (const k of Object.keys(CROPS)) assert.ok(SHIP_IDS.includes(k), k);
   for (const k of ['rice_1', 'rice_5', 'goods_kimchi', 'egg_gold', 'wool_gold']) assert.ok(SHIP_IDS.includes(k), k);
@@ -34,10 +34,10 @@ test('ship(id, n) 은 출하 열쇠만 받고 개수를 쌓으며, 처음일 때
   assert.equal(c.add('tomato').isNew, true, 'add 도 출하 열쇠를 받음');
 });
 
-test('도트 판 기본 claimCompletions 는 세 탭만 보고, 빈 탭(전체 0)은 완성으로 치지 않음', () => {
+test('기본 claimCompletions 는 세 탭만 보고, 빈 탭(전체 0)은 완성으로 치지 않음', () => {
   const c = new Collection();
   for (const k of SHIP_IDS) c.ship(k, 1);
-  assert.deepEqual(c.claimCompletions(), [], '도트 판: 출하를 다 채워도 새 보상 없음');
+  assert.deepEqual(c.claimCompletions(), [], '기본: 출하를 다 채워도 새 보상 없음');
   assert.deepEqual(c.claimCompletions(BOOK_CATS_3D), [{ cat: 'ship', money: COMPLETE_REWARD.ship }]);
   assert.deepEqual(c.claimCompletions(BOOK_CATS_3D), [], '한 번만');
   assert.deepEqual(c.completed(), ['ship']);

@@ -89,7 +89,7 @@ export function festivalAt(day, time = 0.5) {
   return f ? { ...f, day: d, key: festivalKey(d), night: hour >= 19 || hour < FEST_OPEN_H } : null;
 }
 
-/** 장터 값 축제 (economy.festival): { id, name, mult } — name 에 '축제' 를 꼭 넣음 (도트 판·HUD 띠가 그대로 씀) */
+/** 장터 값 축제 (economy.festival): { id, name, mult } — name 에 '축제' 를 꼭 넣음 (HUD 띠가 그대로 씀) */
 export function priceFestival(day, mult) {
   const f = festivalOf(day);
   return f ? { id: f.id, name: `${f.name}! 오늘은 모든 농산물·생산물 ${mult}배`, mult } : null;

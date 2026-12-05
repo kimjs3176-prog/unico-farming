@@ -84,7 +84,7 @@ export function balanceBlocks() {
     const n = listOf(c).length, ms = Math.max(0, Math.ceil(n / MILESTONE_EVERY) - 1);
     book.push(`| ${CATEGORY_NAMES[c]}${c === 'ship' ? ' (3D 판)' : ''} | ${n} | ${COMPLETE_REWARD[c].toLocaleString()}🪙 + 트로피 | ${ms ? `${MILESTONE_EVERY}종마다 ${ms}번` : '없음'} |`);
   }
-  book.push('', `자연 도감(물고기·곤충·과일) ${['fish', 'bug', 'fruit'].map((c) => itemsOf(c).length).join('·')}종은 도트 판과 같음. 출하 탭은 장터 판매·주문 납품으로 채워짐.`);
+  book.push('', `자연 도감(물고기·곤충·과일) ${['fish', 'bug', 'fruit'].map((c) => itemsOf(c).length).join('·')}종. 출하 탭은 장터 판매·주문 납품으로 채워짐.`);
   return { crops: crop.join('\n'), rice: rice.join('\n'), ranch: ranch.join('\n'), book: book.join('\n') };
 }
 

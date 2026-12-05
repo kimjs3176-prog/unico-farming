@@ -99,7 +99,7 @@ export const ITEMS = {
   fest_token: { name: '축제 엽전', emoji: '🎫', price: 0, cat: 'seed' },
 };
 
-export const CATEGORY_NAMES = { ranch: '특별 생산물', goods: '가공품', treasure: '물속 보물', fish: '물고기', bug: '곤충', fruit: '과일', rice: '쌀', seed: '씨앗', ship: '출하' }; // ship: 3D 판 출하 도감 탭 (도트 판은 BOOK_CATS 열쇠만 읽음)
+export const CATEGORY_NAMES = { ranch: '특별 생산물', goods: '가공품', treasure: '물속 보물', fish: '물고기', bug: '곤충', fruit: '과일', rice: '쌀', seed: '씨앗', ship: '출하' }; // ship: 출하 도감 탭
 
 export const itemsOf = (cat) => Object.keys(ITEMS).filter((k) => ITEMS[k].cat === cat);
 
@@ -112,7 +112,7 @@ export const SEASON_IN = 3, SEASON_OUT = 0.25;
 export const inSeason = (id, season) => !season || !ITEMS[id]?.seasons || ITEMS[id].seasons.includes(season);
 /** 한 계절에만 나는가 (도감 '이 계절에만' 표시) */
 export const seasonOnly = (id) => ITEMS[id]?.seasons?.length === 1;
-/** 추첨 무게 배수: 계절이 없으면 1 (도트 판·예전 호출 그대로), strict 는 철 지나면 0 */
+/** 추첨 무게 배수: 계절이 없으면 1, strict 는 철 지나면 0 */
 export function seasonWeight(id, season) {
   const it = ITEMS[id];
   if (!season || !it?.seasons) return 1;

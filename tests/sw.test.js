@@ -3,29 +3,26 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { swSource, swLists, PIXEL_RE } from '../vite.config.js';
+import { swSource, swLists } from '../vite.config.js';
 import { modelQuery } from '../src/game/fetch_gz.js';
 import { swAllowed, Pwa, playBusy, UPDATE_TOAST, APPLY_WAIT_MS, mountSettingsRow, hookSettings, otherTabs } from '../src/game/sw_register.js';
 
 const VERS = { 'q_nature.glb': 'aaaaaaaaaa', 'unico_biped.bin': 'bbbbbbbbbb' };
-/** vite 번들 흉내: 3D 판 입구 + three + 낚시(동적) + 도트 판 */
+/** vite 번들 흉내: 입구 + three + 낚시(동적) */
 const BUNDLE = {
   'assets/main-1.js': { type: 'chunk', isEntry: true, name: 'main', facadeModuleId: '/x/index.html', fileName: 'assets/main-1.js', imports: ['assets/three-1.js'], dynamicImports: ['assets/fishing-1.js'], viteMetadata: { importedCss: new Set(['assets/main-1.css']) } },
   'assets/three-1.js': { type: 'chunk', fileName: 'assets/three-1.js', imports: [], dynamicImports: [] },
   'assets/fishing-1.js': { type: 'chunk', fileName: 'assets/fishing-1.js', imports: ['assets/three-1.js'], dynamicImports: [] },
-  'assets/pixel-1.js': { type: 'chunk', isEntry: true, name: 'pixel', facadeModuleId: '/x/pixel.html', fileName: 'assets/pixel-1.js', imports: ['assets/three-1.js'], dynamicImports: [], viteMetadata: { importedCss: new Set(['assets/pixel-1.css']) } },
-  'assets/Galmuri11-1.woff2': { type: 'asset', fileName: 'assets/Galmuri11-1.woff2' },
   'assets/model-preload-1.js': { type: 'asset', fileName: 'assets/model-preload-1.js' },
 };
 
-test('sw 목록: 3D 판 청크·CSS·미리 받기 + 모델은 fetch_gz 가 쓰는 주소 그대로, 도트 판·아이템 아이콘 판은 없음', () => {
+test('sw 목록: 청크·CSS·미리 받기 + 모델은 fetch_gz 가 쓰는 주소 그대로, 아이템 아이콘 판은 없음', () => {
   const L = swLists(BUNDLE, VERS, '/');
   for (const f of ['/', '/index.html', '/manifest.webmanifest', '/font-css.js', '/assets/main-1.js', '/assets/main-1.css', '/assets/three-1.js', '/assets/fishing-1.js', '/assets/model-preload-1.js']) assert.ok(L.core.includes(f), f);
   // fetch_gz.js: `${url}.gz${modelQuery(url)}` / `${url}${modelQuery(url)}`
   assert.ok(L.modelsGz.includes(`/models/q_nature.glb.gz${modelQuery('/models/q_nature.glb', VERS)}`));
   assert.ok(L.modelsRaw.includes(`/models/unico_biped.bin${modelQuery('/models/unico_biped.bin', VERS)}`));
   const all = [...L.core, ...L.modelsGz, ...L.modelsRaw, ...L.extra];
-  assert.deepEqual(all.filter((u) => PIXEL_RE.test(u)), [], '도트 판 파일');
   assert.deepEqual(all.filter((u) => /\/ui\/items/.test(u)), [], '아이템 아이콘 판은 창을 열 때 받음');
   // 하위 경로 배포
   assert.ok(swLists(BUNDLE, VERS, '/farm/').modelsGz.every((u) => u.startsWith('/farm/models/')));
@@ -51,10 +48,9 @@ function runSw({ online = true } = {}) {
   return { src, h, store, fire, req, fetched, self };
 }
 
-test('sw: /pixel.html 화면은 캐시로 답하지 않음 (망이 끊겨도), 3D 판 화면은 끊기면 캐시한 index.html', async () => {
+test('sw: 다른 화면 주소는 캐시로 답하지 않음 (망이 끊겨도), 게임 화면은 끊기면 캐시한 index.html', async () => {
   const w = runSw({ online: false });
-  assert.equal(w.fire(w.req('/pixel.html', 'navigate')), null, '도트 판은 손대지 않음');
-  assert.equal(w.fire(w.req('/assets/pixel-1.js')), null);
+  assert.equal(w.fire(w.req('/other.html', 'navigate')), null, '모르는 화면은 손대지 않음');
   assert.equal(await w.fire(w.req('/', 'navigate')), 'CACHED-INDEX');
   assert.equal(await w.fire(w.req('/index.html', 'navigate')), 'CACHED-INDEX');
 });

@@ -62,4 +62,3 @@ PC(1280×800)·폰(390×844, 터치)에서 HUD·☰ 메뉴·장터·가방·퀘�
 - 흰 글자가 올라가는 청록은 `--teal-t-hi/--teal-t/--teal-t-d` (`src/ui/theme.css` 맨 아래). 장식용 `--teal` 은 그대로 둬도 됨
 - 대화 이름표·선택지 번호 글자색은 `--dlg-on` 이 배경색에 맞춰 자동. 새 인물 색을 넣으면 `tests/contrast.test.js` 목록에 추가
 - 아이콘만 보이는 버튼은 만들 때 `setAttribute('aria-label', …)`
-- 도트 판(`pixel.html`)은 캔버스 UI 라 이 스크립트 대상이 아님 → 수동 점검표만

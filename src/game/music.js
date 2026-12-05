@@ -1,6 +1,6 @@
 /**
  * 절차적 배경음악 + 환경음
- * - 예전 음악(도트 판·테마를 켜지 않으면): C장조 오음계 랜덤 워크, I–vi–IV–V(낮) / vi–IV–I–V(밤)
+ * - 기본 음악(테마를 켜지 않으면): C장조 오음계 랜덤 워크, I–vi–IV–V(낮) / vi–IV–I–V(밤)
  * - 테마 음악(3D 판: attach(game, { themes: true })): music_themes.js 의 16마디 가락을 두 번 돌고 바깥에서는 15~40초 쉼,
  *   상태(미니게임 > 집 안 > 밤 > 낮)·계절·비·축제에 따라 마디 첫 박에서만 바꿈
  * - 환경음: 낮 새소리, 밤 귀뚜라미, 비(필터 노이즈), 바람 (+ 붙은 ambience.js: 물가·개구리·매미·지붕 빗소리)
@@ -22,7 +22,7 @@ export const rainGainFor = (kind, precip) => (kind === 'rain' || kind === 'storm
 export const REST_MIN = 15, REST_MAX = 40, TAIL_BARS = 4, PASSES = 2;
 
 export class Music {
-  /** opts.themes: 테마 음악 (3D 판). 없으면 예전 그대로 (도트 판) */
+  /** opts.themes: 테마 음악. 없으면 기본 음악 */
   constructor(audio, opts = {}) {
     this.audio = audio;
     this.themed = !!opts.themes;

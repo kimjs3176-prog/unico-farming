@@ -53,13 +53,13 @@ test("끔으로 저장했으면 소리 장치를 만들 때 마스터가 0 (비�
   assert.equal(b.master.gain.value, b.volume.master);
 });
 
-test('opts.prefs 가 있을 때만 생성자에서 불러오고, 순환·세 단추는 저장함 (도트 판 new Audio() 는 저장 안 함)', () => {
+test('opts.prefs 가 있을 때만 생성자에서 불러오고, 순환·세 단추는 저장함 (그냥 new Audio() 는 저장 안 함)', () => {
   const s = store({ [AUDIO_PREF_KEY]: JSON.stringify({ enabled: false, musicOn: false }) });
   const keep = globalThis.localStorage;
   globalThis.localStorage = s;
   try {
     const plain = new Audio();
-    assert.equal(plain.mode, 'all', '도트 판은 저장값을 읽지 않음');
+    assert.equal(plain.mode, 'all', 'prefs 가 없으면 저장값을 읽지 않음');
     const a = new Audio({ prefs: true });
     assert.equal(a.mode, 'off');
     assert.equal(a.cycle(), 'all');

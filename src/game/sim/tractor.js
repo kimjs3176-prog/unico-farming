@@ -1,47 +1,4 @@
-/** 트랙터 밭갈이 미니게임: 격자 밭을 제한시간 안에 최대한 많이 갈기 (도트 버전 src/pixel 이 씀) */
-export const TRACTOR_TIME = 60;
-
-export class FieldSim {
-  constructor(cols, rows, cell, x0, z0, rocks = []) {
-    Object.assign(this, { cols, rows, cell, x0, z0 });
-    this.plowed = new Uint8Array(cols * rows);
-    this.rocks = new Set(rocks.map(([c, r]) => c + r * cols));
-    this.score = 0;
-    this.time = TRACTOR_TIME;
-    this.running = false;
-    this.hits = 0;
-  }
-
-  start() { this.plowed.fill(0); this.score = 0; this.time = TRACTOR_TIME; this.running = true; this.hits = 0; }
-
-  cellAt(x, z) {
-    const c = Math.floor((x - this.x0) / this.cell), r = Math.floor((z - this.z0) / this.cell);
-    if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) return -1;
-    return c + r * this.cols;
-  }
-
-  isRock(x, z) { const i = this.cellAt(x, z); return i >= 0 && this.rocks.has(i); }
-
-  /** 쟁기 위치가 지나간 셀을 갈기. 새로 갈린 셀 인덱스 또는 -1 */
-  plowAt(x, z) {
-    if (!this.running) return -1;
-    const i = this.cellAt(x, z);
-    if (i < 0 || this.rocks.has(i) || this.plowed[i]) return -1;
-    this.plowed[i] = 1;
-    this.score++;
-    return i;
-  }
-
-  tick(dt) {
-    if (!this.running) return false;
-    this.time -= dt;
-    if (this.time <= 0 || this.score >= this.cols * this.rows - this.rocks.size) { this.time = Math.max(0, this.time); this.running = false; return true; }
-    return false;
-  }
-
-  reward() { return Math.round(this.score * 6 + (this.score >= 30 ? 100 : 0)); }
-}
-
+/** 트랙터·자전거·농장 카트: 밭갈이(FreeField)와 차량 모델(Vehicle) */
 /**
  * 트랙터 밭 (마을 탈것이 된 트랙터로 자유롭게 가는 밭): 시간 제한 없이 쟁기가 지나간 칸이 갈리고,
  * 갈린 칸은 REGROW 초 뒤 다시 풀밭으로 돌아와 언제든 또 갈 수 있음
