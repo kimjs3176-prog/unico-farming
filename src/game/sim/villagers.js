@@ -22,7 +22,7 @@ export const HEART_REWARDS = [
 ];
 
 /**
- * 주민마다 다른 하트 보상 (없는 칸은 HEART_REWARDS). 모든 칸에 돈·씨앗·아이템 중 하나는 꼭 (도트 판 applyHeart 도 무언가 줌).
+ * 주민마다 다른 하트 보상 (없는 칸은 HEART_REWARDS). 모든 칸에 돈·씨앗·아이템 중 하나는 꼭.
  * ♥5 title = 그 주민이 붙여 주는 칭호 (3D 판 이름표). 말투는 docs/CHARACTERS.md §말투
  */
 export const VILLAGER_HEART_REWARDS = {

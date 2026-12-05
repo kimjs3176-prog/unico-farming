@@ -2,7 +2,7 @@ import { ITEMS, itemsOf } from './items.js';
 import { CROPS } from './crops.js';
 
 /** 도감: 처음 잡은 날, 개수, 최대 크기. 카테고리 완성 보상 */
-// 도트 판은 BOOK_CATS 로 도감 탭을 만듦 → 이 세 칸은 그대로 (출하 탭은 3D 판만 BOOK_CATS_3D)
+// 기본 도감 탭 세 칸 (출하 탭까지 넣은 목록은 BOOK_CATS_3D)
 export const BOOK_CATS = ['fish', 'bug', 'fruit'];
 /** 출하 도감: 작물 · 쌀 ★1~★5 · 가공품 · 특별 생산물 (팔거나 납품하면 채워짐) */
 export const SHIP_IDS = [
@@ -89,7 +89,7 @@ export class Collection {
     return out;
   }
 
-  /** 새로 완성된 카테고리 보상 수령 (기본은 도트 판과 같은 세 탭, 빈 탭은 완성으로 치지 않음) */
+  /** 새로 완성된 카테고리 보상 수령 (기본은 세 탭, 빈 탭은 완성으로 치지 않음) */
   claimCompletions(cats = BOOK_CATS) {
     const out = [];
     for (const c of cats) {

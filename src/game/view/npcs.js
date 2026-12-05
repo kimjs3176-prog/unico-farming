@@ -98,7 +98,7 @@ export class NPCs {
   constructor(game) {
     this.game = game;
     this.list = Object.entries(LAYOUT.npcs).map(([id, n]) => {
-      // 3D 판은 동물 주민 (종·이름은 species.js, 도트판 이름은 sim/villagers.js 그대로). 메시가 없으면 Unico 가 유니콘으로 대체
+      // 3D 판은 동물 주민 (종·이름은 species.js). 메시가 없으면 Unico 가 유니콘으로 대체
       const u = new Unico(game.assets, { outfit: OUTFITS[id], palette: id, species: n.species ?? VILLAGER_SPECIES[id] });
       const name = u.species ? villagerName(id) ?? n.name : VILLAGERS[id]?.name ?? n.name;
       u.setName(`${ROLE_ICON[id] || ''} ${name}`, '#231916', 'rgba(255,248,225,0.92)');

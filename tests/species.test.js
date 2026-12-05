@@ -284,14 +284,14 @@ test('이름표 높이: 종은 키에 맞춰 (최소 2.0), 유니콘은 예전 �
   assert.equal(new Unico(null, { palette: 'merchant', name: 'x' }).label.position.y, 2.55);
 });
 
-test('데이터: 3D 이름·종 매핑, 도트판 이름은 그대로(유니코), 조사', async () => {
+test('데이터: 3D 이름·종 매핑, sim 의 예전 이름은 그대로(유니코), 조사', async () => {
   const NAMES = { merchant: '장터 여우', researcher: '연구원 너구리', guide: '안내 강아지', granny: '곰 할머니', fisher: '낚시꾼 고양이', kid: '꼬마 토끼' };
   const { PALETTES } = await import('../src/game/unico.js');
   for (const [id, name] of Object.entries(NAMES)) {
     assert.equal(villagerName(id), name);
     assert.ok(SPECIES[VILLAGER_SPECIES[id]], id);
     assert.ok(PALETTES[id], `${id}: 대체 유니콘 팔레트`);
-    assert.ok(VILLAGERS[id].name.endsWith('유니코'), `${id}: 도트판 이름은 바꾸지 않음`);
+    assert.ok(VILLAGERS[id].name.endsWith('유니코'), `${id}: sim 의 예전 이름은 바꾸지 않음`);
     assert.equal(josa(name, '와/과'), '와');
   }
   assert.equal(new Set(Object.values(VILLAGER_SPECIES)).size, 6, '6명 모두 다른 종');

@@ -10,7 +10,7 @@ import { dailyRequest } from '../src/game/sim/angling.js';
 /** 고정 rng (mulberry32): 씨앗이 작아도 첫 값이 고르게 */
 const seededRng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-test('곤충: 계절을 안 주면 예전과 똑같은 결과 (도트 판), 같은 rng 는 같은 곤충', () => {
+test('곤충: 계절을 안 주면 예전과 똑같은 결과, 같은 rng 는 같은 곤충', () => {
   for (let s = 1; s < 200; s++) for (const ctx of [{ night: false }, { night: true }, { night: false, raining: true }]) {
     assert.equal(rollBug(seededRng(s), ctx), rollBug(seededRng(s), { ...ctx, season: undefined }), `씨앗 ${s}`);
   }
@@ -92,7 +92,7 @@ test('제철 작물: 25% 빨리 자라고 10% 비싸게, 겨울엔 ×0.6, 제철
   for (const c of Object.keys(CROPS)) assert.ok(SEASONS.some((s) => s.crops.includes(c)), c);
 });
 
-test('밭: growthMult 를 주면 그만큼 빨리 자람 (주지 않으면 예전과 같음 — 도트판 호환)', () => {
+test('밭: growthMult 를 주면 그만큼 빨리 자람 (주지 않으면 예전과 같음)', () => {
   const grow = (mult) => {
     const f = new FarmSim(1);
     f.weedChance = 0;

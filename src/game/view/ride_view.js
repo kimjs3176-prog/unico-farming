@@ -314,7 +314,7 @@ export class RideView {
         g.audio.play('dig', 0.3);
         g.fx.burst(px, 0.3, pz, 0x8a6a45, 4);
         g.economy.earn(PLOW_COIN);
-        // 한 번 타서 간 칸 수: 5칸이면 '운전 면허', 많이 갈수록 '밭갈이 달인' (도트 버전 미니게임과 같은 퀘스트)
+        // 한 번 타서 간 칸 수: 5칸이면 '운전 면허', 많이 갈수록 '밭갈이 달인'
         this.runPlowed = (this.runPlowed || 0) + 1;
         if (this.runPlowed === 5) g.onEvent('tractor');
         g.onEvent('plowbest', this.runPlowed);

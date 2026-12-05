@@ -15,7 +15,7 @@ export const BUILDINGS = {
 };
 export const RUSH_PER_SEC = 2;
 /**
- * 건물 등급 ★2·★3 (BUILDINGS 는 그대로 — 도트 판 src/pixel/regions.js 도 같은 표를 씀)
+ * 건물 등급 ★2·★3 (BUILDINGS 는 그대로)
  *  - 값: 기본 가격의 2.5배·6배. 대부분 꾸밈(조금 큰 모양·깃발) + 수익이 아닌 효과, 수익 효과는 조금만 (직판장 최대 ×1.15, 방앗간·온실은 그대로)
  *  - effect 는 그 등급의 효과 전체 (기본 효과를 바꿔 씀)
  */

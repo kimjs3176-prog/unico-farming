@@ -64,7 +64,7 @@ export const DECOR_LIMITED = [
 /** 꾸미기 창·불러오기에 쓰는 전체 목록 (DECOR 는 기본 20개 그대로 — 레벨 해금 카드 sim/unlocks.js 가 읽음) */
 export const DECOR_ALL = [...DECOR, ...DECOR_PREMIUM, ...DECOR_LIMITED];
 export const DECOR_BY_ID = Object.fromEntries(DECOR_ALL.map((d) => [d.id, d]));
-/** 기본 탭 3개 (도트 판 꾸미기 창이 읽음 — 특별 소품은 DECOR 에 없으므로 여기에 넣지 않음) */
+/** 기본 탭 3개 (특별 소품은 DECOR 에 없으므로 여기에 넣지 않음) */
 export const DECOR_CATS = [['garden', '🌷 정원'], ['furniture', '🪑 가구'], ['props', '📦 소품']];
 /** 3D 꾸미기 창 탭: 기본 + ✨ 특별 + registerDecor 로 더한 탭 */
 export const DECOR_CATS_ALL = [...DECOR_CATS, ['special', '✨ 특별']];
@@ -81,7 +81,7 @@ export function registerDecor(def) {
   if (def.tint && Number.isFinite(+def.tint.color)) d.tint = Array.isArray(def.tint.mats) ? { color: +def.tint.color, mode: 'mats', mats: def.tint.mats.map(String) } : { color: +def.tint.color, mode: def.tint.mode === 'green' ? 'green' : 'all' };
   if (def.limited) d.limited = true;
   if (def.tokens) d.tokens = def.tokens; // 축제 엽전으로만 바꾸는 소품 (코인으로는 못 삼)
-  // 기본 목록(DECOR)·기본 탭은 그대로 → 도트 판·레벨 해금 카드는 기본 20개만 봄
+  // 기본 목록(DECOR)·기본 탭은 그대로 → 레벨 해금 카드는 기본 20개만 봄
   if (!DECOR_CATS_ALL.some(([c]) => c === d.cat)) DECOR_CATS_ALL.push([d.cat, def.catLabel || d.cat]);
   DECOR_ALL.push(d);
   DECOR_BY_ID[d.id] = d;

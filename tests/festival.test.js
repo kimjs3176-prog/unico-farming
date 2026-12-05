@@ -29,7 +29,7 @@ test('축제: 계절 7일째마다 그 계절 축제 (봄꽃·단오·한가위�
     assert.ok(f.fact.length > 20 && f.desc && f.skin.good.length === 2 && f.skin.gold && f.skin.bad, f.id);
     assert.ok(f.stall.length >= 1 && f.stall.length <= 2, `${f.id} 한정 꾸미기 1~2개`);
   }
-  // Economy.isFestival(도트 판이 씀)과 같은 날
+  // Economy.isFestival 과 같은 날
   for (let d = 1; d <= 60; d++) assert.equal(!!festivalOf(d), Economy.isFestival(d), `${d}일`);
 });
 

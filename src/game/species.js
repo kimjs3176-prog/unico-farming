@@ -1,5 +1,5 @@
 // 주민 동물 종의 런타임 표 (모양 SDF 는 scripts/lib/species_shapes.mjs 에서 bin 으로 구움, 여기는 색·얼굴 부품 크기·옷·움직임)
-// 3D 판 이름은 여기서만 바꿈. 도트판(src/pixel)은 sim/villagers.js 의 이름을 그대로 씀
+// 주민 이름은 여기서만 바꿈 (sim/villagers.js 의 예전 이름은 저장·테스트용으로 그대로 둠)
 
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
 

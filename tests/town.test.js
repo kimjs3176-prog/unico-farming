@@ -113,5 +113,5 @@ test('건물 등급 저장·불러오기: 등급은 남고, 등급 없는 옛 �
   const odd = new TownSim(5); odd.load({ sites: [{ type: 'tank', state: 'done', left: 0, tier: 99 }, { type: 'mill', state: 'building', left: 5, tier: 3 }] });
   assert.equal(odd.tierOf(0), 3);
   assert.equal(odd.tierOf(1), 1, '공사 중이면 등급 없음');
-  assert.deepEqual(Object.keys(BUILDINGS), ['pavilion', 'tank', 'stand', 'glasshouse', 'mill'], '도트 판이 쓰는 건물 표는 그대로');
+  assert.deepEqual(Object.keys(BUILDINGS), ['pavilion', 'tank', 'stand', 'glasshouse', 'mill'], '건물 표는 그대로');
 });

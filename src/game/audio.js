@@ -111,7 +111,7 @@ export function spatial(L, x, z, minGain = 0) {
 }
 
 export class Audio {
-  /** opts.prefs: 소리 설정을 저장·복원 (3D 판 boot.js). 도트 판은 예전처럼 저장 없이 */
+  /** opts.prefs: 소리 설정을 저장·복원 (boot.js). 없으면 저장 없이 */
   constructor(opts = {}) {
     this.ctx = null;
     this.enabled = true;

@@ -91,7 +91,7 @@ test('registerDecor: 새 소품을 목록·찾기표에 더하고, 잘못된 id�
   const def = registerDecor({ id: 'test_lantern', name: '시험 등불', icon: '🏮', price: 300, lv: 2, model: 'lamp', cat: 'festival_t', catLabel: '🎉 축제' });
   assert.ok(def);
   assert.equal(DECOR_BY_ID.test_lantern, def);
-  assert.ok(DECOR_ALL.includes(def) && !DECOR.includes(def), '기본 목록(도트 판·해금 카드)에는 넣지 않음');
+  assert.ok(DECOR_ALL.includes(def) && !DECOR.includes(def), '기본 목록(해금 카드)에는 넣지 않음');
   assert.ok(DECOR_CATS_ALL.some(([c]) => c === 'festival_t') && !DECOR_CATS.some(([c]) => c === 'festival_t'));
   assert.equal(registerDecor({ id: 'test_lantern', name: 'x', model: 'lamp' }), null, '겹치는 id');
   assert.equal(registerDecor({ id: 'Bad Id!', name: 'x', model: 'lamp' }), null);
@@ -107,7 +107,7 @@ test('registerDecor: 새 소품을 목록·찾기표에 더하고, 잘못된 id�
   DECOR_CATS_ALL.splice(DECOR_CATS_ALL.findIndex(([c]) => c === 'festival_t'), 1);
 });
 
-test('도트 판이 읽는 기본 탭에는 빈 ✨ 특별 탭이 없음 (특별 소품은 DECOR_ALL 에만)', () => {
+test('기본 탭에는 빈 ✨ 특별 탭이 없음 (특별 소품은 DECOR_ALL 에만)', () => {
   for (const [c] of DECOR_CATS) assert.ok(DECOR.some((d) => d.cat === c), `${c} 탭이 비어 있음`);
   assert.ok(DECOR_CATS_ALL.some(([c]) => c === 'special'));
   assert.equal(DECOR.length, 20);
