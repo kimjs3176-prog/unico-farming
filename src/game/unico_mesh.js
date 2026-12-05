@@ -251,6 +251,20 @@ export const THIN_BONES = new Set(['earL', 'earR', 'earL2', 'earR2', 'tail', 'ta
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /**
+ * 주민 모양 객체 → 굽기 입력 (프리미티브·SDF·경계·뼈 이름·관절 폭·칠하기 층)
+ * @param opts.thick 귀·꼬리 뼈 프리미티브를 이만큼 두껍게 (LOD 전용)
+ */
+export function shapeInputs(shape, { thick = 0 } = {}) {
+  const P = thick ? shape.P.map((q) => (THIN_BONES.has(q.bone) ? { ...q, f: ((f) => (x, y, z) => f(x, y, z) - thick)(q.f) } : q)) : shape.P;
+  return {
+    P, sdf: thick || !shape.sdf ? unionSDF(P) : shape.sdf,
+    bounds: shape.bounds, boneNames: shape.bones.map((b) => b[0]), sigma: { ...SIGMA, ...(shape.sigma || {}) },
+    // 칠하기: 층 오름차순, 같은 층은 선언 순 (위 층이 아래 층을 덮음)
+    PAINT: (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i),
+  };
+}
+
+/**
  * Surface Nets 로 메시 추출 + 부드러운 법선(SDF 기울기) + 색 슬롯 가중치 + 스킨 가중치
  * @param rig 'quad' | 'biped' (유니콘) 또는 모양 객체 { P, PAINT, bones, bounds, sigma, sdf } (주민 종, 굽기 전용)
  * @param opts.thick 모양 객체일 때 귀·꼬리 뼈 프리미티브를 이만큼 두껍게 (LOD 전용)
@@ -264,11 +278,7 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0, join
     bounds = RIGS[rig].bounds; boneNames = RIGS[rig].bones.map((b) => b[0]); sigma = rig === 'biped' ? { ...SIGMA, armL: 0.022, armR: 0.022 } : SIGMA;
     PAINT = P.filter((q) => q.paint).map((q) => q.paint);
   } else {
-    P = thick ? shape.P.map((q) => (THIN_BONES.has(q.bone) ? { ...q, f: ((f) => (x, y, z) => f(x, y, z) - thick)(q.f) } : q)) : shape.P;
-    sdf = thick || !shape.sdf ? unionSDF(P) : shape.sdf;
-    bounds = shape.bounds; boneNames = shape.bones.map((b) => b[0]); sigma = { ...SIGMA, ...(shape.sigma || {}) };
-    // 칠하기: 층 오름차순, 같은 층은 선언 순 (위 층이 아래 층을 덮음)
-    PAINT = (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i);
+    ({ P, sdf, bounds, boneNames, sigma, PAINT } = shapeInputs(shape, { thick }));
   }
   const bake = (primitives, field) => extractSurface(step, primitives, field, bounds, boneNames, sigma, PAINT);
   // joinArms: 팔까지 한 덩어리로 (Blender 다듬기 입력 — scripts/lib/blender_refine.mjs 가 자동 웨이트로 다시 붙임)
@@ -287,6 +297,55 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0, join
   const stats = { ...bodyPart.stats, verts: geometry.attributes.position.count, tris: geometry.index.count / 3,
     clip: bodyPart.stats.clip + armPart.stats.clip };
   return { geometry, slotWeights, sdf, stats };
+}
+
+/**
+ * 표면 위 점마다 색 슬롯·스킨 가중치를 모양(프리미티브)에서 정함 — Surface Nets 굽기와
+ * Blender 로 다시 짠 주민 메시(scripts/build-unico-mesh.mjs)가 같은 규칙을 씀
+ * @param pos Float32Array(n*3) · P 프리미티브 · boneNames · sigma (뼈별 관절 경계 폭) · PAINT 칠하기 층(정렬된 것)
+ */
+export function shapeAttributes(pos, P, boneNames, sigma, PAINT = []) {
+  const S = SLOTS.length, nV = pos.length / 3;
+  const slotW = new Float32Array(nV * S);
+  const skinIndex = new Uint16Array(nV * 4), skinWeight = new Float32Array(nV * 4);
+  const dist = new Float32Array(P.length);
+  const pSlot = P.map((q) => SLOTS.indexOf(q.slot)), pBone = P.map((q) => boneNames.indexOf(q.bone));
+  const bw = new Float32Array(boneNames.length), bd = new Float32Array(boneNames.length);
+  for (let i = 0; i < nV; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    let dmin = Infinity;
+    for (let q = 0; q < P.length; q++) { dist[q] = P[q].f(x, y, z); if (dist[q] < dmin) dmin = dist[q]; }
+    // 색: 가장 가까운 프리미티브 색, 경계는 살짝 부드럽게
+    let tot = 0;
+    for (let q = 0; q < P.length; q++) {
+      const w = Math.exp(-(dist[q] - dmin) / 0.01);
+      slotW[i * S + pSlot[q]] += w;
+      tot += w;
+    }
+    for (let s = 0; s < S; s++) slotW[i * S + s] /= tot;
+    // 칠하기 층: 안쪽(경계 ±0.01m 부드럽게, 층마다 w 로 넓힘)이면 그 슬롯으로 덮음 — 모양·스킨에는 영향 없음
+    for (const q of PAINT) {
+      const a = clamp01(0.5 - q.f(x, y, z) / (q.w || 0.02));
+      if (a <= 0) continue;
+      for (let s = 0; s < S; s++) slotW[i * S + s] *= 1 - a;
+      slotW[i * S + q.si] += a;
+    }
+    // 스킨: 뼈마다 가장 가까운 프리미티브 거리로 가중치. 관절 경계 폭(σ)은 뼈 쌍 중 좁은 쪽을 사용
+    //  → 팔을 들어도 어깨 옆 몸통 정점은 몸통에 남고(늘어남 없음), 팔은 팔만 돈다
+    bd.fill(Infinity);
+    for (let q = 0; q < P.length; q++) { const bi = pBone[q]; if (dist[q] < bd[bi]) bd[bi] = dist[q]; }
+    let nb = 0;
+    for (let k2 = 1; k2 < boneNames.length; k2++) if (bd[k2] < bd[nb]) nb = k2;
+    for (let k2 = 0; k2 < boneNames.length; k2++) {
+      const sig = Math.min(sigma[boneNames[k2]] ?? 0.035, sigma[boneNames[nb]] ?? 0.035);
+      bw[k2] = bd[k2] === Infinity ? 0 : Math.exp(-Math.max(0, bd[k2] - bd[nb]) / sig);
+    }
+    const order = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
+    const sum = order.reduce((s, b) => s + bw[b], 0);
+    order.forEach((b, o) => { skinIndex[i * 4 + o] = b; skinWeight[i * 4 + o] = bw[b] / sum; });
+  }
+
+  return { slotW, skinIndex, skinWeight };
 }
 
 function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
@@ -365,46 +424,7 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
     if (fn.dot(vn) < 0) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
   }
 
-  // 색 슬롯 / 스킨 가중치
-  const S = SLOTS.length;
-  const slotW = new Float32Array(nV * S);
-  const skinIndex = new Uint16Array(nV * 4), skinWeight = new Float32Array(nV * 4);
-  const dist = new Float32Array(P.length);
-  const pSlot = P.map((q) => SLOTS.indexOf(q.slot)), pBone = P.map((q) => boneNames.indexOf(q.bone));
-  const bw = new Float32Array(boneNames.length), bd = new Float32Array(boneNames.length);
-  for (let i = 0; i < nV; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    let dmin = Infinity;
-    for (let q = 0; q < P.length; q++) { dist[q] = P[q].f(x, y, z); if (dist[q] < dmin) dmin = dist[q]; }
-    // 색: 가장 가까운 프리미티브 색, 경계는 살짝 부드럽게
-    let tot = 0;
-    for (let q = 0; q < P.length; q++) {
-      const w = Math.exp(-(dist[q] - dmin) / 0.01);
-      slotW[i * S + pSlot[q]] += w;
-      tot += w;
-    }
-    for (let s = 0; s < S; s++) slotW[i * S + s] /= tot;
-    // 칠하기 층: 안쪽(경계 ±0.01m 부드럽게, 층마다 w 로 넓힘)이면 그 슬롯으로 덮음 — 모양·스킨에는 영향 없음
-    for (const q of PAINT) {
-      const a = clamp01(0.5 - q.f(x, y, z) / (q.w || 0.02));
-      if (a <= 0) continue;
-      for (let s = 0; s < S; s++) slotW[i * S + s] *= 1 - a;
-      slotW[i * S + q.si] += a;
-    }
-    // 스킨: 뼈마다 가장 가까운 프리미티브 거리로 가중치. 관절 경계 폭(σ)은 뼈 쌍 중 좁은 쪽을 사용
-    //  → 팔을 들어도 어깨 옆 몸통 정점은 몸통에 남고(늘어남 없음), 팔은 팔만 돈다
-    bd.fill(Infinity);
-    for (let q = 0; q < P.length; q++) { const bi = pBone[q]; if (dist[q] < bd[bi]) bd[bi] = dist[q]; }
-    let nb = 0;
-    for (let k2 = 1; k2 < boneNames.length; k2++) if (bd[k2] < bd[nb]) nb = k2;
-    for (let k2 = 0; k2 < boneNames.length; k2++) {
-      const sig = Math.min(sigma[boneNames[k2]] ?? 0.035, sigma[boneNames[nb]] ?? 0.035);
-      bw[k2] = bd[k2] === Infinity ? 0 : Math.exp(-Math.max(0, bd[k2] - bd[nb]) / sig);
-    }
-    const order = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
-    const sum = order.reduce((s, b) => s + bw[b], 0);
-    order.forEach((b, o) => { skinIndex[i * 4 + o] = b; skinWeight[i * 4 + o] = bw[b] / sum; });
-  }
+  const { slotW, skinIndex, skinWeight } = shapeAttributes(pos, P, boneNames, sigma, PAINT);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

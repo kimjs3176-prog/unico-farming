@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { sph, ell, cap, rcone, squashZ, smin, flat, inter, minus, band, half, front, rotAbout, smoothArm, armRoot } from '../../src/game/sdf.js';
 import { surfacePoint, normalAt, SLOTS, armOut, ARM_OUT, ARM_SHAPE, ARM_SKIRT, ARM_FILLET, NECK_DT, NECK_DR } from '../../src/game/unico_mesh.js';
 
-export const SHAPES_VERSION = 3; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기)
+export const SHAPES_VERSION = 4; // sdf.js·공통 몸이 바뀌면 올림 (3: 둥근 팔을 어깨와 분리해 굽기, 4: 몸통·머리를 Blender 로 다시 짬)
 export const SPECIES_IDS = ['fox', 'raccoon', 'puppy', 'bear', 'cat', 'rabbit'];
 
 // ------------------------------------------------------------------ 벡터 도우미 (배열)

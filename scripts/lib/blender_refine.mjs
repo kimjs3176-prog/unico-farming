@@ -17,9 +17,11 @@ const SCRIPT = fileURLToPath(new URL('../../blender/refine_character.py', import
  * @param src { geometry (position·index), slotWeights Float32Array(n*S) } — 팔까지 이어진 한 덩어리 (buildUnicoGeometry joinArms)
  * @param bones [{ name, parent: 부모 번호 | -1, head: [x,y,z], tail: [x,y,z] }] — 순서 = skinIndex (게임 리그와 같게)
  * @param opts.faces QuadriFlow 목표 사각면 수 · opts.subdiv 세분 단계
+ * @param opts.mirror 리메시 뒤 x>0 반을 거울로 붙여 좌우를 정확히 맞춤
+ * @param opts.fine Uint8Array(n) — 1 인 원본 정점(귀처럼 가는 곳)까지 새 메시 끝을 당김 (blender/refine_character.py reach_tips)
  * @returns { geometry: position·normal·skinIndex·skinWeight·index, slotWeights: Float32Array(n*S) }
  */
-export function refineInBlender(src, bones, { faces = 4000, subdiv = 1 } = {}) {
+export function refineInBlender(src, bones, { faces = 4000, subdiv = 1, fine = null, mirror = false } = {}) {
   const P = src.geometry.attributes.position.array, I = src.geometry.index.array, SW = src.slotWeights;
   const n = P.length / 3, t = I.length / 3, S = SW.length / n;
   const head = Buffer.alloc(16);
@@ -32,12 +34,12 @@ export function refineInBlender(src, bones, { faces = 4000, subdiv = 1 } = {}) {
     [...b.head, ...b.tail].forEach((v, j) => bb.writeFloatLE(v, o + 36 + j * 4));
   });
   const f32 = (a) => Buffer.from(Float32Array.from(a).buffer);
-  const input = Buffer.concat([head, bb, f32(P), Buffer.from(Uint32Array.from(I).buffer), f32(SW)]);
+  const input = Buffer.concat([head, bb, f32(P), Buffer.from(Uint32Array.from(I).buffer), f32(SW), ...(fine ? [Buffer.from(fine)] : [])]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unico-refine-'));
   try {
     const inp = path.join(dir, 'in.bin'), out = path.join(dir, 'out.bin');
     fs.writeFileSync(inp, input);
-    execFileSync(BPY_PYTHON, [SCRIPT, inp, out, String(faces), String(subdiv)], { stdio: ['ignore', process.env.UNICO_BPY_LOG ? 'inherit' : 'ignore', 'inherit'] });
+    execFileSync(BPY_PYTHON, [SCRIPT, inp, out, String(faces), String(subdiv), mirror ? '1' : '0'], { stdio: ['ignore', process.env.UNICO_BPY_LOG ? 'inherit' : 'ignore', 'inherit'] });
     const b = fs.readFileSync(out);
     const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
     const dv = new DataView(ab);
