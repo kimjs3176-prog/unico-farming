@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 
 /** 빛무리 지름(m)·색·카메라 쪽으로 당기는 거리(등 머리 유리에 묻히지 않게) */
-export const HALO = { size: 1.9, color: 0xffc27a, pull: 0.35 };
+export const HALO = { size: 1.9, color: 0xffa955, pull: 0.35 };
 
 /** 가운데에서 바깥으로 갈수록 세기 (0~1, r: 가운데 0 ~ 가장자리 1) — 셰이더와 같은 식 (테스트용) */
 export function haloFalloff(r) {
   const t = Math.max(0, 1 - r);
-  return t * t * 0.55 + Math.pow(t, 8) * 0.9;
+  return t * t * 0.55 + Math.pow(t, 8) * 0.45;
 }
 
 const vert = /* glsl */`
@@ -29,7 +29,7 @@ const frag = /* glsl */`
   varying vec2 vUv;
   void main() {
     float t = max(0.0, 1.0 - length(vUv));
-    float a = t * t * 0.55 + pow(t, 8.0) * 0.9;
+    float a = t * t * 0.55 + pow(t, 8.0) * 0.45;
     gl_FragColor = vec4(uColor * a * uI, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

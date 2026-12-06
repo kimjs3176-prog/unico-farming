@@ -12,7 +12,7 @@ test('빛무리 세기는 가운데가 가장 밝고 바깥으로 갈수록 줄�
   for (let r = 0; r <= 1.0001; r += 0.05) { const v = haloFalloff(r); assert.ok(v <= prev, `r=${r.toFixed(2)} ${v} > ${prev}`); prev = v; }
   assert.equal(haloFalloff(1), 0);
   assert.equal(haloFalloff(1.5), 0);
-  assert.ok(Math.abs(haloFalloff(0) - 1.45) < 1e-9, `가운데 ${haloFalloff(0)}`);
+  assert.ok(Math.abs(haloFalloff(0) - 1.0) < 1e-9, `가운데 ${haloFalloff(0)}`);
 });
 
 test('가로등이 없으면 빛무리를 만들지 않음', () => {

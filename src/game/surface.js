@@ -289,19 +289,41 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
   return m;
 }
 
+/**
+ * 밤 불빛 지키기 (12-06): 밤 색 보정(푸른 색조·낮은 채도)이 가로등 주황 불빛까지 푸르스름한 흰빛으로 바꾸던 것
+ *  → 밝기 lo~hi 인 곳은 keep(밤 정도)만큼 색조를 빼고 채도·따뜻함을 낮처럼. 어두운 땅·하늘은 그대로 푸름
+ */
+export const GRADE_KEEP = { lo: 0.4, hi: 0.75, sat: 1.15, warmth: 0.05 };
+
 /** 후처리 색 보정 (대비·채도·하이라이트 따뜻하게·그림자 살짝 차갑게) */
 export const ColorGradeShader = {
-  uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, warmth: { value: 0.035 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, warmth: { value: 0.035 }, tint: { value: new THREE.Vector3(1, 1, 1) }, keep: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float contrast, saturation, warmth; uniform vec3 tint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float contrast, saturation, warmth, keep; uniform vec3 tint; varying vec2 vUv;
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       c = (c - 0.5) * contrast + 0.5;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, saturation);
-      c += vec3(warmth, warmth * 0.45, -warmth * 0.6) * smoothstep(0.45, 1.0, l);
+      float h = keep * smoothstep(${GRADE_KEEP.lo.toFixed(2)}, ${GRADE_KEEP.hi.toFixed(2)}, l); // 밤 불빛: 밤 색조를 덜 받음
+      c = mix(vec3(l), c, mix(saturation, ${GRADE_KEEP.sat.toFixed(2)}, h));
+      float w = mix(warmth, ${GRADE_KEEP.warmth.toFixed(3)}, h);
+      c += vec3(w, w * 0.45, -w * 0.6) * smoothstep(0.45, 1.0, l);
       c += vec3(-0.012, 0.0, 0.022) * (1.0 - smoothstep(0.0, 0.35, l));
-      c *= tint; // 시간대 색 (sim/tod.js: 아침 금빛·노을 주황·밤 푸른빛)
+      c *= mix(tint, vec3(1.0), h); // 시간대 색 (sim/tod.js: 아침 금빛·노을 주황·밤 푸른빛)
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
+
+/** 시험용: ColorGradeShader 와 같은 식 (화면 색 0~1 → 0~1). u = { contrast, saturation, warmth, tint:[r,g,b], keep } */
+export function gradePost([r, g, b], u) {
+  const sm = (a, z, x) => { const t = Math.min(1, Math.max(0, (x - a) / (z - a))); return t * t * (3 - 2 * t); };
+  const mix = (a, z, t) => a + (z - a) * t;
+  let c = [r, g, b].map((v) => (v - 0.5) * u.contrast + 0.5);
+  const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const h = (u.keep || 0) * sm(GRADE_KEEP.lo, GRADE_KEEP.hi, l);
+  const S = mix(u.saturation, GRADE_KEEP.sat, h), W = mix(u.warmth, GRADE_KEEP.warmth, h);
+  c = c.map((v) => l + (v - l) * S);
+  const w = sm(0.45, 1, l), k = 1 - sm(0, 0.35, l);
+  c = [c[0] + W * w - 0.012 * k, c[1] + W * 0.45 * w, c[2] - W * 0.6 * w + 0.022 * k];
+  return c.map((v, i) => Math.min(1, Math.max(0, v * mix(u.tint[i], 1, h))));
+}

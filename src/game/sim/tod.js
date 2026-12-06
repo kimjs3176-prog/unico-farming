@@ -48,3 +48,8 @@ export function nightFactor(daylight) {
   const t = Math.min(1, Math.max(0, (daylight - 0.05) / 0.5));
   return 1 - t * t * (3 - 2 * t);
 }
+
+/** 밤 불빛을 지킬 정도 0~1 (후처리 색 보정 keep): 시간대 채도가 낮을수록 (밤 0.78 → 1, 낮·노을 1 이상 → 0) */
+export function nightKeep(tod) {
+  return Math.max(0, Math.min(1, (1 - tod.sat) / 0.2));
+}

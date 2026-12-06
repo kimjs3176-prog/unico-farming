@@ -699,7 +699,7 @@ export class World {
     const inWaterCircle = (x, z) => [L.pond, L.lake].some((w) => shoreDist(w, x, z) > 0);
     for (const [name, x, z] of L.props) {
       if (name !== 'lamp' || inWaterCircle(x, z)) continue; // 부두 위 가로등: 빛 웅덩이가 물 위에만 떠 보여서 빼고 수면 빛줄기로
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5), new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffc06a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5), new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa94e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(x, 0.02, z); // 수면(0.03) 아래 → 물가 가로등 빛이 물 위로 번져 보이지 않음
       pool.renderOrder = 1;
@@ -1389,7 +1389,7 @@ export class World {
     const night = daylight < 0.4 ? 1 : 0;
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + night * 3;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
-    for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 3.2;
+    for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 1.25; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     setLampHalo(this.lampHalo, dusk);
     this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)

@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ColorGradeShader } from './surface.js';
+import { nightKeep } from './sim/tod.js';
 import { installGradeToneMapping, toneMappingFor } from './tonemap.js';
 import { visibleLabels, declutterLabels } from './label.js';
 
@@ -177,11 +178,12 @@ export class PostFX {
   setGrade(tod, overcast = 0) {
     if (!this.grade) return;
     const u = this.grade.uniforms;
-    if (!tod) { u.warmth.value = 0.035; u.saturation.value = 1.12; u.tint.value.set(1, 1, 1); return; } // 기본 (실내 등)
+    if (!tod) { u.warmth.value = 0.035; u.saturation.value = 1.12; u.tint.value.set(1, 1, 1); u.keep.value = 0; return; } // 기본 (실내 등)
     const k = 1 - Math.min(1, overcast) * 0.6;
     u.warmth.value = tod.warmth * k;
     u.saturation.value = 1 + (tod.sat - 1) * (0.55 + 0.45 * k);
     u.tint.value.set(1 + (tod.tint[0] - 1) * k, 1 + (tod.tint[1] - 1) * k, 1 + (tod.tint[2] - 1) * k);
+    u.keep.value = nightKeep(tod); // 밤일수록 불빛 색을 지킴 (surface.js GRADE_KEEP)
   }
 
   /**
