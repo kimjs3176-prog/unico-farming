@@ -5,9 +5,11 @@ import { Precipitation } from './precip.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceMaterial, SURF, setSurfaceDetail, leafAttrValue, easeWet } from './surface.js';
 import { timeOfDay, nightFactor } from './sim/tod.js';
+import { lightLevels } from './sim/light_levels.js';
 import { Birds } from './birds.js';
 import { whenFontReady } from './label.js';
 import { shadowRadiusFor } from './shadow_soft.js';
+import { createLampHalos, setLampHalo } from './lamp_halo.js';
 import { peekTownStar } from './save.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
@@ -688,6 +690,9 @@ export class World {
       const c = hb.getCenter(new THREE.Vector3());
       this.lampHeads.push(new THREE.Vector3(c.x, head.isEmpty() ? hb.max.y * 0.92 : c.y, c.z));
     }
+    // 해질녘·밤 등 머리 빛무리 (모든 가로등을 그리기 1번에, lamp_halo.js)
+    this.lampHalo = createLampHalos(this.lampHeads);
+    if (this.lampHalo) this.scene.add(this.lampHalo);
     // 밤 가로등 불빛 웅덩이: 바닥에 부드러운 따뜻한 빛 (실제 광원 대신 가산 혼합 원판 → 가벼움)
     const poolTex = radialTexture();
     this.lampPools = [];
@@ -1342,10 +1347,11 @@ export class World {
     const daylight = THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1) * (1 - overcast * 0.35);
     this.daylight = daylight;
     const rainK = W.kind === 'rain' || W.kind === 'storm' ? Math.min(1, W.precip) : 0; // 비 세기 (빛을 서늘하게)
-    this.sun.intensity = (0.15 + daylight * 2.2) * (1 - overcast * 0.8) * (1 - 0.35 * rainK);
     const nightK = this.nightK = nightFactor(daylight); // 0 낮 ~ 1 밤
-    this.hemi.intensity = 0.1 + daylight * 1.0 + nightK * 0.06 + this.precip.flash * 2.5; // 밤에도 폰 화면에서 읽히게 조금 밝게
-    this.scene.environmentIntensity = 0.06 + daylight * 0.28; // 환경광도 밤에는 줄임
+    const lv = lightLevels({ daylight, overcast, rainK, nightK, flash: this.precip.flash }, this._lv ||= {}); // 해·채움 빛 세기 (맑은 낮엔 그림자 대비를 키움)
+    this.sun.intensity = lv.sun;
+    this.hemi.intensity = lv.hemi;
+    this.scene.environmentIntensity = lv.env;
     // 눈: 지면이 점점 하얗게 덮임
     const snowCover = Math.max(W.kind === 'snow' ? Math.min(1, W.precip * 1.2) : 0, this.seasonSnow || 0); // 겨울엔 눈이 안 와도 소복이
     this.snowCover = (this.snowCover || 0) + (snowCover - (this.snowCover || 0)) * Math.min(1, dt * 0.15);
@@ -1385,9 +1391,11 @@ export class World {
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 3.2;
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
+    setLampHalo(this.lampHalo, dusk);
+    this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)
     this.rim.position.set(fx - Math.cos(sunA) * 50, 25, fz - 35);
     this.rim.target.position.set(fx, 0, fz);
-    this.rim.intensity = 0.25 + daylight * 0.45;
+    this.rim.intensity = lv.rim;
     // 환경맵(IBL)을 끈 저사양: 환경광이 주던 밝기를 흰 주변광으로 채움 (낮·저녁·밤 모두 예전 밝기와 맞춤)
     this.ambient.intensity = 0.03 + daylight * 0.12 + (this.scene.environment ? 0 : ENV_OFF_AMBIENT * this.scene.environmentIntensity);
     this.scenery?.update(dt, daylight, sunRel, W);

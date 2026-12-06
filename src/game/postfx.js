@@ -11,6 +11,12 @@ import { visibleLabels, declutterLabels } from './label.js';
 
 installGradeToneMapping(); // 첫 셰이더 컴파일 전에: 저사양 톤 매핑에 색 보정을 넣어 둠
 
+/** 주변광 차폐(GTAO, 높음 단계) 값 */
+export const AO = { gtao: { radius: 1.0, distanceExponent: 1.0, thickness: 1.5, scale: 1.5, samples: 12 }, blend: 1.0 };
+
+/** 블룸 [낮, 저녁] 세기·밝기 문턱 (setGlow) */
+export const GLOW = { strength: [0.09, 0.32], threshold: [1.6, 0.95] };
+
 /** 무거운 패스 모듈: 처음 필요할 때 한 번 받음 */
 let PASSES = null, passesLoading = null;
 const loadPasses = () => (passesLoading ||= import('./postfx_passes.js').then((m) => (PASSES = m), (e) => { passesLoading = null; throw e; })); // 실패하면 다음에 다시
@@ -120,11 +126,12 @@ export class PostFX {
     if (q.ao) {
       // 접촉면·틈새를 어둡게 해 물체가 땅에 붙어 보이고 형태가 또렷해짐
       this.gtao = new P.GTAOPass(scene, camera, innerWidth, innerHeight);
-      this.gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
+      //  (12-06: 반경 0.6 → 1.0·세기 1.0·1.5 — 예전 값은 정오에 켜고 꺼도 거의 같아 보였음. 1.6 은 번짐이 넓어 뿌옇게)
+      this.gtao.updateGtaoMaterial(AO.gtao);
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-      this.gtao.blendIntensity = 0.85;
+      this.gtao.blendIntensity = AO.blend;
     }
-    if (q.bloom) this.bloom = new P.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.09, 0.3, 1.6);
+    if (q.bloom) this.bloom = new P.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), GLOW.strength[0], 0.3, GLOW.threshold[0]);
     if (q.smaa) this.smaa = new P.SMAAPass();
     if (q.tiltShift) {
       this.tiltH = new ShaderPass(P.HorizontalTiltShiftShader);
@@ -153,6 +160,17 @@ export class PostFX {
     this._disposed = true;
     for (const p of new Set([...this.composer.passes, this.bloom, this.smaa])) p?.dispose?.();
     this.composer.dispose?.();
+  }
+
+  /**
+   * 해질녘·밤 빛 번짐 (k: 0 낮 ~ 1 등이 켜진 저녁): 블룸을 낮에는 아주 약하게(0.09), 저녁엔 가로등·창문이 번지게 세고 문턱을 낮춤.
+   *  블룸 패스가 없는 단계(낮음·보통)는 할 일 없음 — 가로등 빛무리(lamp_halo.js)가 대신함
+   */
+  setGlow(k = 0) {
+    if (!this.bloom) return;
+    const v = Math.max(0, Math.min(1, k));
+    this.bloom.strength = GLOW.strength[0] + (GLOW.strength[1] - GLOW.strength[0]) * v;
+    this.bloom.threshold = GLOW.threshold[0] + (GLOW.threshold[1] - GLOW.threshold[0]) * v;
   }
 
   /** 시간대 색 보정 (world.tod): 흐린 날은 약하게 */

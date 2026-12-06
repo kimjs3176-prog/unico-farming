@@ -580,6 +580,7 @@ class Game {
     const moving = this.player?.unico?.moving || this.ride?.driving;
     if (shEvery > 0 && (this.frameNo % Math.max(1, shEvery) === 0 || (moving && this.quality.level !== 'low'))) this.renderer.shadowMap.needsUpdate = true;
     this.postfx.setGrade(this.home?.inside ? null : this.world.tod, this.world.weatherCur?.cloud || 0); // 시간대 색 (집 안은 그대로)
+    this.postfx.setGlow?.(this.home?.inside ? 0 : this.world.duskK || 0); // 저녁 빛 번짐 (가로등)
     this.postfx.render();
   }
 }
