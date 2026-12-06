@@ -2,8 +2,8 @@
 //  가로등 전부를 사각형 하나씩 카메라 쪽으로 세운 InstancedMesh 한 덩어리 → 그리기 1번, 실제 광원·그림자 없음
 import * as THREE from 'three';
 
-/** 빛무리 지름(m)·색·카메라 쪽으로 당기는 거리(등 머리 유리에 묻히지 않게) */
-export const HALO = { size: 1.9, color: 0xffa955, pull: 0.35 };
+/** 빛무리 지름(m)·색·카메라 쪽으로 당기는 거리(등 머리 유리에 묻히지 않게)·세기 */
+export const HALO = { size: 1.9, color: 0xff8a3a, pull: 0.35, gain: 1.25 }; // gain: 가장 셀 때 세기 (진한 주황은 어두워 보여 조금 키움)
 
 /** 가운데에서 바깥으로 갈수록 세기 (0~1, r: 가운데 0 ~ 가장자리 1) — 셰이더와 같은 식 (테스트용) */
 export function haloFalloff(r) {
@@ -64,6 +64,6 @@ export function createLampHalos(heads) {
 export function setLampHalo(mesh, k) {
   if (!mesh) return;
   const v = Math.max(0, Math.min(1, k));
-  mesh.material.uniforms.uI.value = v * 0.95;
+  mesh.material.uniforms.uI.value = v * HALO.gain;
   mesh.visible = v > 0.02;
 }

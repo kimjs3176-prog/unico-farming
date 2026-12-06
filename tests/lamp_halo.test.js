@@ -37,9 +37,9 @@ test('해질녘 정도에 따라 켜지고 꺼지며 세기는 0~1 로 묶임', 
   assert.equal(m.visible, false);
   setLampHalo(m, 0.5);
   assert.equal(m.visible, true);
-  assert.ok(Math.abs(m.material.uniforms.uI.value - 0.475) < 1e-9);
+  assert.ok(Math.abs(m.material.uniforms.uI.value - 0.5 * HALO.gain) < 1e-9);
   setLampHalo(m, 3);
-  assert.ok(Math.abs(m.material.uniforms.uI.value - 0.95) < 1e-9, `넘침 ${m.material.uniforms.uI.value}`);
+  assert.ok(Math.abs(m.material.uniforms.uI.value - HALO.gain) < 1e-9, `넘침 ${m.material.uniforms.uI.value}`);
   setLampHalo(m, -1);
   assert.equal(m.visible, false);
 });

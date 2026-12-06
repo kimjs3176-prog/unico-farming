@@ -165,6 +165,8 @@ const ORIGIN = { x: 0, z: 0 };
 // 정적 병합 칸: 삼각형이 많은 묶음만 20m 칸으로 나눠 화면(그림자 상자) 밖 칸은 그리지 않음
 const STATIC_CELL = 20, SPLIT_TRIS = 3000, MIN_CELL_TRIS = 400;
 // 그림자: 캐릭터 앞 34m·뒤 12m(멀리 당기면 카메라 발밑까지)를 덮는 상자를 카메라가 보는 쪽으로 밀어 둠 (화면 비율에 맞춰 크기)
+/** 가로등 머리 불빛 색: 모델 색(노란빛)보다 진한 주황 (12-06 밤 가로등을 더 진한 주황으로) */
+const LAMP_GLOW_COLOR = 0xff7a26;
 const SHADOW_AHEAD = 34, SHADOW_BEHIND = 12, SHADOW_BEHIND_MAX = 20, SUN_DIST = 100;
 // 가로 화면 기준 세로 시야 45°의 tan. 세로 화면은 세로 시야를 넓혀도 가로 시야는 대략 tan×√비율 이하라 그 값으로 덮음
 const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(45 / 2));
@@ -683,7 +685,10 @@ export class World {
       m.updateMatrixWorld(true);
       m.traverse((o) => {
         if (!o.isMesh || !(o.material.emissiveIntensity > 0)) return;
-        if (!this.lampGlows.includes(o.material)) this.lampGlows.push(o.material);
+        if (!this.lampGlows.includes(o.material)) {
+          if (o.material.emissive.getHex() !== 0) o.material.emissive.setHex(LAMP_GLOW_COLOR); // 등 머리만 (기둥은 발광 색이 검정)
+          this.lampGlows.push(o.material);
+        }
         head.expandByObject(o);
       });
       const hb = head.isEmpty() ? new THREE.Box3().setFromObject(m) : head;
@@ -699,7 +704,7 @@ export class World {
     const inWaterCircle = (x, z) => [L.pond, L.lake].some((w) => shoreDist(w, x, z) > 0);
     for (const [name, x, z] of L.props) {
       if (name !== 'lamp' || inWaterCircle(x, z)) continue; // 부두 위 가로등: 빛 웅덩이가 물 위에만 떠 보여서 빼고 수면 빛줄기로
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5), new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffa94e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5), new THREE.MeshBasicMaterial({ map: poolTex, color: 0xff8f3c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(x, 0.02, z); // 수면(0.03) 아래 → 물가 가로등 빛이 물 위로 번져 보이지 않음
       pool.renderOrder = 1;
@@ -1389,7 +1394,7 @@ export class World {
     const night = daylight < 0.4 ? 1 : 0;
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + night * 3;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
-    for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 1.25; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
+    for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     setLampHalo(this.lampHalo, dusk);
     this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)

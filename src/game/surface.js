@@ -293,7 +293,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
  * 밤 불빛 지키기 (12-06): 밤 색 보정(푸른 색조·낮은 채도)이 가로등 주황 불빛까지 푸르스름한 흰빛으로 바꾸던 것
  *  → 밝기 lo~hi 인 곳은 keep(밤 정도)만큼 색조를 빼고 채도·따뜻함을 낮처럼. 어두운 땅·하늘은 그대로 푸름
  */
-export const GRADE_KEEP = { lo: 0.4, hi: 0.75, sat: 1.15, warmth: 0.05 };
+export const GRADE_KEEP = { lo: 0.4, hi: 0.75, sat: 1.3, warmth: 0.07 };
 
 /** 후처리 색 보정 (대비·채도·하이라이트 따뜻하게·그림자 살짝 차갑게) */
 export const ColorGradeShader = {
