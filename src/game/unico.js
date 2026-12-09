@@ -853,8 +853,9 @@ function buildSpeciesTemplate(rig, sp) {
     const base = v(A.crown.p).add(V(0, -0.03, -0.14));
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0));
     const place = (g) => { g.applyQuaternion(q); g.translate(base.x, base.y, base.z); return g; };
-    hw.push([place(cyl(0.4, 0.4, 0.03, {}, 36)), 0xe8c872, CLOTH]);
-    hw.push([place(cyl(0.22, 0.245, 0.18, { p: [0, 0.09, 0] }, 30)), 0xe8c872, CLOTH]);
+    const fisherHat = Boolean(wear.bobber);
+    hw.push([place(cyl(0.4, 0.4, 0.03, {}, 36)), fisherHat ? 0xa5c9ca : 0xe8c872, CLOTH]);
+    hw.push([place(cyl(0.22, 0.245, 0.18, { p: [0, 0.09, 0] }, 30)), fisherHat ? 0x6195a5 : 0xe8c872, CLOTH]);
     hw.push([place(torus(0.247, 0.024, { r: [Math.PI / 2, 0, 0], p: [0, 0.035, 0] }, TWO_PI, 30, 6)), wear.strawhat, CLOTH]);
   }
   T.headWear = bundleVC(hw);
@@ -883,6 +884,50 @@ function buildSpeciesTemplate(rig, sp) {
       bw.push([torus(0.03, 0.008, { r: [Math.PI / 2, 0, 0], p: c.clone().add(V(0, 0.05, 0)).toArray() }, TWO_PI, 12, 5), mixHex(wear.pouch, 0x000000, 0.25), CLOTH]);
       bw.push([sph(0.015, { p: c.clone().addScaledVector(n, 0.042).toArray() }, 8), 0xfac03e, HARD]);
     }
+  }
+  if (wear.shopApron && M.rings.waist && M.rings.neck) {
+    // 두 고리의 앞쪽을 따라가는 장터 앞치마. 색과 넓은 주머니가 멀리서도 읽히고, 팔·몸 메시와 따로 움직인다.
+    const [waist] = ringPN('waist'), [neck] = ringPN('neck');
+    const onRing = (ring, theta) => {
+      const step = (theta * ring.length / TWO_PI + ring.length) % ring.length, i = Math.floor(step);
+      return ring[i].clone().lerp(ring[(i + 1) % ring.length], step - i);
+    };
+    const panel = (u, t, offset = 0) => {
+      const theta = u * (0.92 - Math.max(0, t) * 0.39);
+      return onRing(waist, theta).lerp(onRing(neck, theta), t)
+        .add(V(Math.sin(theta) * (0.063 + offset), 0, Math.cos(theta) * (0.063 + offset)));
+    };
+    const patch = (u0, u1, t0, t1, lift, color) => {
+      const grid = new THREE.BufferGeometry(), pts = [], idx = [], nx = 7, ny = 5;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const u = THREE.MathUtils.lerp(u0, u1, i / (nx - 1));
+        const t = THREE.MathUtils.lerp(t0, t1, j / (ny - 1));
+        pts.push(...panel(u, t, lift).toArray());
+        if (j && i) { const a = j * nx + i; idx.push(a - nx - 1, a - nx, a, a - nx - 1, a, a - 1); }
+      }
+      grid.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      grid.setIndex(idx); grid.computeVertexNormals();
+      bw.push([grid, color, CLOTH]);
+    };
+    patch(-1, 1, -0.21, 0.8, 0, wear.shopApron);
+    patch(-0.67, 0.67, -0.12, 0.25, 0.014, 0x358f78);
+    bw.push([tube([-0.67, -0.34, 0, 0.34, 0.67].map((u) => panel(u, 0.25, 0.019)), 0.009), 0xf5d89f, CLOTH]);
+    for (const s of [-1, 1]) {
+      const anchor = panel(s * 0.77, 0.8, 0.014);
+      bw.push([tube([anchor, onRing(neck, s * 0.63).add(V(s * 0.017, -0.052, 0.043)), onRing(neck, s * 0.86).add(V(0, 0, 0.023))], 0.014), 0xf5d89f, CLOTH]);
+      bw.push([sph(0.019, { s: [1, 1, 0.5], p: anchor.toArray() }, 8), 0xd69b57, HARD]);
+    }
+  }
+  if (wear.bobber && broochAt) {
+    // 고양이 낚시찌: 낚싯대가 없는 시간에도 볼 수 있게 스카프 앞에 달아 둔다.
+    const [base, n] = broochAt;
+    const at = base.clone().addScaledVector(n, 0.044).add(V(-0.09, -0.052, 0.014));
+    const pos = (y) => at.clone().add(V(0, y, 0)).toArray();
+    bw.push(
+      [cyl(0.009, 0.009, 0.055, { p: pos(0.056) }, 6), 0x385772, HARD],
+      [sph(0.043, { s: [0.82, 0.82, 0.67], p: pos(0.008) }, 12), 0xffedcc, CLOTH],
+      [sph(0.039, { s: [0.87, 0.5, 0.69], p: pos(-0.014) }, 12), wear.bobber, CLOTH],
+    );
   }
   if (wear.momppe && M.rings.momppe) {
     // 몸빼: 허리 고무줄(몸통 뼈, 몸에 붙게) + 꽃무늬 바지 한 벌(스킨 메시 — 엉덩이·가랑이는 몸통, 바짓가랑이는 다리 뼈를 따라 걸음)

@@ -587,3 +587,24 @@ test('손 인사: 카메라 쪽 팔로 흔듦 (먼 쪽 팔은 큰 머리 뒤로 
     assert.ok(Math.sign(up.x) === Math.sign(camX), `카메라 x ${camX}: 든 손 x ${up.x.toFixed(2)}`);
   }
 });
+
+test('장터 여우 앞치마·낚시꾼 고양이 모자와 찌는 기존 옷 묶음만 사용하고 낚싯대 끝을 유지한다', () => {
+  const fox = new Unico(null, { species: 'fox' });
+  const cat = new Unico(null, { species: 'cat' });
+  const paint = (parent, colors) => {
+    const meshes = parent.children.filter((child) => child.isMesh && child.geometry.getAttribute('color'));
+    assert.equal(meshes.length, 1, 'one bundled wear mesh');
+    const { array: rgb } = meshes[0].geometry.getAttribute('color');
+    for (const hex of colors) {
+      const { r, g, b } = new THREE.Color(hex);
+      assert.ok(rgb.some((c, i) => i % 3 === 0 && c === Math.round(r * 65535) &&
+        rgb[i + 1] === Math.round(g * 65535) && rgb[i + 2] === Math.round(b * 65535)), hex.toString(16));
+    }
+  };
+  paint(fox.bodyG, [0x1e6c5f, 0x358f78]);
+  paint(cat.headWear, [0xa5c9ca, 0x6195a5]);
+  paint(cat.bodyG, [0xffedcc, 0xe36851]);
+  cat.playAction('fishwait', 3);
+  cat.update(1 / 60, camAt(5));
+  assert.ok(cat.rodTip(new THREE.Vector3())?.toArray().every(Number.isFinite), 'rod tip remains on the animated hand prop');
+});

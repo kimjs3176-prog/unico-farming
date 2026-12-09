@@ -240,9 +240,17 @@ export class Guide {
     this.square.material.polygonOffset = true;
     this.square.material.polygonOffsetFactor = -2;
     this.square.material.polygonOffsetUnits = -2;
+    // 첫 밭: 금빛 안쪽과 짙은 바깥 테두리를 써서 흙·눈·밤에도 같은 칸을 알아보기 쉬워요.
+    // 빛이나 후처리가 아닌 정적인 평면 한 장이라 낮은 그래픽 품질에서도 표시해요.
+    this.firstPlotOutline = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.27, 4, 1, Math.PI / 4),
+      new THREE.MeshBasicMaterial({ color: 0x352717, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.firstPlotOutline.rotation.copy(this.square.rotation);
+    this.firstPlotOutline.position.y = this.square.position.y;
+    this.firstPlotOutline.renderOrder = 2;
+    this.firstPlotOutline.visible = false;
     // 가까이(8m 안)만 깊이 무시 → 작물에 안 가리고, 멀면 건물·언덕 뒤로 숨음 (update)
     this.marker = new THREE.Group();
-    this.marker.add(this.beam, this.gem, this.ring, this.square);
+    this.marker.add(this.beam, this.gem, this.ring, this.firstPlotOutline, this.square);
     this.marker.visible = false;
     game.world.scene.add(this.marker);
     // 발밑 화살표: 목표가 멀거나 화면 밖이면 그쪽을 가리킴
@@ -346,8 +354,9 @@ export class Guide {
     this.gem.scale.set(pk, 1.4 * pk, pk);
     const s = 1 + Math.sin(this.t * 3) * 0.08;
     this.ring.scale.set(s, s, s);
-    this.square.material.opacity = 0.8 + Math.sin(this.t * 3.4) * 0.18;
-    const sq = 1 + 0.06 * this._pulse * Math.sin(this.t * 14);
+    const firstPlot = this.firstPlotOutline.visible;
+    this.square.material.opacity = firstPlot ? 1 : 0.8 + Math.sin(this.t * 3.4) * 0.18;
+    const sq = firstPlot ? 1 : 1 + 0.06 * this._pulse * Math.sin(this.t * 14);
     this.square.scale.set(sq, sq, sq);
     const pp = g.ride?.driving ? g.ride.riderGroup.position : g.player.position;
     if (this.chevron.visible && this.target) {
@@ -435,6 +444,7 @@ export class Guide {
     }
     this.target = tgt;
     this._tile = tile;
+    this.firstPlotOutline.visible = !!(tgt && tile && cur?.id === 'till1');
     let dist = null, ang = 0;
     if (tgt) {
       this.marker.position.set(tgt.x, 0, tgt.z);
@@ -442,6 +452,11 @@ export class Guide {
       this.marker.visible = true;
       this.square.visible = tile;
       this.square.material.depthTest = dist > 8;
+      if (this.firstPlotOutline.visible) {
+        this.firstPlotOutline.material.depthTest = this.square.material.depthTest;
+        this.square.material.opacity = 1;
+        this.square.scale.set(1, 1, 1);
+      }
       this.ring.visible = !tile && dist > 2.5;
       this.gem.visible = !ringOnly && (tile || dist > 2.5);
       // 빛기둥: 4m 밖에서만, 가까울수록 흐리고 낮게 (장터를 가리지 않게)

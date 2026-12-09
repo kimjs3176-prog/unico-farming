@@ -19,14 +19,14 @@ test('단계적 공개: [hidden] 버튼은 어느 화면에서나 숨김, ☰ �
   assert.ok(hid && hid.media.length === 0);
 });
 
-test('오프라인이면 채팅 숨김, ☰ 빨간 점, 세로 폰 ☰ 칸 수는 --ab-cols', () => {
+test('오프라인이면 채팅 숨김, ☰ 빨간 점, 세로 폰은 한 페이지에 두 줄', () => {
   // 오프라인: 접속 줄은 숨기고 입력칸은 접어 둠 (T 로 들어가면 다시 보임 — 혼잣말은 됨)
   assert.equal(value(DESK, '#ui.net-off > .chat', 'display'), undefined, '채팅 전체를 없애지 않음');
   assert.equal(value(DESK, '#ui.net-off > .chat > .online', 'display'), 'none');
   assert.equal(value(DESK, '#ui.net-off > .chat:not(:focus-within) input', 'opacity'), '0');
   assert.equal(value(PHONE, '.bar-toggle.dot::after', 'border-radius'), '50%');
-  assert.match(value(PHONE, '#ui.bar-open .actionbar', 'grid-template-columns'), /var\(--ab-cols, 5\)/);
-  assert.equal(value(LAND, '#ui.bar-open .actionbar', 'grid-template-columns'), undefined, '가로 폰은 한 줄 그대로');
+  assert.equal(value(PHONE, '#ui.bar-open .actionbar', 'grid-template-columns'), 'repeat(4, minmax(0, 1fr))');
+  assert.equal(value(LAND, '#ui.bar-open .actionbar', 'grid-template-columns'), 'repeat(8, minmax(0, 1fr))', '가로 폰은 한 줄');
   assert.equal(value({ ...PHONE, reducedMotion: true }, '.actionbar button.bounce span', 'animation'), undefined);
 });
 

@@ -59,7 +59,7 @@ export function placeLabels(labels, measure, h, S, pad = 2, avoid = []) {
         : side === 'below' ? { x: L.x, y: L.y + r + h / 2 }
           : side === 'above' ? { x: L.x, y: L.y - r - h / 2 }
             : side === 'right' ? { x: L.x + r + w / 2 + 2, y: L.y } : { x: L.x - r - w / 2 - 2, y: L.y };
-      const a = { text: L.text, x: c.x, y: c.y, w, h, ax: L.x, ay: L.y };
+      const a = { text: L.text, id: L.id, x: c.x, y: c.y, w, h, ax: L.x, ay: L.y };
       if (a.x - w / 2 < 1 || a.x + w / 2 > S - 1 || a.y - h / 2 < 1 || a.y + h / 2 > S - 1) continue;
       if (hit(a)) continue;
       a.lead = Math.hypot(a.x - L.x, a.y - L.y) > LEADER_PX;
@@ -68,6 +68,26 @@ export function placeLabels(labels, measure, h, S, pad = 2, avoid = []) {
     }
   }
   return out;
+}
+
+/** 이름표는 그려진 바로 그 자리를 누를 수 있고, 여행 지점 가까이도 같은 이름/도착점을 써요. */
+export function mapDestination(x, z, S, labels = []) {
+  const { B, k } = mapScale(S), px = (x + B) * k, py = (z + B) * k;
+  const hit = labels.filter((p) => Math.abs(px - p.x) <= p.w / 2 + 3 && Math.abs(py - p.y) <= p.h / 2 + 3)
+    .sort((a, b) => Math.hypot(px - a.x, py - a.y) - Math.hypot(px - b.x, py - b.y))[0];
+  if (hit) return PLACES.find((p) => p.id === hit.id) || { x: hit.ax / k - B, z: hit.ay / k - B, name: hit.text };
+  let best = null, distance = 10; // 화면 px: 이름 없는 빈 곳은 멀리 끌어당기지 않아요.
+  for (const p of PLACES) {
+    const d = Math.hypot(p.x - x, p.z - z) * k;
+    if (d < distance) { best = p; distance = d; }
+  }
+  return best || { x, z };
+}
+
+/** 포인터 종류가 우선: 터치 노트북에서도 손가락은 확인, 마우스는 기존처럼 빠르게. */
+export function needsMapConfirm(e) {
+  return e.pointerType === 'touch' || e.pointerType === 'pen' || e.sourceCapabilities?.firesTouchEvents
+    || e.detail === 0 || (!e.pointerType && touchUI());
 }
 
 /** 화면 배율 (글자 크기 설정 zoom 등): 테두리 포함 실제 폭 / 테두리 포함 레이아웃 폭. hover 확대(transform)는 offsetWidth 에 들어가지 않음 */
@@ -87,7 +107,7 @@ export function shorePoints(shape) {
   return pts.every(([x, z]) => Number.isFinite(x) && Number.isFinite(z)) ? pts : null;
 }
 
-/** 우상단 미니맵 (2D 캔버스). 누르면 큰 지도가 열리고, 큰 지도에서 원하는 곳을 누르면 그곳으로 이동 */
+/** 우상단 미니맵 (2D 캔버스). 큰 지도에서 터치는 목적지를 고른 뒤 이동을 확인해요. */
 export class Minimap {
   constructor(game, root) {
     this.game = game;
@@ -95,8 +115,17 @@ export class Minimap {
     this.canvas.className = 'minimap';
     this.canvas.width = this.canvas.height = 150;
     this.canvas.title = '지도 열기 (M)';
-    this.canvas.setAttribute?.('aria-label', '지도 열기');
+    this.canvas.setAttribute('aria-label', '지도');
+    this.canvas.setAttribute('role', 'button');
+    this.canvas.setAttribute('aria-haspopup', 'dialog');
+    this.canvas.setAttribute('aria-expanded', 'false');
+    this.canvas.tabIndex = 0;
     this.canvas.addEventListener('click', () => this.openBig());
+    this.canvas.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) this.openBig();
+    });
     root.append(this.canvas);
     this.ctx = this.canvas.getContext('2d');
     this.acc = 0;
@@ -112,7 +141,10 @@ export class Minimap {
   _watch(v) {
     const RO = globalThis.ResizeObserver;
     if (RO) { v.ro = new RO(() => { v.S = 0; }); v.ro.observe(v.cv); }
-    else globalThis.addEventListener?.('resize', () => { v.S = 0; });
+    else {
+      v.onResize = () => { v.S = 0; };
+      globalThis.addEventListener?.('resize', v.onResize);
+    }
   }
 
   /** 캔버스 픽셀 크기를 보이는 크기 × 배율로 (글자 크기 설정 zoom 포함) */
@@ -134,8 +166,8 @@ export class Minimap {
     this.acc = 0;
     if (globalThis.document?.body?.classList?.contains?.('cine')) return; // 컷신 중에는 숨겨져 있음
     this.render(this.small, false);
-    if (this.big && this.game.ui.panel?.dataset.kind === 'map') this.render(this.bigV, true);
-    else { this.bigV?.ro?.disconnect(); this.big = null; this.bigV = null; }
+    if (this.big && this.game.ui.panel === this.bigPanel) this.render(this.bigV, true);
+    else if (this.big) this._clearBig();
   }
 
   /** 지금 서 있는 곳 (운전 중이면 탈것, 집 안이면 집 앞) */
@@ -169,7 +201,7 @@ export class Minimap {
     c.clearRect(0, 0, v.cv.width, v.cv.height);
     c.drawImage(v.cache, 0, 0);
     c.setTransform(v.k, 0, 0, v.k, 0, 0);
-    this.drawDynamic(c, v.S, big);
+    v.labels = this.drawDynamic(c, v.S, big);
   }
 
   /** 지도 한 장에서 쓰는 크기 배율 (작은 지도 150px = 1, 큰 지도 440px = 2.2) */
@@ -239,20 +271,23 @@ export class Minimap {
    * avoid: 이름표가 덮지 않을 상자 (나 화살표). 멀리 밀려난 이름표는 가는 선으로 제자리와 이음 */
   _labels(c, S, ui, X, Z, avoid = []) {
     const L = LAYOUT, f = L.farm, fd = L.field, pd = L.paddy, kr = L.koat.rect, k = mapScale(S).k;
-    const at = (text, x, z, r, inside = false) => ({ text, x: X(x), y: Z(z), r: r * k, inside });
+    const at = (id, x, z, r, inside = false) => {
+      const pl = PLACES.find((p) => p.id === id);
+      return { text: pl ? placeLabel(pl) : id, id: pl?.id, x: X(x), y: Z(z), r: r * k, inside };
+    };
     const list = [
-      at('농장', f.origin.x, f.origin.z, f.rows * f.tile / 2, true),
-      at('장터', L.market.x, L.market.z, 1.2),
-      at('목장', (L.ranch.x0 + L.ranch.x1) / 2, (L.ranch.z0 + L.ranch.z1) / 2, (L.ranch.z1 - L.ranch.z0) / 2, true),
-      at('논', pd.x0 + pd.cols * (pd.size + pd.bund) / 2, pd.z0 + pd.rows * (pd.size + pd.bund) / 2, pd.rows * (pd.size + pd.bund) / 2, true),
-      at('우리 집', L.home.x, L.home.z, 1.8),
-      at('KOAT', (kr[0] + kr[2]) / 2, (kr[1] + kr[3]) / 2, 0.5, true),
-      at('스마트팜', L.smartfarm.x, L.smartfarm.z, 4.6, true),
-      at('낚시터', L.lake.x, L.lake.z, L.lake.r, true),
-      at('밭갈이', fd.x0 + fd.cols * fd.cell / 2, fd.z0 + fd.rows * fd.cell / 2, fd.rows * fd.cell / 2, true),
-      at('연못', L.pond.x, L.pond.z, L.pond.r),
+      at('farm', f.origin.x, f.origin.z, f.rows * f.tile / 2, true),
+      at('market', L.market.x, L.market.z, 1.2),
+      at('ranch', (L.ranch.x0 + L.ranch.x1) / 2, (L.ranch.z0 + L.ranch.z1) / 2, (L.ranch.z1 - L.ranch.z0) / 2, true),
+      at('paddy', pd.x0 + pd.cols * (pd.size + pd.bund) / 2, pd.z0 + pd.rows * (pd.size + pd.bund) / 2, pd.rows * (pd.size + pd.bund) / 2, true),
+      at('home', L.home.x, L.home.z, 1.8),
+      at('koat', (kr[0] + kr[2]) / 2, (kr[1] + kr[3]) / 2, 0.5, true),
+      at('smartfarm', L.smartfarm.x, L.smartfarm.z, 4.6, true),
+      at('lake', L.lake.x, L.lake.z, L.lake.r, true),
+      at('field', fd.x0 + fd.cols * fd.cell / 2, fd.z0 + fd.rows * fd.cell / 2, fd.rows * fd.cell / 2, true),
+      at('pond', L.pond.x, L.pond.z, L.pond.r),
       at('과수원', 9, -11.5, 1.5),
-      at('새 마을', -28, 11, 2),
+      at('town', -28, 11, 2),
       ...HILLS.map((H) => at(H.name, H.x, H.z, 2.5)),
     ];
     const h = 9 * ui;
@@ -270,6 +305,7 @@ export class Minimap {
       c.strokeText(p.text, p.x, p.y);
       c.fillStyle = '#231916'; c.fillText(p.text, p.x, p.y);
     }
+    return placed;
   }
 
   /** 움직이는 것: 주민·해로운 동물·다른 플레이어·목표 고리·나 (+큰 지도: 카메라 시야, 가려는 곳) */
@@ -305,7 +341,8 @@ export class Minimap {
       c.beginPath(); c.moveTo(px, pz); c.arc(px, pz, R, a - half, a + half); c.closePath(); c.fill(); c.stroke();
     }
     // 큰 지도 이름표: 나 화살표 자리를 비워 두고 놓음 (나는 움직이니 고정 그림이 아니라 여기서)
-    if (big) { const s0 = 5.5 * ui * 1.4; this._labels(c, S, ui, X, Z, [{ x: px, y: pz, w: s0 * 2, h: s0 * 2 }]); }
+    const s0 = 5.5 * ui * 1.4;
+    const labels = big ? this._labels(c, S, ui, X, Z, [{ x: px, y: pz, w: s0 * 2, h: s0 * 2 }]) : [];
     // 나: 보는 쪽을 가리키는 금빛 화살표 (운전 중이면 탈것 방향)
     const facing = g.ride?.driving ? g.ride.vehicle?.heading : g.player?.unico?.facing;
     const s = (big ? 5.5 : 5.2) * ui;
@@ -316,55 +353,137 @@ export class Minimap {
     c.fillStyle = '#fac03e'; c.strokeStyle = '#231916'; c.lineWidth = 1.4 * Math.min(ui, 1.6); c.lineJoin = 'round';
     c.fill(); c.stroke();
     c.restore();
-    // 큰 지도: 가려는 곳 표시
+    // 선택한 도착점: 목표 퀘스트의 금색 고리와 다른 파란 핀.
     if (big && this.pick) {
-      c.strokeStyle = '#e8495a'; c.lineWidth = 3;
-      c.beginPath(); c.arc(X(this.pick.x), Z(this.pick.z), 9, 0, 7); c.stroke();
+      const x = X(this.pick.x), y = Z(this.pick.z);
+      c.fillStyle = '#1657a2'; c.strokeStyle = '#fff'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - 21, y - 19, x - 3, y - 31, x + 6, y - 22);
+      c.bezierCurveTo(x + 16, y - 16, x + 7, y - 7, x, y); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y - 16, 3.2, 0, 2 * Math.PI); c.fill();
     }
+    return labels;
+  }
+
+  _clearBig() {
+    this.bigV?.ro?.disconnect();
+    if (this.bigV?.onResize) globalThis.removeEventListener?.('resize', this.bigV.onResize);
+    this.big = this.bigV = this.bigPanel = this.pick = null;
+    this.canvas.setAttribute('aria-expanded', 'false');
   }
 
   /** 큰 지도 패널 */
   openBig() {
     const g = this.game, ui = g.ui;
-    if (ui.panel?.dataset.kind === 'map') return ui.closePanel();
+    if (ui.panel?.dataset.kind === 'map') return ui.dismiss();
     if (g.busy?.()) return ui.toast(BUSY_TRAVEL, BUSY_TOAST);
+    if (this.big) this._clearBig();
     const p = ui.openPanel(`${ico('map')} 지도`);
     p.dataset.kind = 'map';
     p.classList.add('map-panel');
+    p.setAttribute('role', 'dialog');
+    p.setAttribute('aria-modal', 'true');
+    p.setAttribute('aria-label', '지도');
+    p.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const buttons = [...p.querySelectorAll('button:not([disabled])')];
+      const first = buttons[0], last = buttons.at(-1);
+      if (e.shiftKey ? document.activeElement !== first : document.activeElement !== last) return;
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    });
+    p.onDismiss = () => {
+      this._clearBig();
+      this.canvas.focus({ preventScroll: true });
+    };
     const cv = document.createElement('canvas');
     cv.width = cv.height = 440;
     cv.className = 'bigmap';
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', '마을 지도. 키보드는 아래 장소 버튼으로 목적지를 고를 수 있어요.');
     p.append(cv);
+    const preview = document.createElement('div');
+    preview.className = 'map-preview';
+    const status = document.createElement('p');
+    status.className = 'map-preview-name';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-atomic', 'true');
+    status.textContent = '목적지를 골라 주세요';
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'gold map-confirm';
+    confirm.textContent = '이동';
+    confirm.disabled = true;
+    preview.append(status, confirm);
+    p.append(preview);
+    const active = () => ui.panel === p && this.big === cv;
+    let selected = null;
     const chips = document.createElement('div');
     chips.className = 'map-places';
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', '장소 빠른 선택');
+    const buttons = new Map();
+    const choose = (dest, e) => {
+      if (!active()) return;
+      if (!needsMapConfirm(e)) {
+        if (this.travel(dest.x, dest.z, dest.name)) this._clearBig();
+        return;
+      }
+      selected = dest;
+      this.pick = g.findOpenSpot(dest.x, dest.z);
+      const name = dest.id ? placeLabel(dest) : dest.name || '지도에서 고른 곳';
+      status.textContent = `목적지: ${name}`;
+      confirm.disabled = false;
+      confirm.setAttribute('aria-label', `${name}${josa(name, '으로/로')} 이동`);
+      for (const [id, b] of buttons) b.setAttribute('aria-pressed', String(id === dest.id));
+      this.render(this.bigV, true);
+      if (e.detail === 0) confirm.focus({ preventScroll: true });
+    };
+    confirm.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.repeat) e.preventDefault();
+    });
+    confirm.onclick = () => {
+      if (!active() || !selected) return;
+      if (this.travel(selected.x, selected.z, selected.name)) this._clearBig();
+    };
     for (const pl of PLACES) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.innerHTML = placeChipHtml(pl);
-      b.onclick = () => this.travel(pl.x, pl.z, pl.name);
+      b.setAttribute('aria-pressed', 'false');
+      b.onclick = (e) => choose(pl, e);
+      buttons.set(pl.id, b);
       chips.append(b);
     }
     p.append(chips);
     const tip = document.createElement('p');
     tip.className = 'map-tip';
-    tip.textContent = `지도를 누르면 그 자리로 바로 이동해요${touchUI() ? '' : ' (M 키로 열고 닫기)'}`;
+    tip.textContent = touchUI() ? '지도나 장소를 누른 뒤 이동을 눌러요' : '마우스로 누르면 바로 이동해요 · M 키로 열고 닫기';
     p.append(tip);
     this.big = cv;
+    this.bigPanel = p;
     this.bigV = this._view(cv, 440);
+    this.canvas.setAttribute('aria-expanded', 'true');
     this._watch(this.bigV);
     cv.addEventListener('click', (e) => {
+      if (!active() || e.detail === 0) return;
       const r = cv.getBoundingClientRect();
-      const { x, z } = mapToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height, this.bigV?.S || 440);
-      this.travel(x, z);
+      const zoom = mapZoom(r.width, cv.offsetWidth);
+      const w = cv.clientWidth * zoom, h = cv.clientHeight * zoom;
+      if (!w || !h) return;
+      const px = e.clientX - r.left - cv.clientLeft * zoom, py = e.clientY - r.top - cv.clientTop * zoom;
+      if (px < 0 || py < 0 || px > w || py > h) return;
+      const S = this.bigV.S || 440;
+      const { x, z } = mapToWorld(px, py, w, h, S);
+      choose(needsMapConfirm(e) ? mapDestination(x, z, S, this.bigV.labels) : { x, z }, e);
     });
     this.render(this.bigV, true);
+    p.querySelector('.close')?.focus({ preventScroll: true });
   }
 
   /** 지정한 곳으로 이동 (막힌 곳이면 가장 가까운 빈자리로). 막는 조건·알림은 g.warpTo 가 봄 */
   travel(x, z, name) {
     const g = this.game;
     const pos = g.findOpenSpot(x, z);
-    const started = g.warpTo(pos.x, pos.z, {}, { label: name || '🗺️ 지도에서 고른 곳', after: () => g.ui.toast(name ? `${name}${josa(name, '으로/로')} 이동했어요` : '✨ 이동했어요') });
-    if (started) this.pick = pos;
-    return started;
+    return g.warpTo(pos.x, pos.z, {}, { label: name || '🗺️ 지도에서 고른 곳', after: () => g.ui.toast(name ? `${name}${josa(name, '으로/로')} 이동했어요` : '✨ 이동했어요') });
   }
 }
