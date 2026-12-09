@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window ??= { addEventListener() {} };
-const { placeLabels, arrowAngle, mapToWorld, mapScale, mapDpr, mapZoom, LEADER_PX } = await import('../src/ui/minimap.js');
+const { placeLabels, arrowAngle, mapToWorld, mapScale, mapDpr, mapZoom, mapDestination, needsMapConfirm, Minimap, PLACES, LEADER_PX } = await import('../src/ui/minimap.js');
 
 const overlap = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
 
@@ -68,4 +68,84 @@ test('이름표 놓기: 넓은 구역은 한가운데 먼저, 피할 상자(나 
   assert.ok(Math.abs(farm.x - me.x) * 2 >= farm.w + me.w || Math.abs(farm.y - me.y) * 2 >= farm.h + me.h, '화살표와 겹치지 않음');
   assert.equal(farm.lead, Math.hypot(farm.x - 150, farm.y - 150) > LEADER_PX);
   assert.equal(farm.lead, true, `한가운데에서 ${Math.hypot(farm.x - 150, farm.y - 150).toFixed(1)}px 밀림`);
+});
+
+test('터치·펜·보조 입력은 목적지 확인, 마우스는 바로 이동', () => {
+  assert.equal(needsMapConfirm({ pointerType: 'touch', detail: 1 }), true);
+  assert.equal(needsMapConfirm({ pointerType: 'pen', detail: 1 }), true);
+  assert.equal(needsMapConfirm({ pointerType: 'mouse', detail: 1 }), false);
+  assert.equal(needsMapConfirm({ detail: 0 }), true);
+  assert.equal(needsMapConfirm({ detail: 1, sourceCapabilities: { firesTouchEvents: true } }), true);
+});
+
+test('이름표·빠른 선택은 같은 도착점을 쓰고, 떨어진 곳은 누른 위치를 유지', () => {
+  const town = PLACES.find((p) => p.id === 'town'), S = 440;
+  const caption = { id: 'town', x: 55, y: 180, w: 35, h: 15 };
+  const { x, z } = mapToWorld(caption.x, caption.y, S, S, S);
+  assert.equal(mapDestination(x, z, S, [caption]), town);
+  assert.equal(mapDestination(town.x + 0.2, town.z - 0.4, S), town);
+  assert.deepEqual(mapDestination(38, 38, S), { x: 38, z: 38 });
+});
+
+test('지도 터치로 고른 곳은 이동을 눌러야 가고, 닫거나 바꾸면 옛 선택을 쓰지 않음', () => {
+  const prev = globalThis.document;
+  class Node {
+    dataset = {};
+    classList = { add() {} };
+    events = {};
+    attrs = {};
+    children = [];
+    clientWidth = this.clientHeight = 440;
+    offsetWidth = 446;
+    clientLeft = this.clientTop = 3;
+    setAttribute(k, v) { this.attrs[k] = v; }
+    addEventListener(k, f) { this.events[k] = f; }
+    append(...children) { this.children.push(...children); }
+    getContext() { return {}; }
+    getBoundingClientRect() { return { width: 446, height: 446, left: 0, top: 0 }; }
+    querySelector() { return null; }
+    focus() {}
+  }
+  globalThis.document = { createElement: () => new Node() };
+  try {
+    const ui = {
+      openPanel() { return this.panel = new Node(); },
+      dismiss() { this.panel.onDismiss(); this.panel = null; },
+    };
+    const calls = [];
+    const game = {
+      ui, findOpenSpot(x, z) { return { x, z }; },
+      warpTo(x, z, opts, meta) { calls.push({ x, z, label: meta.label }); ui.panel = null; return true; },
+    };
+    const map = new Minimap(game, new Node());
+    map.render = () => {}; // 실제 좌표 변환은 유지하고 캔버스 그리기만 건너뜀
+    const open = () => { map.openBig(); return ui.panel; };
+    const press = (node) => node.onclick({ pointerType: 'touch', detail: 1 });
+    const p = open(), [canvas, preview, chips] = p.children;
+    const [status, confirm] = preview.children;
+    assert.equal(confirm.disabled, true);
+    canvas.events.click({ pointerType: 'touch', detail: 1, clientX: 410, clientY: 410 });
+    assert.equal(status.textContent, '목적지: 지도에서 고른 곳');
+    assert.ok(map.pick);
+    assert.equal(calls.length, 0);
+    const koatIndex = PLACES.findIndex((d) => d.id === 'koat'), koat = PLACES[koatIndex];
+    press(chips.children[koatIndex]);
+    assert.equal(status.textContent, '목적지: KOAT 체험관');
+    assert.equal(chips.children[koatIndex].attrs['aria-pressed'], 'true');
+    assert.equal(calls.length, 0);
+    ui.dismiss(); // 이전 창의 확인 버튼이 닫히는 애니메이션 중에 눌려도 이동하지 않음
+    const next = open();
+    press(confirm);
+    assert.equal(calls.length, 0);
+    const [, nextPreview, nextChips] = next.children;
+    assert.equal(nextPreview.children[1].disabled, true);
+    assert.equal(map.pick, null);
+    press(nextChips.children[koatIndex]);
+    press(nextPreview.children[1]);
+    assert.deepEqual(calls, [{ x: koat.x, z: koat.z, label: koat.name }]);
+    assert.equal(map.canvas.attrs['aria-expanded'], 'false');
+    const [, , mouseChips] = open().children;
+    mouseChips.children[koatIndex].onclick({ pointerType: 'mouse', detail: 1 });
+    assert.equal(calls.length, 2, '데스크톱 마우스로는 장소 버튼을 누르면 바로 이동');
+  } finally { globalThis.document = prev; }
 });

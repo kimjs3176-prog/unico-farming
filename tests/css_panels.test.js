@@ -11,6 +11,8 @@ test('낮은 창(가로 폰·낮은 데스크톱 창): 장터 압축, 큰 지도
     assert.equal(value(env, '.mk-top', 'flex-flow'), 'row wrap');
     assert.equal(value(env, '.panel.market h2', 'font-size'), '19px');
     assert.equal(value(env, '.map-panel', 'display'), 'grid');
+    assert.equal(value(env, '.map-panel .bigmap', 'grid-column'), '1');
+    assert.equal(value(env, '.map-panel .map-preview', 'grid-column'), '2');
   }
   // 높은 창은 그대로, 목록 최소 높이는 보이는 높이에 맞춰 줄어듦
   for (const env of [DESK, WIDE, PHONE]) {
@@ -20,9 +22,11 @@ test('낮은 창(가로 폰·낮은 데스크톱 창): 장터 압축, 큰 지도
   }
   // 큰 지도: 창 높이에 맞춘 상한 (넓고 높은 창에서는 100% 그대로)
   assert.match(value(WIDE, '.bigmap', 'width'), /^min\(100%, max\(200px, calc\(86dvh/);
-  for (const env of [DESK, DESK2, WIDE, TABLET]) assert.match(value(env, '.bigmap', 'width'), /- 260px\)\)\)$/);
-  // 세로 폰: 두 줄 제목·네 줄 장소 버튼만큼 더 뺌 (390x664 에서 지도 약 241px, 스크롤 없음)
-  assert.match(value(PHONE, '.bigmap', 'width'), /^min\(100%, max\(200px, calc\(86dvh \/ var\(--ui-zoom, 1\) - 330px\)\)\)$/);
+  for (const env of [DESK, DESK2, WIDE, TABLET]) assert.match(value(env, '.bigmap', 'width'), /- 326px\)\)\)$/);
+  // 세로 폰: 목적지 확인과 44px 장소 버튼에 높이를 남겨 둠.
+  assert.equal(value(PHONE, '.map-confirm', 'min-height'), '44px');
+  assert.equal(value(PHONE, '.map-places button', 'min-height'), '44px');
+  assert.match(value(PHONE, '.bigmap', 'width'), /^min\(100%, max\(200px, calc\(86dvh \/ var\(--ui-zoom, 1\) - 396px\)\)\)$/);
 });
 
 test('미니게임 창은 투명도만 나타남 (화면 전체가 미끄러지면 바구니 끌기가 어긋남)', () => {

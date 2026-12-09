@@ -2,7 +2,7 @@
 import { CROPS } from './crops.js';
 import { ITEMS } from './items.js';
 export const QUESTS = [
-  { id: 'till1',     title: '첫 밭 갈기',          desc: '빈 밭에서 E 를 눌러 밭을 갈아보세요',      descTouch: '빈 밭을 톡 누르거나 노란 E 버튼으로 밭을 갈아 보세요', event: 'till',     goal: 1, reward: { money: 30, xp: 20 } },
+  { id: 'till1',     title: '첫 밭 갈기',          desc: '금빛 네모가 있는 밭으로 가서 E 를 눌러요', descTouch: '금빛 네모가 있는 밭으로 가서 그 칸을 톡 눌러요', event: 'till',     goal: 1, reward: { money: 30, xp: 20 } },
   { id: 'plant3',    title: '당근 심기',            desc: '갈아둔 밭에 씨앗 3개를 심으세요',          event: 'plant',    goal: 3, reward: { money: 40, xp: 30 } },
   { id: 'water3',    title: '물 주기',              desc: '자라는 작물에 물을 3번 주세요',           event: 'water',    goal: 3, reward: { money: 30, xp: 25 } },
   { id: 'harvest5',  title: '첫 수확',              desc: '작물을 5개 수확하세요',                   event: 'harvest',  goal: 5, reward: { money: 80, xp: 60 } },

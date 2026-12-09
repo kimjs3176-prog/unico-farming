@@ -40,7 +40,7 @@ test('전체 화면: 휴대폰 + API 있을 때만, 누르면 켜고 다시 누�
 
 test('전체 화면 단추: 켜져도 오토플레이의 켜짐 표시(on: 강조·통통 튀기)를 쓰지 않음', () => {
   const src = read('src/ui/actionbar.js').toString();
-  const a = src.indexOf('this.fsBtn = mk('), b = src.indexOf('root.append(this.bar)', a);
+  const a = src.indexOf('this.fsBtn = secondary(mk('), b = src.indexOf('root.append(this.bar)', a);
   assert.ok(a > 0 && b > a, '전체 화면 단추 코드를 찾음');
   const blk = src.slice(a, b);
   assert.doesNotMatch(blk, /classList\.(toggle|add)\(\s*'on'/);
@@ -49,8 +49,8 @@ test('전체 화면 단추: 켜져도 오토플레이의 켜짐 표시(on: 강�
 
 test('☰ 메뉴: 환경설정·도움말 칸, 빨간 점은 새 버튼·받을 보상(hasClaimable)', () => {
   const src = read('src/ui/actionbar.js').toString();
-  assert.match(src, /\['gear', '설정', \(\) => this\.openSettings\(\)\], \['help', '도움말', \(\) => this\.openHelp\(\)\]/);
-  assert.match(src, /classList\.add\('mob-only'\)/);
+  assert.match(src, /secondary\(mk\('gear', '설정', \(\) => this\.openSettings\(\)\)\)\.classList\.add\('mob-only'\)/);
+  assert.match(src, /mk\('help', '도움말', \(\) => this\.openHelp\(\)\)\.classList\.add\('mob-only'\)/);
   assert.match(src, /this\.hasClaimable\?\.\(\)/);
   // 환경설정 창에도 도움말 줄, 진동은 기기에 있을 때만
   const st = read('src/ui/panels/settings.js').toString();

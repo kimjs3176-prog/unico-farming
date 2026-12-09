@@ -103,3 +103,23 @@ test('남은 시간 글자: 20초 넘으면 5초 단위, 1분 넘으면 분', ()
   assert.equal(fmtEta(95), '1분 35초');
   assert.equal(fmtEta(120), '2분');
 });
+
+test('낮은 그래픽에서도 지금 가리킨 빈 밭에만 첫 밭 고대비 표시를 띄움', () => {
+  const g = fakeGame();
+  g.quality = { level: 'low' };
+  let till = true;
+  const gd = new Guide(g);
+  gd.current = () => ({ ...QUESTS.find((q) => q.id === (till ? 'till1' : 'plant3')), complete: false, count: 0 });
+  gd.update(0.2);
+  const i = farmTarget('till1', g).i;
+  assert.equal(g.farm.sim.plots[i].state, 'empty');
+  assert.equal(gd.marker.position.x, g.farm.tiles[i].x);
+  assert.equal(gd.marker.position.z, g.farm.tiles[i].z);
+  assert.equal(gd.firstPlotOutline.visible, true);
+  assert.equal(gd.firstPlotOutline.material.depthTest, gd.square.material.depthTest);
+  assert.equal(gd.square.material.opacity, 1);
+  g.farm.sim.till(i); till = false;
+  gd.update(0.2);
+  assert.equal(gd.firstPlotOutline.visible, false);
+  assert.equal(gd.square.visible, true, '다음 농사에는 원래 표시가 이어짐');
+});

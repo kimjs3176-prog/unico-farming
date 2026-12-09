@@ -32,6 +32,9 @@ export const ActionbarUI = {
     // 하단 액션바 (참고: 감정표현 / 말하기 / 찰칵 / 소리 / 방)
     // k 가 있는 버튼은 단계적 공개 (hud_reveal.js): 차례가 오거나 접속해야 보임
     this.bar = h('div', 'actionbar');
+    this.bar.id = 'farm-actions';
+    this.bar.setAttribute('role', 'group');
+    this.bar.setAttribute('aria-label', '농장 메뉴');
     this.hudBtns = {};
     // icon: 자체 아이콘 이름 (icons.svg)
     const mk = (icon, label, fn, k) => {
@@ -42,15 +45,16 @@ export const ActionbarUI = {
       this.bar.append(b);
       return b;
     };
-    mk('unico', '행동', () => this.toggleEmotes(), 'emote');
-    mk('talk', '말하기', () => this.chatInput.focus(), 'talk');
+    const secondary = (b) => { b.classList.add('ab-secondary'); return b; };
+    secondary(mk('unico', '행동', () => this.toggleEmotes(), 'emote'));
+    secondary(mk('talk', '말하기', () => this.chatInput.focus(), 'talk'));
     mk('market', '장터', () => this.openMarket(), 'market');
     mk('book', '도감', () => this.openBook(), 'book');
     mk('koat', '체험관', () => game.goKoat(), 'koat');
     mk('decor', '꾸미기', () => (game.decor?.mode ? game.decor.stop() : game.decor?.open()), 'decor');
     this.bar.append(h('div', 'sep'));
-    mk('home', '농장 방', () => this.openRooms(), 'rooms');
-    this.soundBtn = mk('sound', '소리', () => this.cycleSound());
+    secondary(mk('home', '농장 방', () => this.openRooms(), 'rooms'));
+    this.soundBtn = secondary(mk('sound', '소리', () => this.cycleSound()));
     this.soundBtn.title = '소리 켜기·끄기 (N)';
     this.syncSoundBtn(); // 저장해 둔 소리 상태로 그림
     // N 키: 소리 순환 (M 은 지도). 글자를 치는 중에는 무시
@@ -63,31 +67,50 @@ export const ActionbarUI = {
       };
       addEventListener('keydown', this._sndKey);
     }
-    mk('camera', '찰칵', () => this.snapshot());
+    secondary(mk('camera', '찰칵', () => this.snapshot()));
     this.autoBtn = mk('auto', '자동', () => game.autoplay.toggle(), 'auto');
     this.autoBtn.title = '오토플레이 (P)';
     // ☰ 메뉴(휴대폰)에만: 환경설정·도움말 (넓은 화면은 오른쪽 위 버튼)
-    for (const [icon, label, fn] of [['gear', '설정', () => this.openSettings()], ['help', '도움말', () => this.openHelp()]]) mk(icon, label, fn).classList.add('mob-only');
+    secondary(mk('gear', '설정', () => this.openSettings())).classList.add('mob-only');
+    mk('help', '도움말', () => this.openHelp()).classList.add('mob-only');
     if (canFullscreen()) {
-      this.fsBtn = mk('fullscreen', '전체 화면', () => toggleFullscreen());
+      this.fsBtn = secondary(mk('fullscreen', '전체 화면', () => toggleFullscreen()));
       this.fsBtn.classList.add('fs-btn');
       this.bar.classList.add('has-fs');
       // 'on' 은 붙이지 않음 (오토플레이의 '켜짐' 강조·통통 튀기가 따라옴) — 이름만 바꿈
       const sync = () => {
         const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        this.fsBtn.setAttribute('aria-label', on ? '창 모드' : '전체 화면');
         this.fsBtn.innerHTML = on ? `<span>${ico('window')}</span>창 모드` : `<span>${ico('fullscreen')}</span>전체 화면`;
       };
       document.addEventListener('fullscreenchange', sync);
       document.addEventListener('webkitfullscreenchange', sync);
     }
+    this.barMore = h('button', 'ab-more', '<span aria-hidden="true">⋯</span>더보기');
+    this.barBack = h('button', 'ab-back', '<span aria-hidden="true">←</span>기본 메뉴');
+    this.barMore.onclick = () => this.setBarPage(true, true);
+    this.barBack.onclick = () => this.setBarPage(false, true);
+    this.bar.append(this.barMore, this.barBack);
     root.append(this.bar);
     // 모바일: 행동 막대는 ☰ 버튼 하나로 접어 두고, 누르면 펼침 (버튼을 고르면 다시 접힘)
     this.barToggle = h('button', 'bar-toggle', ico('menu'));
     this.barToggle.title = '메뉴';
     this.barToggle.setAttribute('aria-label', '메뉴 열기');
-    this.barToggle.onclick = () => this.setBarOpen(!this.root.classList.contains('bar-open'));
+    this.barToggle.setAttribute('aria-expanded', 'false');
+    this.barToggle.setAttribute('aria-controls', this.bar.id);
+    this.barToggle.onclick = (e) => {
+      const open = !this.root.classList.contains('bar-open');
+      this.setBarOpen(open);
+      if (open && e.detail === 0) this.focusFirstBarAction();
+    };
     root.append(this.barToggle);
-    this.bar.addEventListener('click', (e) => { if (e.target.closest('button')) this.setBarOpen(false); });
+    this.bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b === this.barMore || b === this.barBack) return;
+      const restore = document.activeElement === b && this.root.classList.contains('bar-open');
+      this.setBarOpen(false);
+      if (restore) this.barToggle.focus({ preventScroll: true });
+    });
     // 터치 기기: 카메라 버튼 (＋ 가까이 · － 멀리 · 영화 카메라 그림: 기본 거리로 캐릭터 뒤에서). 시점 돌리기는 오른쪽 화면 밀기
     this.camPad = h('div', 'cam-pad');
     const cb = (txt, label, fn) => { const b = h('button', '', txt); b.setAttribute('aria-label', label); b.title = label; b.onclick = (e) => { e.stopPropagation(); fn(); game.audio.play('click', 0.4); }; this.camPad.append(b); return b; };
@@ -164,17 +187,37 @@ export const ActionbarUI = {
     this.toast(isIOS() ? '📸 찰칵! 파일 앱 > 다운로드에 저장돼요' : '📸 찰칵! 스크린샷을 저장했어요');
   },
 
+  setBarPage(more, moveFocus = false) {
+    this.bar.classList.toggle('more-page', more);
+    if (!more && this.root.classList.contains('bar-open')) this.playPendingReveals();
+    if (moveFocus) {
+      if (more) this.focusFirstBarAction();
+      else this.barMore.focus({ preventScroll: true });
+    }
+  },
+
+  focusFirstBarAction() {
+    const first = [...this.bar.querySelectorAll('button')].find((b) => b.getClientRects().length);
+    first?.focus({ preventScroll: true });
+  },
+
   setBarOpen(open) {
     this.root.classList.toggle('bar-open', open);
+    if (!open) this.setBarPage(false);
     this.barToggle.innerHTML = ico(open ? 'close' : 'menu');
     this.barToggle.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+    this.barToggle.setAttribute('aria-expanded', String(open));
     if (open) {
       // 접혀 있는 동안 새로 열린 버튼은 펼칠 때 한 번 통 튀김
       this.barToggle.classList.remove('dot');
-      for (const b of this._pendingBounce || []) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
-      this._pendingBounce = [];
+      this.playPendingReveals();
     }
     this._syncDot();
+  },
+
+  playPendingReveals() {
+    for (const b of this._pendingBounce || []) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
+    this._pendingBounce = [];
   },
 
   /** ☰ 빨간 점: 접힌 채 새 버튼이 열렸거나 받을 보상이 있을 때 */
@@ -213,11 +256,8 @@ export const ActionbarUI = {
         const vis = isVisible(k, hud, net);
         if (b.hidden === vis) b.hidden = !vis;
       }
-      // 휴대폰 ☰ 칸 수: 보이는 버튼 수에 맞춰 두 줄 이하 (5칸 이상)
-      const cols = String(Math.max(5, Math.ceil(this.bar.querySelectorAll('button:not([hidden])').length / 2)));
-      if (cols !== this._abCols) { this._abCols = cols; this.bar.style.setProperty('--ab-cols', cols); }
       // 넓은 화면: 버튼이 3개 미만이면 나무 선반 대신 작은 둥근 아이콘 묶음 (빈 선반처럼 보이지 않게)
-      const few = this.bar.querySelectorAll('button:not([hidden]):not(.mob-only)').length < 3;
+      const few = this.bar.querySelectorAll('button:not([hidden], .mob-only, .ab-more, .ab-back)').length < 3;
       if (few !== this._abFew) { this._abFew = few; this.bar.classList.toggle('few', few); }
       this.root.classList.toggle('net-off', !net); // 오프라인: 채팅·접속 줄 숨김
       this._syncDot();
@@ -254,7 +294,7 @@ export const ActionbarUI = {
     b.hidden = false;
     b.classList.add('is-new');
     b.addEventListener('click', () => b.classList.remove('is-new'), { once: true });
-    const collapsed = this.barToggle && getComputedStyle(this.barToggle).display !== 'none' && !this.root.classList.contains('bar-open');
+    const collapsed = this.barToggle && getComputedStyle(this.barToggle).display !== 'none' && (!this.root.classList.contains('bar-open') || this.bar.classList.contains('more-page'));
     if (collapsed) this._pendingBounce.push(b);
     else { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
     const msg = coachText(k, touchUI());

@@ -31,7 +31,7 @@ export const SPECIES = {
       nose: { kind: 'oval', r: 0.04, s: [1.2, 0.8, 0.8], color: NOSE },
       mouth: { r: 0.009, color: LINE }, cheek: { r: 0.085, color: 0xf7a1b5, a: 0.5 },
     },
-    wear: ['headband:e35d5d', 'belt:34495e', 'pouch:f28c28', 'brooch'], props: {},
+    wear: ['headband:e35d5d', 'belt:34495e', 'pouch:f28c28', 'shopApron:1e6c5f', 'brooch'], props: {},
     motion: {
       gait: 'sashay',
       ears: { k: 180, c: 11, flick: [4, 8], flickV: -8, perk: 0.12, startle: { x: -0.6 } },
@@ -120,7 +120,7 @@ export const SPECIES = {
       mouth: { r: 0.007, color: LINE }, cheek: { r: 0.075, color: 0xf7a1b5, a: 0.5 },
       whiskers: { kind: 'line', color: 0xf3f3f3, r: 0.0045, len: 0.17 },
     },
-    wear: ['strawhat:3a7bd5', 'scarf:3a7bd5', 'brooch'], props: {},
+    wear: ['strawhat:2c5b88', 'scarf:3a7bd5', 'bobber:e36851'], props: {},
     motion: {
       gait: 'tiptoe',
       ears: { k: 200, c: 11, flick: [3, 6], flickV: -8, perk: 0.1, turn: 0.35, startle: { x: -0.3, out: 0.6 } },

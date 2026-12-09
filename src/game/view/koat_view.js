@@ -5,6 +5,8 @@ import { Unico, PALETTES } from '../unico.js';
 import { DIVISIONS, divisionById, StampBook } from '../sim/koat.js';
 import { TechBook } from '../sim/techbook.js';
 import { makeLabel } from '../label.js';
+import { heightAt } from '../terrain.js';
+import { greenhouseDisplay, seedDisplay, tractorDisplayBase } from './koat_exhibit.js';
 
 /** 간판 텍스처 (캔버스) */
 export function signTexture(text, sub, bg = '#ffffff', fg = '#231916', w = 1024, h = 192) {
@@ -94,12 +96,26 @@ export class KoatView {
     const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const at = (s, f) => [b.x + side.x * s + fwd.x * f, b.z + side.z * s + fwd.z * f];
     const put = (name, s, f, scale = 1, rot = 0) => { const [x, z] = at(s, f); return W.place(name, x, z, b.rot + rot, scale, { collide: false, dynamic: true }); };
+    // 전시는 양쪽 끝에만: 중앙의 부스 접근·상호작용 동선은 비워 둔다.
+    const exhibit = (model, s, f, rot = 0) => {
+      const [x, z] = at(s, f);
+      model.position.set(x, heightAt(x, z), z);
+      model.rotation.y = b.rot + rot;
+      W.scene.add(model);
+      return model;
+    };
     switch (id) {
       case 'tech': put('crate', 1.6, 1.0, 0.8); put('planter', -1.5, 1.2, 0.7); break;
       case 'venture': put('barrel', 1.6, 1.0, 0.8); put('crate', -1.6, 1.0, 0.7, 0.4); break;
-      case 'seed': put('hay_bale', 1.7, 1.1, 0.6); put('crate', -1.6, 1.0, 0.8); break;
-      case 'smart': { const dr = put('drone', 0, 1.2, 0.8); dr.position.y = 2.9; this.drone = dr; put('planter', -1.6, 1.1, 0.7); break; }
-      case 'machine': put('tractor', 2.2, 2.4, 0.38, -Math.PI / 2); break;
+      case 'seed': exhibit(seedDisplay(), 1.72, 2.05); break;
+      case 'smart': { const dr = put('drone', 0, 1.2, 0.8); dr.position.y = 2.9; this.drone = dr; exhibit(greenhouseDisplay(), 1.67, 2.06, -0.12); break; }
+      case 'machine': {
+        const s = 1.82, f = 2.28, rot = -0.19;
+        const base = exhibit(tractorDisplayBase(), s, f, rot);
+        const tractor = put('tractor', s, f, 0.44, rot);
+        tractor.position.y = base.position.y + 0.122;
+        break;
+      }
       case 'env': put('planter', 1.6, 1.1, 0.7); put('rock', -1.6, 1.1, 0.6); break;
     }
   }
