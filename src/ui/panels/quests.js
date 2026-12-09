@@ -1,11 +1,11 @@
-// 퀘스트 창: 우리 마을 별점 줄 → 편지함 → 탭 [📜 이야기 | 🗓️ 계절 도전]
+// 퀘스트 창: 지금 할 일 → 탭 [📜 이야기 | 🧭 활동별 | 🗓️ 계절 도전]
 //  이야기: 받을 보상 → 지금 장 → 다음 장(잠김) → 업적·장기 목표(접힘) (+ 미니게임 최고 기록), 모든 장을 마치면 마을 카드
 //  계절 도전: 이번 계절 3개 + 세 개 모두 보상 + 도전 도장
 import { h, esc } from '../dom.js';
 import { recordsHtml } from '../minigame_frame.js';
 import { touchUI } from '../../game/input.js';
 import { QUESTS } from '../../game/sim/quests.js';
-import { CHAPTERS, QMETA, currentChapter, chapterProgress } from '../../game/sim/chapters.js';
+import { CHAPTERS, QMETA, currentChapter, chapterProgress, pickTracked } from '../../game/sim/chapters.js';
 import { starLine, STAR_REWARDS, MAX_STARS } from '../../game/sim/town_rating.js';
 import { daysLeft, STAMP_EVERY } from '../../game/sim/weekly.js';
 import { seasonOf } from '../../game/sim/season.js';
@@ -15,6 +15,46 @@ import { CROPS } from '../../game/sim/crops.js';
 import { ITEMS } from '../../game/sim/items.js';
 
 const BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+
+const ROUTES = [
+  { id: 'farm', icon: '🌱', title: '농장 생활', info: '밭·논·목장을 돌보고 장터와 가공소를 이용해요.' },
+  { id: 'village', icon: '🏘️', title: '마을·수집', info: '주민을 만나고, 자연 도감을 채우고, 집과 마을을 꾸며요.' },
+  { id: 'koat', icon: '🏢', title: 'KOAT 체험', info: '체험관 6개 부스를 둘러보고 스탬프를 모아요. 첫 수확 후 체험관 버튼이 열려요.' },
+];
+const FARM_IDS = new Set([
+  'till1', 'plant3', 'water3', 'harvest5', 'sell3', 'sell10', 'tractor1', 'smart1', 'feed3', 'collect5',
+  'rice1', 'riceharv', 'shake3', 'shoo5', 'petfeed3', 'egg30', 'herd6', 'honey3', 'weed2', 'fert3', 'star3',
+  'process2', 'order3', 'giant1', 'care5', 'heart3', 'buyanimal', 'rprocess2', 'rgold1', 'rich', 'plow30',
+]);
+export const questRoute = (id) => id === 'koat1' || id === 'koat6' ? 'koat' : FARM_IDS.has(id) ? 'farm' : 'village';
+
+/** HUD의 고정·보상·이야기 우선순위를 그대로 써요. 씨앗/물 안내는 HUD가 계산한 같은 목표일 때 이어받아요. */
+export function questFocus(g, hud, touch = false) {
+  const Q = g.quests;
+  const q = pickTracked(Q, { pinned: g.flags.pinQuest, peersOnline: (g.net?.remote?.size || 0) > 0 });
+  if (!q) return g.fallbackGoal?.() || null;
+  const complete = Q.isComplete(q);
+  const same = !complete && !hud?.complete && hud?.id?.split(':')[0] === q.id;
+  return {
+    id: q.id, title: q.title, goal: q.goal, count: Math.min(q.goal, Q.progress[q.id] || 0), complete,
+    desc: touch ? (same && hud.descTouch) || (same && hud.desc) || q.descTouch || q.desc : (same && hud.desc) || q.desc,
+    pinned: g.flags.pinQuest === q.id,
+  };
+}
+
+/** 이야기와 업적 목록에서 이미 노출되는 활동만 묶어요 (장·보상·추적 규칙은 그대로). */
+export function routeQuests(Q) {
+  const cur = currentChapter(Q);
+  const groups = Object.fromEntries(ROUTES.map((r) => [r.id, []]));
+  const order = CHAPTERS.flatMap((c) => c.ids);
+  for (const id of order) {
+    const q = BY_ID[id], m = QMETA[id];
+    if (!q || Q.claimed[id]) continue;
+    if (Q.isComplete(q) || m.wait || m.peers || !cur || m.ch <= cur.n || (Q.progress[id] || 0) > 0) groups[questRoute(id)].push(q);
+  }
+  return groups;
+}
+
 
 /** 출석 선물 한 칸의 그림·짧은 글 */
 export function giftLabel(gf) {
@@ -75,7 +115,7 @@ export const QuestsPanel = {
     ok.onclick = () => this.closePanel();
     p.append(ok);
   },
-  /** tab: 'story' | 'season' | 'town' (마을 카드를 펼친 이야기 탭). 없으면 이야기, 이야기가 비면 계절 도전 */
+  /** tab: 'story' | 'routes' | 'season' | 'town' (마을 카드를 펼친 이야기 탭). 없으면 이야기, 이야기가 비면 계절 도전 */
   openQuests(tab) {
     const g = this.game;
     const p = this.openPanel('📜 퀘스트');
@@ -83,13 +123,14 @@ export const QuestsPanel = {
     const rec = h('div', 'mg-records', `<h3>🎮 미니게임 최고 기록</h3><div class="rows">${recordsHtml()}</div>`);
     let openAch = false, openDone = false; // 업적·완료 칸 펼침 (다시 그려도 유지)
     let townOpen = tab === 'town';
+    const openedRoutes = new Map();
     const W = g.seasonChallenges?.();
     if (W && !W.key) g.progressNewDay?.(g.world.day);
     const storyEmpty = () => {
       const Q = g.quests;
       return !currentChapter(Q) && !QUESTS.some((x) => !Q.claimed[x.id] && (Q.isComplete(x) || QMETA[x.id].wait || QMETA[x.id].peers));
     };
-    let tabNow = tab === 'season' || (!tab && W && (storyEmpty() || (W.claimable > 0 && !QUESTS.some((x) => !g.quests.claimed[x.id] && g.quests.isComplete(x))))) ? 'season' : 'story';
+    let tabNow = tab === 'season' || (!tab && W && (storyEmpty() || (W.claimable > 0 && !QUESTS.some((x) => !g.quests.claimed[x.id] && g.quests.isComplete(x))))) ? 'season' : tab === 'routes' ? 'routes' : 'story';
     // 마을 별점 줄 (누르면 펼침)
     const town = h('button', 'tw-strip ghost');
     town.setAttribute('aria-expanded', 'false');
@@ -115,18 +156,35 @@ export const QuestsPanel = {
       mail.append(this.letterList());
       if (unread) mail.open = true;
     };
-    // 탭
+    // 가장 먼저 보이는 한 가지 목표와, 찾아보고 싶은 활동은 별도로 표시해요.
+    const focusCard = h('section', 'qfocus');
+    focusCard.setAttribute('aria-label', '지금 할 일');
     const tabs = h('div', 'qt-tabs');
     tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', '퀘스트 보기');
+    const tabBody = h('div', 'qt-content');
+    tabBody.id = 'quest-tab-content';
+    tabBody.setAttribute('role', 'tabpanel');
     const tabBtn = (id, label) => {
       const b = h('button', 'qt-tab', label);
+      b.type = 'button';
+      b.id = `quest-tab-${id}`;
       b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', tabBody.id);
       b.onclick = () => { if (tabNow === id) return; tabNow = id; g.audio?.play?.('click', 0.5); render(); };
       b.dataset.tab = id;
       return b;
     };
-    tabs.append(tabBtn('story', '📜 이야기'), tabBtn('season', '🗓️ 계절 도전'));
-    p.append(town, mail, tabs);
+    tabs.append(tabBtn('story', '이야기'), tabBtn('routes', '활동별'), tabBtn('season', '계절 도전'));
+    tabs.addEventListener('keydown', (e) => {
+      const buttons = [...tabs.children], i = buttons.indexOf(e.target);
+      if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (i + (e.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next].focus();
+      buttons[next].click();
+    });
+    p.append(focusCard, tabs, town, mail, tabBody);
     const fold = (cls, title, n, rows, get, set) => {
       const d = h('details', cls);
       d.open = get();
@@ -145,12 +203,13 @@ export const QuestsPanel = {
       if (!q.complete) {
         const pin = h('button', `ghost qpin${pinned ? ' on' : ''}`, pinned ? '📌 추적 중' : '추적');
         pin.title = pinned ? '추적 그만하기' : '이 퀘스트를 목표 칩에 띄우기';
-        pin.setAttribute('aria-label', pin.title);
+        pin.setAttribute('aria-label', `${q.title}: ${pin.title}`);
         pin.onclick = () => { if (pinned) delete g.flags.pinQuest; else g.flags.pinQuest = q.id; g.saveTimer = Math.max(g.saveTimer || 0, 9); render(); };
         r.append(pin);
       }
       const b = h('button', q.complete ? 'gold' : 'ghost', q.complete ? `받기 +${q.reward.money}🪙` : `+${q.reward.money}🪙 ${q.reward.xp}XP`);
       b.disabled = !q.complete;
+      if (q.complete) b.setAttribute('aria-label', `${q.title} 보상 받기`);
       b.onclick = () => { g.claimQuest(q.id); render(); };
       r.append(b);
       return r;
@@ -180,20 +239,72 @@ export const QuestsPanel = {
       wrap.append(rows);
       const n = W?.list.filter((c) => c.claimed).length || 0, st = W?.stamps || 0;
       wrap.append(h('div', `wk-bonus${W?.bonus ? ' got' : ''}`, `<span class="ic">${W?.bonus ? '🎉' : '🎁'}</span><span>${W?.bonus ? '이번 계절 도전을 모두 마쳤어요!' : `세 개 모두 받으면 꾸미기 소품 + 도전 도장 (${n}/3)`}<small>도전 도장 ${st}개 · ${STAMP_EVERY}개마다 귀한 선물 (다음까지 ${STAMP_EVERY - (st % STAMP_EVERY)}개)</small></span>`));
-      p.insertBefore(wrap, rec);
+      tabBody.insertBefore(wrap, rec);
+      rec.style.display = 'none';
+    };
+    const paintFocus = () => {
+      const q = questFocus(g, this._objQ, touchUI());
+      const source = q?.kind === 'weekly' ? '계절 도전' : q?.kind === 'star' ? '마을 별점'
+        : q ? ROUTES.find((r) => r.id === questRoute(q.id)).title : '';
+      const label = q?.complete ? '받을 보상' : q?.pinned ? '추적 중' : source;
+      const desc = q?.complete ? '활동을 마쳤어요. 보상을 받아요.' : q?.desc || '정해진 목표 없이 마을을 둘러봐도 좋아요.';
+      focusCard.innerHTML = `<div class="qfocus-copy"><h3>지금 할 일${label ? ` <span class="qfocus-badge">${esc(label)}</span>` : ''}</h3>`
+        + `<p class="qfocus-name">${esc(q?.title || '마을 둘러보기')}${q?.goal > 1 && !q.complete ? ` <span class="qprog">${q.count}/${q.goal}</span>` : ''}</p>`
+        + `<p class="qfocus-desc">${esc(desc)}</p></div>`;
+      if (q?.complete) {
+        const b = h('button', 'gold qfocus-action', '보상 받기');
+        b.type = 'button';
+        b.setAttribute('aria-label', `지금 할 일: ${q.title} 보상 받기`);
+        b.onclick = () => {
+          if (q.kind === 'weekly') g.claimChallenge?.(q.i);
+          else g.claimQuest(q.id);
+          if (this.panel === p) { render(); focusCard.querySelector('button')?.focus(); }
+        };
+        focusCard.append(b);
+      } else if (q) {
+        const b = h('button', 'ghost qfocus-action', q.kind === 'weekly' ? '도전 보기' : q.kind === 'star' ? '별점 보기' : '이어서 하기');
+        b.type = 'button';
+        b.onclick = () => {
+          if (q.kind === 'weekly') { tabs.querySelector('[data-tab="season"]').click(); tabs.querySelector('[data-tab="season"]').focus(); }
+          else if (q.kind === 'star') this.openQuests('town');
+          else this.closePanel();
+        };
+        focusCard.append(b);
+      }
+    };
+    const renderRoutes = () => {
+      const wrap = h('div', 'qrows qroutes');
+      wrap.append(h('p', 'qroute-intro', '하고 싶은 활동을 골라요. 이야기 장을 마치면 다음 목표가 열려요.'));
+      const groups = routeQuests(g.quests);
+      for (const r of ROUTES) {
+        const rows = h('div', 'rows');
+        for (const q of groups[r.id]) rows.append(row(q, { peers: !!QMETA[q.id].peers }));
+        const d = h('details', 'qroute');
+        d.open = openedRoutes.get(r.id) ?? r.id === 'farm';
+        d.ontoggle = () => { if (d.isConnected) openedRoutes.set(r.id, d.open); };
+        d.append(h('summary', '', `<span aria-hidden="true">${r.icon}</span> <b>${r.title}</b> <span class="qprog" aria-label="목표 ${rows.children.length}개">${rows.children.length}</span>`));
+        d.append(h('p', 'qroute-info', r.info));
+        if (rows.children.length) d.append(rows);
+        else d.append(h('p', 'qroute-empty', '지금 표시할 목표가 없어요. 이야기를 이어 가거나 자유롭게 둘러봐요.'));
+        wrap.append(d);
+      }
+      tabBody.insertBefore(wrap, rec);
       rec.style.display = 'none';
     };
     const render = () => {
-      p.querySelectorAll('.qrows').forEach((e) => e.remove());
-      paintTown(); paintMail(); // 모든 장을 마친 이야기 탭이면 위 줄은 숨김 (아래 마을 카드와 같은 내용)
+      tabBody.querySelectorAll('.qrows').forEach((e) => e.remove());
+      paintFocus(); paintTown(); paintMail(); // 모든 장을 마친 이야기 탭이면 위 줄은 숨김 (아래 마을 카드와 같은 내용)
       const wkn = W?.claimable || 0;
       for (const b of tabs.children) {
         const on = b.dataset.tab === tabNow;
         b.classList.toggle('on', on);
         b.setAttribute('aria-selected', String(on));
-        if (b.dataset.tab === 'season') b.innerHTML = `🗓️ 계절 도전${wkn ? ` <i>${wkn}</i>` : ''}`;
+        b.tabIndex = on ? 0 : -1;
+        if (on) tabBody.setAttribute('aria-labelledby', b.id);
+        if (b.dataset.tab === 'season') b.innerHTML = `계절 도전${wkn ? ` <i aria-label="받을 보상 ${wkn}개">${wkn}</i>` : ''}`;
       }
       if (tabNow === 'season') { renderSeason(); return; }
+      if (tabNow === 'routes') { renderRoutes(); return; }
       rec.style.display = '';
       const Q = g.quests, wrap = h('div', 'qrows');
       // 받을 보상 (HUD 의 빨간 수와 같은 목록)
@@ -241,9 +352,9 @@ export const QuestsPanel = {
         for (const x of ach) rows.append(row(x, { peers: !!QMETA[x.id].peers }));
         wrap.append(fold('qach', '🏅 업적·장기 목표', ach.length, rows, () => openAch, (v) => { openAch = v; }));
       }
-      p.insertBefore(wrap, rec);
+      tabBody.insertBefore(wrap, rec);
     };
-    p.append(rec);
+    tabBody.append(rec);
     // 'town' 으로 열었는데 모든 장을 마쳤으면: 줄 대신 이야기 탭의 마을 카드로 스크롤
     if (tab === 'town' && !currentChapter(g.quests)) townOpen = false;
     render();

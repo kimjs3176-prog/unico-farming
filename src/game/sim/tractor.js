@@ -48,7 +48,7 @@ export class FreeField {
  * - 브레이크·후진 분리, 손을 떼면 관성으로 천천히 멈춤
  * - 조향도 서서히 꺾이고, 빠를수록 덜 꺾임
  */
-export const TRACTOR = { MAX: 5.5, REV_MAX: 2.2, ACC: 4.2, REV_ACC: 2.0, BRAKE: 6.5, DRAG: 0.9, ROLL: 0.6, PEDAL_RATE: 2.4, STEER_RATE: 4, STEER_MAX: 0.6, TURN: 0.45, WHEEL: 0.6 };
+export const TRACTOR = { MAX: 5.5, REV_MAX: 2.2, ACC: 4.2, REV_ACC: 2.0, BRAKE: 6.5, DRAG: 0.9, ROLL: 0.6, PEDAL_RATE: 2.4, STEER_RATE: 4, STEER_MAX: 0.6, TURN: 0.45, LOW_TURN: 0.34, WHEEL: 0.6 };
 
 /**
  * 자전거: 트랙터(무거운 엔진·전진/후진 기어)와 다르게
@@ -68,36 +68,67 @@ export const BIKE = {
 export const RIDE_SPECS = {
   tractor: { ...TRACTOR, R: 1.4 },
   bike: BIKE,
-  cart: { MAX: 6.5, REV_MAX: 2.5, ACC: 5, REV_ACC: 2.4, BRAKE: 7.5, DRAG: 0.8, ROLL: 0.6, PEDAL_RATE: 2.8, STEER_RATE: 5, STEER_MAX: 0.65, TURN: 0.55, WHEEL: 0.33, R: 1.1 },
+  cart: { MAX: 6.5, REV_MAX: 2.5, ACC: 5, REV_ACC: 2.4, BRAKE: 7.5, DRAG: 0.8, ROLL: 0.6, PEDAL_RATE: 2.8, STEER_RATE: 5, STEER_MAX: 0.65, TURN: 0.55, LOW_TURN: 0.24, WHEEL: 0.33, R: 1.1 },
 };
+
+const ease = (dt, rate) => -Math.expm1(-dt * rate);
+export const REVERSE_DWELL = 0.22;
+
+/** 충돌 해소가 옆으로 밀어낸 거리는 전진 거리로 세지 않음. */
+export function rideGrip(dx, dz, mx, mz) {
+  const sq = dx * dx + dz * dz;
+  return sq > 1e-8 ? Math.max(0, Math.min(1, (dx * mx + dz * mz) / sq)) : 0;
+}
 
 export class Vehicle {
   constructor(x, z, heading, spec = TRACTOR) {
-    Object.assign(this, { x, z, heading, speed: 0, steer: 0, wheelSpin: 0, pedal: 0, spec });
+    Object.assign(this, { x, z, heading, wheelSpin: 0, spec });
+    this.resetDrive();
   }
+  resetDrive() {
+    this.speed = this.pedal = this.steer = this.lean = this.crank = this._stopT = this._brakeDir = this._reverseWait = 0;
+    this.pushing = this.braking = false;
+  }
+
   step(dt, throttle, steerInput) {
     const T = this.spec;
     if (T.BIKE) return this._stepBike(dt, throttle, steerInput);
-    // 페달: 목표 입력으로 서서히 이동 (놓을 때는 조금 더 빨리)
-    const rate = Math.abs(throttle) > Math.abs(this.pedal) ? T.PEDAL_RATE : T.PEDAL_RATE * 1.6;
-    this.pedal += (throttle - this.pedal) * Math.min(1, dt * rate);
-    const p = this.pedal;
-    if (p > 0.02) {
-      if (this.speed >= 0) this.speed += p * T.ACC * Math.max(0, 1 - this.speed / T.MAX) * dt;
-      else this.speed = Math.min(0, this.speed + T.BRAKE * p * dt); // 후진 중 전진 페달 = 브레이크
-    } else if (p < -0.02) {
-      if (this.speed > 0) this.speed = Math.max(0, this.speed + T.BRAKE * p * dt);
-      else this.speed -= -p * T.REV_ACC * Math.max(0, 1 + this.speed / T.REV_MAX) * dt;
+    const dir = Math.abs(throttle) > 0.02 ? Math.sign(throttle) : 0;
+    // 반대 방향 키는 즉시 제동. 멈춘 뒤 같은 키를 계속 눌러야 기어가 뒤집힘.
+    this.braking = !!(dir && this.speed * dir < 0 && Math.abs(this.speed) > 0.025);
+    if (this.braking) {
+      this.pedal = 0;
+      this._brakeDir = dir;
+      this._reverseWait = REVERSE_DWELL;
+      this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - T.BRAKE * Math.abs(throttle) * dt);
+    } else {
+      if (dir !== this._brakeDir) this._brakeDir = this._reverseWait = 0;
+      else if (this._reverseWait > 0) this._reverseWait = Math.max(0, this._reverseWait - dt);
+      const waiting = this._reverseWait > 0;
+      if (waiting && Math.abs(this.speed) <= 0.025) this.speed = 0;
+      const goal = waiting ? 0 : throttle;
+      const rate = Math.abs(goal) > Math.abs(this.pedal) ? T.PEDAL_RATE : T.PEDAL_RATE * 1.6;
+      this.pedal += (goal - this.pedal) * ease(dt, rate);
+      const p = this.pedal;
+      if (p > 0.02) {
+        if (this.speed >= 0) this.speed += p * T.ACC * Math.max(0, 1 - this.speed / T.MAX) * dt;
+        else this.speed = Math.min(0, this.speed + T.BRAKE * p * dt);
+      } else if (p < -0.02) {
+        if (this.speed > 0) this.speed = Math.max(0, this.speed + T.BRAKE * p * dt);
+        else this.speed -= -p * T.REV_ACC * Math.max(0, 1 + this.speed / T.REV_MAX) * dt;
+      }
+      // 손을 떼면 기존처럼 자연스럽게 굴러감.
+      const coast = Math.abs(p) < 0.1 ? 1 : 0.25;
+      const dec = (T.ROLL + Math.abs(this.speed) * T.DRAG * 0.3) * coast * dt;
+      this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - dec);
     }
-    // 관성 감속 (구름 저항 + 공기 저항)
-    const coast = Math.abs(p) < 0.1 ? 1 : 0.25;
-    const dec = (T.ROLL + Math.abs(this.speed) * T.DRAG * 0.3) * coast * dt;
-    this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - dec);
     this.speed = Math.max(-T.REV_MAX, Math.min(T.MAX, this.speed));
-    // 조향: 서서히, 고속일수록 덜 꺾임
-    const target = steerInput * T.STEER_MAX / (1 + Math.abs(this.speed) * 0.12);
-    this.steer += (target - this.steer) * Math.min(1, dt * T.STEER_RATE);
-    this.heading -= this.steer * this.speed * dt * T.TURN;
+    const v = Math.abs(this.speed);
+    const target = steerInput * T.STEER_MAX / (1 + v * 0.12);
+    const rate = !steerInput || this.steer * target < 0 ? T.STEER_RATE * 1.65 : T.STEER_RATE;
+    this.steer += (target - this.steer) * ease(dt, rate);
+    const turn = T.TURN * (1 + (T.LOW_TURN || 0) * Math.max(0, 1 - v / 2.7));
+    this.heading -= this.steer * this.speed * dt * turn;
     this.x += Math.sin(this.heading) * this.speed * dt;
     this.z += Math.cos(this.heading) * this.speed * dt;
     this.wheelSpin += this.speed * dt / T.WHEEL;
@@ -109,7 +140,9 @@ export class Vehicle {
     this.lean ??= 0; this.crank ??= 0;
     const fwd = Math.max(0, throttle), back = Math.max(0, -throttle);
     // 페달: 밟을 때는 빨리 들어가고, 놓으면 바로 쉼
-    this.pedal += (fwd - this.pedal) * Math.min(1, dt * (fwd > this.pedal ? T.PEDAL_RATE : T.PEDAL_RATE * 2));
+    this.braking = back > 0.02 && this.speed > 0.05;
+    if (back > 0.02) this.pedal = 0; // 브레이크를 누르는 순간 페달의 남은 힘이 더해지지 않게
+    else this.pedal += (fwd - this.pedal) * ease(dt, fwd > this.pedal ? T.PEDAL_RATE : T.PEDAL_RATE * 2);
     this.pushing = this.pedal > 0.05 && this.speed >= -0.05;
     if (this.pushing) {
       // 크랭크 반 바퀴마다 힘이 실림 (|sin| 박자). 속도가 오를수록 페달이 빨리 돌아감
@@ -128,7 +161,7 @@ export class Vehicle {
     // 기울기: 입력을 따라 빠르게, 멈춰 있으면 거의 안 기움
     const v = Math.abs(this.speed), moving = Math.min(1, v / 2);
     const leanT = steerInput * T.LEAN_MAX * moving;
-    this.lean += (leanT - this.lean) * Math.min(1, dt * T.LEAN_RATE);
+    this.lean += (leanT - this.lean) * ease(dt, T.LEAN_RATE * (!steerInput ? 1.45 : 1));
     this.steer = this.lean / T.LEAN_MAX * T.STEER_MAX; // 핸들 모양 (보이기용)
     // 회전 속도: 기운 만큼 (v·tanθ/… 대신 게임용으로 낮은 속도에서 날렵하게, 높은 속도에서 넓게)
     let yawRate = (this.lean / T.LEAN_MAX) * (2.6 / (1 + v * 0.12)) * moving;

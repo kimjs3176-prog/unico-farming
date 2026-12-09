@@ -206,7 +206,7 @@ export class Input {
   walkHeld() { return this.isDown('ShiftLeft') || this.isDown('ShiftRight'); }
 
   /** 이동 입력 (-1..1, 조이스틱은 기울인 만큼), x: 좌우, y: 앞뒤(앞 = -1) */
-  axis() {
+  axis(normalize = true) {
     let x = 0, y = 0;
     if (this.enabled) {
       if (this.isDown('KeyA') || this.isDown('ArrowLeft')) x -= 1;
@@ -216,6 +216,8 @@ export class Input {
       if (this.joy.active) { x += this.joy.x; y += this.joy.y; }
       x += this.virtual.x; y += this.virtual.y;
     }
+    // 운전은 스티어링·페달이 서로 다른 축: 함께 눌러도 페달 세기가 줄지 않음.
+    if (!normalize) return { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)) };
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
     return { x, y };

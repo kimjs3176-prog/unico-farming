@@ -70,8 +70,8 @@ test('행동 막대: 공개 대상 버튼에 data-k, 1초 틱은 actionbar.js �
 
 test('도움말이 공개 순서를 알려 줌', () => {
   const src = read('src/ui/panels/settings.js');
-  assert.match(src, /첫 수확을 하면 하단 🏢 버튼이 열려요/);
-  assert.match(src, /🤖 자동\(첫 수확·첫 판매 보상을 받으면/);
+  assert.match(src, /첫 수확을 하면 메뉴의 체험관 버튼이 열려요/);
+  assert.match(src, /작물 5개 수확과 농산물 10개 판매 퀘스트 보상을 받으면 자동 버튼/);
 });
 
 test('열림 안내: 모두 그림으로 시작, 자동의 P 키는 키보드에서만', async () => {

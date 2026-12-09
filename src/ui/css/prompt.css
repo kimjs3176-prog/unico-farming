@@ -43,6 +43,10 @@
   /* 트랙터 운전: 안내(쟁기 상태)는 운전 버튼 위로, 쟁기·내리기 글자가 두 줄로 쪼개지지 않게 */
   #ui.driving > .prompt { bottom: calc(156px + var(--sab)); }
 }
+/* 가로 폰 운전: 상태 문구를 양쪽 엄지 버튼 바깥에 둠. */
+@media (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
+  #ui.driving > .prompt { bottom: calc(96px + var(--sab)); max-width: calc(100vw / var(--ui-zoom, 1) - 260px); }
+}
 /* 터치 태블릿: E 버튼을 가운데 행동 막대 위로 (채팅은 chat.css) */
 @media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) {
   .touch-btn { bottom: 110px; }
