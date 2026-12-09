@@ -1,5 +1,6 @@
 // 놀이 중 화면: 논 상태·탈곡·트랙터 미니게임·스마트팜 HUD
 import { h, pct } from '../dom.js';
+import { DriveButtons } from '../drive_input.js';
 import { RICE_STAGES, WATER_MAX } from '../../game/sim/rice.js';
 
 /** 논·탈곡·미니게임·스마트팜 HUD 메서드 (UI.prototype 에 합쳐짐) */
@@ -56,27 +57,63 @@ export const ActivityUI = {
     this.hideDrivePad();
     const inp = this.game.input;
     const pad = h('div', 'drive-pad');
-    const hold = (label, cls, on, off) => {
-      const b = h('button', cls, label);
-      const start = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); on(); };
-      const stop = () => { b.classList.remove('on'); off(); };
-      b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // iOS 길게 누르기가 끼어들지 않게 (포인터 이벤트는 그대로 옴)
+    pad.setAttribute('role', 'group');
+    pad.setAttribute('aria-label', '탈것 조작');
+    const held = new DriveButtons(inp.virtual);
+    const btns = [];
+    const paint = () => { for (const [b, a, v] of btns) b.classList.toggle('on', held.has(a, v)); };
+    const hold = (symbol, label, cls, axis, value) => {
+      const b = h('button', cls, `<span aria-hidden="true">${symbol}</span><small>${label}</small>`);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      btns.push([b, axis, value]);
+      const start = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        b.setPointerCapture?.(e.pointerId);
+        held.press(e.pointerId, axis, value);
+        paint();
+      };
+      const stop = (e) => { held.release(e.pointerId); paint(); };
+      b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
       b.addEventListener('pointerdown', start);
       b.addEventListener('pointerup', stop);
       b.addEventListener('pointercancel', stop);
       b.addEventListener('lostpointercapture', stop);
+      const keyIds = { Enter: Symbol(), ' ': Symbol() };
+      const keyInput = (e, down) => {
+        const id = keyIds[e.key];
+        if (typeof id !== 'symbol') return;
+        e.preventDefault();
+        e.stopPropagation(); // Space 종/쟁기 단축키로도 전달되지 않음
+        if (down) { if (!e.repeat) held.press(id, axis, value); }
+        else held.release(id);
+        paint();
+      };
+      b.addEventListener('keydown', (e) => keyInput(e, true));
+      b.addEventListener('keyup', (e) => keyInput(e, false));
+      b.addEventListener('blur', () => { for (const id of Object.values(keyIds)) held.release(id); paint(); });
       return b;
     };
+    this._drivePadAbort = new AbortController();
+    const opts = { signal: this._drivePadAbort.signal };
+    const clear = () => { held.clear(); paint(); };
+    window.addEventListener('blur', clear, opts);
+    window.addEventListener('pagehide', clear, opts);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); }, opts);
     const steer = h('div', 'pad-steer');
-    steer.append(hold('◀', 'pad-btn', () => (inp.virtual.x = -1), () => inp.virtual.x === -1 && (inp.virtual.x = 0)),
-      hold('▶', 'pad-btn', () => (inp.virtual.x = 1), () => inp.virtual.x === 1 && (inp.virtual.x = 0)));
+    steer.append(hold('◀', '좌회전', 'pad-btn', 'x', -1), hold('▶', '우회전', 'pad-btn', 'x', 1));
     const pedals = h('div', 'pad-pedals');
-    pedals.append(hold(bike ? '▲<small>페달</small>' : '▲<small>전진</small>', 'pad-btn gas', () => (inp.virtual.y = -1), () => inp.virtual.y === -1 && (inp.virtual.y = 0)),
-      hold(bike ? '▼<small>브레이크</small>' : '▼<small>후진</small>', 'pad-btn', () => (inp.virtual.y = 1), () => inp.virtual.y === 1 && (inp.virtual.y = 0)));
+    const forward = hold('▲', bike ? '페달' : '전진', 'pad-btn gas', 'y', -1);
+    const reverse = hold('▼', bike ? '브레이크' : '후진', 'pad-btn reverse', 'y', 1);
+    pedals.append(forward, reverse);
+    this._drivePadLabels = { forward, reverse, plow: null, bike };
     const extra = h('div', 'pad-extra');
     if (hasPlow) {
       const plow = h('button', 'pad-small', '🪓 쟁기');
       plow.onclick = () => { this.game.ride.plowDown = !this.game.ride.plowDown; this.game.audio.play('click'); };
+      plow.setAttribute('aria-pressed', String(this.game.ride.plowDown));
+      this._drivePadLabels.plow = plow;
       extra.append(plow);
     }
     if (bike) {
@@ -96,7 +133,25 @@ export const ActivityUI = {
     this.root.classList.add('driving');
   },
 
+  updateDrivePad(v, plowDown) {
+    const labels = this._drivePadLabels;
+    if (!labels) return;
+    const label = (b, text) => {
+      if (b.getAttribute('aria-label') === text) return;
+      b.setAttribute('aria-label', text);
+      b.lastElementChild.textContent = text;
+    };
+    if (!labels.bike) label(labels.forward, v.speed < -0.05 ? '브레이크' : '전진');
+    label(labels.reverse, labels.bike || v.speed > 0.05 ? '브레이크' : '후진');
+    if (labels.plow) {
+      const down = String(!!plowDown);
+      if (labels.plow.getAttribute('aria-pressed') !== down) labels.plow.setAttribute('aria-pressed', down);
+    }
+  },
+
   hideDrivePad() {
+    this._drivePadAbort?.abort(); this._drivePadAbort = null;
+    this._drivePadLabels = null;
     this.drivePad?.remove(); this.drivePad = null;
     this.game.input.virtual.x = this.game.input.virtual.y = 0;
     this.bar.style.display = '';

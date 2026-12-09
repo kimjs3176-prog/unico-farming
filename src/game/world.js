@@ -11,6 +11,7 @@ import { whenFontReady } from './label.js';
 import { shadowRadiusFor } from './shadow_soft.js';
 import { createLampHalos, setLampHalo } from './lamp_halo.js';
 import { peekTownStar } from './save.js';
+import { lakeDockArt } from './view/lake_dock_art.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
 export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [-6.2, -4.4], [4.2, -15.6], [-4.6, -16.4]];
@@ -733,25 +734,7 @@ export class World {
     const K = LAYOUT.lake;
     const wood = new THREE.MeshStandardMaterial({ color: 0xb08457, roughness: 0.85 });
     const woodD = new THREE.MeshStandardMaterial({ color: 0x6e4a2c, roughness: 0.9 });
-    const planks = [], beams = [];
-    const TOP = 0.08; // 데크 윗면 (수면 0.03 위로 살짝: 물에 뜬 부두)
-    for (const [i, b] of K.pier.entries()) {
-      const w = b.x1 - b.x0;
-      for (let z = b.z0 + 0.15; z < b.z1 - 0.1; z += 0.3) {
-        const pl = new THREE.BoxGeometry(w - 0.04, 0.07, 0.26);
-        pl.translate((b.x0 + b.x1) / 2 + (rnd() - 0.5) * 0.03, TOP - 0.035, z);
-        planks.push(pl);
-      }
-      // 옆 테두리 보 + 기둥 (2m 간격)
-      for (const x of [b.x0 + 0.05, b.x1 - 0.05]) {
-        beams.push(new THREE.BoxGeometry(0.1, 0.12, b.z1 - b.z0).translate(x, TOP - 0.1, (b.z0 + b.z1) / 2));
-        for (let z = b.z0 + (i ? 0.1 : 1.6); z <= b.z1; z += 2) beams.push(new THREE.CylinderGeometry(0.07, 0.08, 0.75, 8).translate(x, 0.1, z));
-      }
-    }
-    const deck = new THREE.Mesh(mergeGeometries(planks), wood); // 상자·원기둥은 모두 인덱스가 있어 그대로 합침
-    const frame = new THREE.Mesh(mergeGeometries(beams), woodD);
-    const pier = new THREE.Group();
-    pier.add(deck, frame);
+    const pier = lakeDockArt(K.pier, rnd);
     this.scene.add(pier);
     this.staticObjs.push(pier);
     // 나룻배 (부두 끝 서쪽에 매어 둠)

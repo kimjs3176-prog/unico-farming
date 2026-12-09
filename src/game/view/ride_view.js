@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FreeField, Vehicle, RIDE_SPECS } from '../sim/tractor.js';
+import { FreeField, Vehicle, RIDE_SPECS, rideGrip } from '../sim/tractor.js';
 import { LAYOUT } from '../world.js';
 import { josa } from '../sim/josa.js';
 import { touchUI } from '../input.js';
@@ -142,7 +142,7 @@ export class RideView {
     g.world.scene.add(this.riderGroup);
     if (g.player.ring) g.player.ring.visible = false; // 발밑 고리는 안장 높이에 떠 보이니 숨김 (내리면 player.update 가 다시 켬)
     ride.obstacle.r = 0;
-    ride.vehicle.speed = 0; ride.vehicle.pedal = 0;
+    ride.vehicle.resetDrive();
     g.audio.play(ride.sound);
     g.audio.engineStart?.(ride.engine); // 시동 소리 뒤로 공회전 (자전거는 바퀴 구르는 소리)
     g.ui.showDrivePad({ plow: !!ride.plow, bike: !!ride.pedal });
@@ -190,7 +190,7 @@ export class RideView {
     // 내릴 자리는 탈것 충돌원을 다시 켜기 전에 고름 (켠 뒤면 탈것 자신에 막힘)
     const p = dismountSpot(ride.vehicle, null, (x, z) => g.world.isBlocked(x, z, 0.45), ride.D);
     this.rider.group.position.set(p.x, heightAt(p.x, p.z), p.z);
-    ride.vehicle.speed = 0; ride.vehicle.pedal = 0; ride.vehicle.steer = 0;
+    ride.vehicle.resetDrive();
     ride.obstacle.r = ride.spec.R + 0.4;
     this._sync(ride);
     g.ui.hideDrivePad();
@@ -220,14 +220,17 @@ export class RideView {
 
   _drive(dt, input) {
     const g = this.game, ride = this.current, v = ride.vehicle, R = ride.spec.R;
-    const ax = input.axis();
+    const ax = input.axis(false);
     const prevX = v.x, prevZ = v.z;
     v.step(dt, -ax.y, ax.x);
     // 언덕 오르막은 조금 느리게
     const slope = heightAt(v.x, v.z) - heightAt(prevX, prevZ);
     if (ride.pedal) { // 자전거: 오르막은 힘들고 내리막은 저절로 빨라짐 (경사 × 중력 절반)
       const ds = Math.hypot(v.x - prevX, v.z - prevZ);
-      if (ds > 1e-4) v.speed -= Math.sign(v.speed) * 4.9 * (slope / ds) * dt;
+      if (ds > 1e-4 && v.speed) {
+        const sign = Math.sign(v.speed), cap = sign < 0 ? ride.spec.REV_MAX : ride.spec.MAX;
+        v.speed = sign * Math.max(0, Math.min(cap, Math.abs(v.speed) - 4.9 * (slope / ds) * dt));
+      }
     } else if (slope > 0 && Math.abs(v.speed) > 0.5) v.speed *= Math.max(0.85, 1 - slope * 2);
     // 건물·연못·울타리
     const next = new THREE.Vector3(v.x, 0, v.z);
@@ -239,8 +242,9 @@ export class RideView {
     }
     if (next.x !== v.x || next.z !== v.z) {
       // 막힌 만큼만 감속 (담장을 스치면 살짝, 정면으로 박으면 크게)
-      const want = Math.hypot(v.x - prevX, v.z - prevZ), got = Math.hypot(next.x - prevX, next.z - prevZ);
-      v.speed *= want > 1e-4 ? Math.max(0.3, Math.min(1, got / want)) : 0.3;
+      const grip = rideGrip(v.x - prevX, v.z - prevZ, next.x - prevX, next.z - prevZ);
+      v.speed *= grip;
+      if (grip < 0.15 && Math.abs(v.speed) < 0.12) v.speed = 0;
       v.x = next.x; v.z = next.z;
     }
     const bump = () => { v.speed *= ride.pedal ? 0.1 : -0.25; v.pedal = 0; v.x = prevX; v.z = prevZ; g.juice?.shake(ride.pedal ? 0.15 : 0.35); }; // 자전거는 튕기지 않고 멈춤
@@ -295,8 +299,9 @@ export class RideView {
     g.audio.engineSet?.(Math.abs(v.speed) / (ride.spec.MAX || 1), ride.plow ? this.plowDown : !v.pushing);
     // 내리기: E (터치는 화면의 🚪 내리기 버튼 — 운전 중엔 E 버튼이 숨음)
     if (input.justPressed('KeyE')) { this.dismount(); return null; }
+    g.ui.updateDrivePad?.(v, this.plowDown);
     const how = touchUI() ? '🚪 버튼으로 내리기' : 'E 내리기';
-    if (ride.pedal) return { label: `${ride.icon} ${v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위'} · ${touchUI() ? '🔔 따르릉' : 'Space 따르릉'} · ${how}`, key: 'driving' };
+    if (ride.pedal) return { label: `${ride.icon} ${v.braking ? '제동 중' : v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위'} · ${touchUI() ? '🔔 따르릉' : 'Space 따르릉'} · ${how}`, key: 'driving' };
     if (!ride.plow) return { label: `${ride.icon} ${ride.name} 운전 중 · ${how}`, key: 'driving' };
     const F = this.field;
     return { label: `🚜 쟁기 ${this.plowDown ? '내림 🟢' : '올림 ⚪'} · 갈린 밭 ${F.plowedCount}/${F.open} · ${touchUI() ? '🪓 버튼 전환' : 'SPACE 전환'} · ${how}`, key: 'driving' };
@@ -326,8 +331,8 @@ export class RideView {
         } else if (F.total % 10 === 0) g.fx.pop(px, pz, `+${PLOW_COIN}🪙`);
       }
     }
-    if (F.isRock(v.x + Math.sin(v.heading) * 1.2, v.z + Math.cos(v.heading) * 1.2) && Math.abs(v.speed) > 1) {
-      v.speed *= -0.2; v.pedal = 0;
+    if (Math.abs(v.speed) > 1 && F.isRock(v.x + Math.sin(v.heading) * Math.sign(v.speed) * 1.2, v.z + Math.cos(v.heading) * Math.sign(v.speed) * 1.2)) {
+      v.speed = 0; v.pedal = 0;
       g.ui.toast('🪨 바위에 부딪혔어요! 돌아서 가요');
       g.audio.play('bump');
       g.juice?.shake(0.6);

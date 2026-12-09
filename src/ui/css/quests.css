@@ -108,3 +108,27 @@ details.qdone > .rows { margin-top: 2px; }
 .at-cell.big { grid-column: span 2; background: #fff4e3; border-color: #f0a24a; }
 .at-cell.big.got { background: #ecf8f5; border-color: #9fd5c9; }
 .at-got { margin-bottom: 8px; justify-content: center; text-align: center; }
+
+/* 현재 목표 한 가지와, 둘러볼 활동을 시각적으로 분리해요. */
+.qfocus { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin: 0 0 12px; padding: 11px 12px;
+  border: 1px solid #9bc8b3; border-radius: 15px; background: #edf7ef; color: #224035; }
+.qfocus-copy { flex: 1; min-width: 0; }
+.panel .qfocus h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; color: #285846; }
+.qfocus-badge { border-radius: 999px; padding: 2px 7px; background: #d6eade; font-size: 11px; color: #224638; }
+.qfocus-name { font-family: var(--display); font-size: 19px; line-height: 1.25; margin: 0; color: #214236; }
+.qfocus-desc { margin: 3px 0 0; font-size: 13px; color: #344e40; }
+.panel button.qfocus-action { flex: none; min-height: 44px; padding: 6px 10px; font-size: 13px; }
+.qroute-intro { margin: 8px 0 10px; font-size: 14px; color: #574631; }
+.qroute { margin: 8px 0; border: 1px solid #decaad; border-radius: 13px; padding: 0 10px; background: #fffaf0; }
+.qroute > summary { cursor: pointer; padding: 12px 2px; min-height: 44px; font-size: 15px; color: #4d3826; }
+.qroute > .rows { margin-bottom: 9px; }
+.qroute-info, .qroute-empty { margin: 0 0 10px; color: #594b3b; font-size: 13px; }
+.qhelp-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.panel .qhelp-shortcuts button { flex: 1; min-height: 44px; padding: 7px 10px; font-size: 14px; }
+.qpanel button:focus-visible, .qpanel summary:focus-visible, .qhelp button:focus-visible, .qhelp summary:focus-visible {
+  outline: 3px solid #1b5b48; outline-offset: 2px;
+}
+@media (max-width: 350px) {
+  .qfocus { flex-wrap: wrap; gap: 6px; }
+  .qfocus-copy { flex-basis: 100%; }
+}
