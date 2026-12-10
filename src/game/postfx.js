@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ColorGradeShader } from './surface.js';
 import { nightKeep } from './sim/tod.js';
 import { installGradeToneMapping, toneMappingFor } from './tonemap.js';
+import { StoryLookShader, storyLookWanted } from './story_look.js';
 import { visibleLabels, declutterLabels } from './label.js';
 
 installGradeToneMapping(); // 첫 셰이더 컴파일 전에: 저사양 톤 매핑에 색 보정을 넣어 둠
@@ -69,6 +70,7 @@ export class PostFX {
     // 무거운 패스(GTAO·블룸·SMAA·틸트시프트)는 따로 받아 끼움 (받는 동안은 기본 패스만으로 그림). 꺼진 효과는 만들지 않음
     this.output = new OutputPass();
     this.grade = new ShaderPass(ColorGradeShader);
+    if (storyLookWanted()) this.story = new ShaderPass(StoryLookShader); // 시험: ?look=story 동화풍 색감 (story_look.js)
     this._q = quality;
     // ready: 무거운 패스까지 준비되면 풀리는 약속 (부팅이 셰이더를 로딩 화면 뒤에서 준비하려고 잠깐 기다림). 실패해도 풀림
     this.ready = Promise.resolve();
@@ -145,7 +147,7 @@ export class PostFX {
   /** 패스 순서: 장면 → GTAO → 블룸 → 출력(톤 매핑) → 색 보정 → SMAA → 틸트시프트 → 비네트 */
   _order() {
     const C = this.composer, pr = C._pixelRatio || 1;
-    C.passes = [this.renderPass, this.gtao, this.bloom, this.output, this.grade, this.smaa, this.tiltH, this.tiltV, this.vignette].filter(Boolean);
+    C.passes = [this.renderPass, this.gtao, this.bloom, this.output, this.grade, this.story, this.smaa, this.tiltH, this.tiltV, this.vignette].filter(Boolean);
     for (const p of C.passes) p.setSize?.(C._width * pr, C._height * pr); // addPass 와 같이 크기 맞춤
   }
 
@@ -154,6 +156,7 @@ export class PostFX {
     this.composer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio()); // 모든 패스(GTAO 포함)를 기기 픽셀 크기로 맞춤 — GTAO 만 CSS 크기로 다시 줄이지 않음
     if (this.tiltH) { this.tiltH.uniforms.h.value = 1.6 / w; this.tiltV.uniforms.v.value = 1.6 / h; }
+    if (this.story) { const pr = this.renderer.getPixelRatio(); this.story.uniforms.res.value.set(w * pr, h * pr); }
   }
 
   /** 컴포저에 넣은 패스 전부 해제 (SMAA 렌더 타깃·셰이더 패스·출력 패스 포함). 환경맵은 다음 PostFX 가 다시 씀 */

@@ -118,11 +118,12 @@ const OFFICIAL = { body: 0xffffff, snout: 0xf7e1ec, mane: 0x30b6aa, maneD: 0x249
  * @param opts.yieldTo 나중 받기용: 받은 뒤·풀기 전·색 만들기 전에 기다릴 함수 (한가할 때) → 풀기·색 만들기가 한 프레임에 몰리지 않게
  * @param opts.data 미리 시작한 받기 (Promise<ArrayBuffer>) — 여러 파일을 나란히 받고 풀기만 차례로 할 때
  */
-export async function loadUnicoMesh(url, key = 'quad', { yieldTo = null, data = null } = {}) {
+export async function loadUnicoMesh(url, key = 'quad', { yieldTo = null, data = null, transform = null } = {}) {
   const ab = await (data ?? fetchModel(url)); // 배포 빌드는 미리 눌러 둔 .gz 를 받아 풂
   await unicoDecoderReady;
   if (yieldTo) await yieldTo();
   const r = parseUnicoBin(ab);
+  if (transform) transform(r); // 미리보기 시험 스타일 (story_style.js) — 게임은 쓰지 않음
   // 주민 종: bin 의 meta(뼈대·얼굴/옷 기준점)로 리그 등록 (원본·LOD 중 먼저 온 것). 나중 것은 같은 뼈대·모양인지 확인
   if (r.meta) {
     const base = key.replace(/_lod$/, ''), R = RIGS[base];
@@ -733,7 +734,7 @@ function buildSpeciesTemplate(rig, sp) {
     if (F.iris) {
       // 고양이: 호박색 홍채를 눈 앞면보다 0.004 앞으로 (검은 눈은 가는 테두리만), 그 앞에 세로 동공
       const ir = F.irisR, iz = ir * F.irisZ, at0 = front - iz + 0.004;
-      eyes.push([sph(ir, { s: [0.95, 1.05, F.irisZ], q, p: c.clone().addScaledVector(f.n, at0).toArray() }, 16), C.iris()]);
+      eyes.push([sph(ir, { s: [0.95, 1.05, F.irisZ], q, p: c.clone().addScaledVector(f.n, at0).toArray() }, 16), F.irisColor ?? C.iris()]);
       const P2 = F.pupil, pz = P2.r * P2.s[2], ap = at0 + iz + 0.004 - pz;
       eyes.push([sph(P2.r, { s: P2.s, q, p: c.clone().addScaledVector(f.n, ap).toArray() }, 12), C.eye()]);
       front = ap + pz;
