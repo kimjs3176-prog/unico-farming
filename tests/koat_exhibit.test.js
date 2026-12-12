@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { LAYOUT } from '../src/game/world.js';
+import { LAYOUT, World } from '../src/game/world.js';
+import { heightAt } from '../src/game/terrain.js';
 import { KoatView } from '../src/game/view/koat_view.js';
 import { greenhouseDisplay, seedDisplay, tractorDisplayBase } from '../src/game/view/koat_exhibit.js';
 
@@ -38,7 +39,8 @@ test('KOAT exhibits are placed beside the booth corridor and register no collisi
     const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const scene = new THREE.Scene(), placed = [];
     const world = {
-      scene,
+      scene, staticObjs: [], aoSpots: [], obstacles: [], boxes: [], placed: [],
+      placeModel: World.prototype.placeModel, // 진짜 규칙 (땅 높이·배치 기록)
       place(name, x, z, rot, scale, opts) {
         // Approximate the extents of the existing model. Verify opts passed to real World.place.
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.7, 4.45)); mesh.name = name;
@@ -60,6 +62,7 @@ test('KOAT exhibits are placed beside the booth corridor and register no collisi
     };
     checkClear(display);
     assert.ok(placed.every(({ opts }) => opts.collide === false));
+    assert.ok(world.placed.some((p) => p.name === displayName[b.id]), `${b.id}: 배치 점검 목록에 전시물이 있음`);
     if (b.id === 'machine') {
       assert.equal(placed[0]?.name, 'tractor');
       assert.ok(placed[0].mesh.position.y > display.position.y);
@@ -68,4 +71,26 @@ test('KOAT exhibits are placed beside the booth corridor and register no collisi
       assert.equal(view.drone?.name, 'drone', 'moving drone remains at the smart booth');
     }
   }
+});
+
+test('코드로 만든 전시물도 소품과 같은 땅 높이 규칙으로 놓이고 배치 점검·바닥 그늘에 기록됨 (12-12)', () => {
+  const world = { scene: new THREE.Scene(), staticObjs: [], aoSpots: [], obstacles: [], boxes: [] };
+  // 언덕(땅 높이 > 0)과 낮은 땅(≤ 0) 한 곳씩 찾기
+  let hill = null, low = null;
+  for (let x = -120; x <= 120 && !(hill && low); x += 3) for (let z = -120; z <= 120; z += 3) {
+    const y = heightAt(x, z);
+    if (!hill && y > 0.5) hill = [x, z, y];
+    if (!low && y < -0.05) low = [x, z, y];
+  }
+  assert.ok(hill, '언덕 자리');
+  const a = World.prototype.placeModel.call(world, seedDisplay(), hill[0], hill[1], 0, 1, { collide: false, dynamic: true });
+  assert.ok(Math.abs(a.position.y - (hill[2] - 0.08)) < 1e-9, `언덕: ${a.position.y} (땅 ${hill[2]})`);
+  if (low) {
+    const c = World.prototype.placeModel.call(world, seedDisplay(), low[0], low[1], 0, 1, { collide: false, dynamic: true });
+    assert.equal(c.position.y, 0, '낮은 땅에서는 0 (소품과 같음)');
+  }
+  assert.equal(world.placed.length, low ? 2 : 1);
+  assert.equal(world.placed[0].name, 'KOAT_SeedTrays');
+  assert.equal(world.obstacles.length + world.boxes.length, 0, '충돌 없음');
+  assert.equal(world.staticObjs.length, 0, 'dynamic → 정적 병합 안 함');
 });

@@ -35,3 +35,29 @@ export function guardPadKeys(button) {
   button.addEventListener('keydown', (e) => { if (PAD_KEYS.has(e.key)) e.stopPropagation(); });
   return button;
 }
+
+/**
+ * 누르고 있는 패드 버튼(◀ ▶ ▲ ▼)을 키보드로: 포커스된 채 Space/Enter 를 누르는 동안 그 방향 입력 (held = DriveButtons)
+ * 누를 때는 창 단축키로 보내지 않고(Space 종·쟁기), 뗄 때는 창에도 알림 — 다른 곳에서 누른 Space 를 여기서 떼도
+ * 게임이 계속 눌린 것으로 알지 않게 (12-12)
+ */
+export function holdPadKeys(button, held, axis, value, paint = () => {}) {
+  const ids = { Enter: Symbol('Enter'), ' ': Symbol('Space') };
+  button.addEventListener('keydown', (e) => {
+    const id = ids[e.key];
+    if (!id) return;
+    e.preventDefault?.();
+    e.stopPropagation();
+    if (!e.repeat) held.press(id, axis, value);
+    paint();
+  });
+  button.addEventListener('keyup', (e) => {
+    const id = ids[e.key];
+    if (!id) return;
+    e.preventDefault?.();
+    held.release(id);
+    paint();
+  });
+  button.addEventListener('blur', () => { for (const id of Object.values(ids)) held.release(id); paint(); });
+  return button;
+}

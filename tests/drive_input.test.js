@@ -61,3 +61,17 @@ test('다른 키(E 내리기 등)는 막지 않고 창 단축키로 감', () => 
   fire('keydown', 'e', () => seen++);
   assert.equal(seen, 1);
 });
+
+import { holdPadKeys } from '../src/ui/drive_input.js';
+
+test('▲ 버튼에서 Space 를 누르면 전진하고 단축키로는 안 가며, 떼면 창도 알아 Space 가 눌린 채로 남지 않음', () => {
+  const { button, fire } = padModel();
+  const vec = { x: 0, y: 0 };
+  holdPadKeys(button, new DriveButtons(vec), 'y', -1);
+  const winKeys = new Set(['Space']); // 다른 곳에서 Space 를 누른 채 이 버튼으로 포커스가 옴
+  fire('keydown', ' ', () => winKeys.add('Space'));
+  assert.equal(vec.y, -1, '누르는 동안 전진');
+  fire('keyup', ' ', () => winKeys.delete('Space'));
+  assert.equal(vec.y, 0, '떼면 멈춤');
+  assert.equal(winKeys.has('Space'), false, '창의 눌린 키 목록에서도 빠짐');
+});

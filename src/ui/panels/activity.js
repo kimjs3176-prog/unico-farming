@@ -1,6 +1,6 @@
 // 놀이 중 화면: 논 상태·탈곡·트랙터 미니게임·스마트팜 HUD
 import { h, pct } from '../dom.js';
-import { DriveButtons, guardPadKeys } from '../drive_input.js';
+import { DriveButtons, guardPadKeys, holdPadKeys } from '../drive_input.js';
 import { RICE_STAGES, WATER_MAX } from '../../game/sim/rice.js';
 
 /** 논·탈곡·미니게임·스마트팜 HUD 메서드 (UI.prototype 에 합쳐짐) */
@@ -80,19 +80,7 @@ export const ActivityUI = {
       b.addEventListener('pointerup', stop);
       b.addEventListener('pointercancel', stop);
       b.addEventListener('lostpointercapture', stop);
-      const keyIds = { Enter: Symbol(), ' ': Symbol() };
-      const keyInput = (e, down) => {
-        const id = keyIds[e.key];
-        if (typeof id !== 'symbol') return;
-        e.preventDefault();
-        e.stopPropagation(); // Space 종/쟁기 단축키로도 전달되지 않음
-        if (down) { if (!e.repeat) held.press(id, axis, value); }
-        else held.release(id);
-        paint();
-      };
-      b.addEventListener('keydown', (e) => keyInput(e, true));
-      b.addEventListener('keyup', (e) => keyInput(e, false));
-      b.addEventListener('blur', () => { for (const id of Object.values(keyIds)) held.release(id); paint(); });
+      holdPadKeys(b, held, axis, value, paint); // Space·Enter 로 누르고 있기 (종/쟁기 단축키로는 안 감)
       return b;
     };
     this._drivePadAbort = new AbortController();

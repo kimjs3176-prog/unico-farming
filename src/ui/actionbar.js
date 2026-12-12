@@ -189,7 +189,8 @@ export const ActionbarUI = {
 
   setBarPage(more, moveFocus = false) {
     this.bar.classList.toggle('more-page', more);
-    if (!more && this.root.classList.contains('bar-open')) this.playPendingReveals();
+    if (this.root.classList.contains('bar-open')) this.playPendingReveals(); // 지금 보이는 쪽의 새 버튼만 통 튀김
+    this._syncDot();
     if (moveFocus) {
       if (more) this.focusFirstBarAction();
       else this.barMore.focus({ preventScroll: true });
@@ -215,16 +216,35 @@ export const ActionbarUI = {
     this._syncDot();
   },
 
+  /** 기다리던 새 버튼 중 지금 화면에 보이는 것만 통 튀김 (더보기 쪽 버튼은 더보기를 열 때까지 기다림) */
   playPendingReveals() {
-    for (const b of this._pendingBounce || []) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
-    this._pendingBounce = [];
+    const wait = [];
+    for (const b of this._pendingBounce || []) {
+      if (!this._revealVisible(b)) { wait.push(b); continue; }
+      b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce');
+    }
+    this._pendingBounce = wait;
   },
 
-  /** ☰ 빨간 점: 접힌 채 새 버튼이 열렸거나 받을 보상이 있을 때 */
+  /** 폰 메뉴(☰ 로 접는 막대)인지 — PC 는 모든 버튼이 늘 보임 */
+  _isMobileBar() {
+    return !!this.barToggle && getComputedStyle(this.barToggle).display !== 'none';
+  },
+
+  /** 새 버튼 b 가 지금 보이는지: 폰은 막대가 펼쳐져 있고, 더보기 버튼(ab-secondary)은 더보기 쪽, 나머지는 기본 쪽일 때 (12-12) */
+  _revealVisible(b) {
+    if (!this._isMobileBar()) return true;
+    if (!this.root.classList.contains('bar-open')) return false;
+    return b.classList.contains('ab-secondary') === this.bar.classList.contains('more-page');
+  },
+
+  /** ☰ 빨간 점: 접힌 채 새 버튼이 열렸거나 받을 보상이 있을 때. ⋯ 더보기 점: 기본 쪽을 보는데 더보기 쪽에 새 버튼이 있을 때 */
   _syncDot() {
     const open = this.root.classList.contains('bar-open');
-    const on = !open && (this._pendingBounce?.length > 0 || !!this.hasClaimable?.());
-    this.barToggle?.classList.toggle('dot', on);
+    const pending = this._pendingBounce || [];
+    this.barToggle?.classList.toggle('dot', !open && (pending.length > 0 || !!this.hasClaimable?.()));
+    const moreNew = open && !this.bar.classList.contains('more-page') && pending.some((b) => b.classList.contains('ab-secondary'));
+    this.barMore?.classList?.toggle('dot', moreNew);
   },
 
   /** 단계적 공개: 처음 한 번은 생성 직후(저장을 읽은 뒤), 그 다음은 1초마다 (main.js 를 건드리지 않음) */
@@ -294,8 +314,7 @@ export const ActionbarUI = {
     b.hidden = false;
     b.classList.add('is-new');
     b.addEventListener('click', () => b.classList.remove('is-new'), { once: true });
-    const collapsed = this.barToggle && getComputedStyle(this.barToggle).display !== 'none' && (!this.root.classList.contains('bar-open') || this.bar.classList.contains('more-page'));
-    if (collapsed) this._pendingBounce.push(b);
+    if (!this._revealVisible(b)) { this._pendingBounce.push(b); this._syncDot(); } // 안 보이는 쪽이면 보일 때 통 튀김 (☰·⋯ 에 빨간 점)
     else { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); }
     const msg = coachText(k, touchUI());
     if (msg) this.coach(msg);

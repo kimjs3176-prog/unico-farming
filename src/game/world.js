@@ -549,8 +549,12 @@ export class World {
   }
 
   // ------------------------------------------------------------ 배치
-  place(name, x, z, rotY = 0, scale = 1, { collide = true, r = null, dynamic = false } = {}) {
-    const m = this.assets.clone(name);
+  place(name, x, z, rotY = 0, scale = 1, opts = {}) {
+    return this.placeModel(this.assets.clone(name), x, z, rotY, scale, { ...opts, name });
+  }
+
+  /** 코드로 만든 모델도 place 와 같은 규칙으로 놓기 (땅 높이·배치 점검 기록·바닥 그늘·충돌) — KOAT 전시물 등 */
+  placeModel(m, x, z, rotY = 0, scale = 1, { collide = true, r = null, dynamic = false, name = m.name || 'model' } = {}) {
     const gy = heightAt(x, z);
     m.position.set(x, gy > 0 ? gy - 0.08 : 0, z); // 비탈에서는 살짝 묻어 뜨지 않게
     m.rotation.y = rotY;

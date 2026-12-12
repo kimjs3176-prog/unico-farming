@@ -5,7 +5,6 @@ import { Unico, PALETTES } from '../unico.js';
 import { DIVISIONS, divisionById, StampBook } from '../sim/koat.js';
 import { TechBook } from '../sim/techbook.js';
 import { makeLabel } from '../label.js';
-import { heightAt } from '../terrain.js';
 import { greenhouseDisplay, seedDisplay, tractorDisplayBase } from './koat_exhibit.js';
 
 /** 간판 텍스처 (캔버스) */
@@ -97,13 +96,7 @@ export class KoatView {
     const at = (s, f) => [b.x + side.x * s + fwd.x * f, b.z + side.z * s + fwd.z * f];
     const put = (name, s, f, scale = 1, rot = 0) => { const [x, z] = at(s, f); return W.place(name, x, z, b.rot + rot, scale, { collide: false, dynamic: true }); };
     // 전시는 양쪽 끝에만: 중앙의 부스 접근·상호작용 동선은 비워 둔다.
-    const exhibit = (model, s, f, rot = 0) => {
-      const [x, z] = at(s, f);
-      model.position.set(x, heightAt(x, z), z);
-      model.rotation.y = b.rot + rot;
-      W.scene.add(model);
-      return model;
-    };
+    const exhibit = (model, s, f, rot = 0) => { const [x, z] = at(s, f); return W.placeModel(model, x, z, b.rot + rot, 1, { collide: false, dynamic: true }); }; // 소품과 같은 땅 높이·배치 기록
     switch (id) {
       case 'tech': put('crate', 1.6, 1.0, 0.8); put('planter', -1.5, 1.2, 0.7); break;
       case 'venture': put('barrel', 1.6, 1.0, 0.8); put('crate', -1.6, 1.0, 0.7, 0.4); break;
