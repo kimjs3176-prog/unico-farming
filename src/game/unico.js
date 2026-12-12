@@ -213,6 +213,57 @@ const HEAD_AT = V(0, 0.78, 0.66); // 몸통 기준 머리 중심
 const HEAD_R = 0.42;
 const TPLS = {};
 
+/** 눈동자·빛점은 같은 타원체 좌표계에서 만든다. 옆에서 볼 때도 반사점이 뜨지 않는다. */
+function heroEye(parts, e, radius) {
+  const q = outward(e.n);
+  const rx = radius * 0.93, ry = radius * 1.18, rz = radius * 0.47;
+  const lens = new THREE.SphereGeometry(1, 20, 14);
+  const pos = lens.attributes.position, color = new THREE.BufferAttribute(new Uint8Array(pos.count * 3), 3, true);
+  const ink = new THREE.Color(0x241b27), iris = new THREE.Color(0x985330), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), edge = THREE.MathUtils.smoothstep(pos.getZ(i), 0.18, 0.59);
+    c.copy(ink).lerp(iris, edge * THREE.MathUtils.smoothstep(-y, 0.05, 0.82));
+    color.setXYZ(i, c.r, c.g, c.b);
+  }
+  lens.setAttribute('color', color);
+  const glass = mat('heroIris', 0xffffff, { rough: 0.29 });
+  glass.vertexColors = true;
+  parts.push([xf(lens, { s: [rx, ry, rz], q, p: e.p.toArray() }), glass]);
+  for (const [x, y, r] of [[0.23, 0.36, 0.019], [-0.36, -0.32, 0.008]]) {
+    const z = Math.sqrt(1 - x * x - y * y);
+    const p = V(x * rx, y * ry, z * rz).applyQuaternion(q).add(e.p);
+    const n = V(x / rx, y / ry, z / rz).applyQuaternion(q).normalize();
+    const glint = sph(r, { s: [1, 1, 0.24], q: outward(n), p: p.toArray() }, 10);
+    const white = new Uint8Array(glint.attributes.position.count * 3).fill(255);
+    glint.setAttribute('color', new THREE.BufferAttribute(white, 3, true));
+    parts.push([glint, C.shine()]);
+  }
+}
+
+/** 둥근 뿔 끝과 뿌리에서 끝으로 가늘어지는 나선. 두 재질은 기존 머리 묶음에 합친다. */
+function heroHorn(parts, base, q) {
+  const path = [[0.078, 0], [0.083, 0.047], [0.072, 0.13], [0.051, 0.24],
+    [0.029, 0.336], [0.014, 0.395], [0.009, 0.41], [0, 0.416]];
+  const anchor = { q, p: base.toArray() };
+  parts.push([xf(new THREE.LatheGeometry(path.map(([r, y]) => new THREE.Vector2(r, y)), 20), anchor), C.gold()]);
+  const line = [];
+  for (let i = 0; i <= 54; i++) {
+    const t = i / 54, y = 0.039 + 0.314 * t, a = t * TWO_PI * 2.65 + Math.PI;
+    const j = path.findIndex(([, h]) => h >= y);
+    const [r0, y0] = path[j - 1], [r1, y1] = path[j];
+    const r = THREE.MathUtils.lerp(r0, r1, (y - y0) / (y1 - y0)) - 0.004;
+    line.push(V(Math.sin(a) * r, y, Math.cos(a) * r));
+  }
+  const spiral = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 54, 0.012, 5);
+  const pos = spiral.attributes.position, n = spiral.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const t = spiral.attributes.uv.getX(i);
+    const d = 0.012 * (1 - (1 - 0.55 * t) * Math.min(1, t * 24, (1 - t) * 24));
+    pos.setXYZ(i, pos.getX(i) - n.getX(i) * d, pos.getY(i) - n.getY(i) * d, pos.getZ(i) - n.getZ(i) * d);
+  }
+  parts.push([xf(spiral, anchor), C.orange()]);
+}
+
 function buildTemplate(rig = 'quad') {
   const T = {};
   // 몸통·목·머리·귀·다리·발굽·갈기·꼬리는 이음새 없는 한 덩어리 스킨 메시(unico_mesh.js)
@@ -242,8 +293,8 @@ function buildTemplate(rig = 'quad') {
     const ch = onFace(FACE ? V(sx * FACE.cheek[0], FACE.cheek[1], FACE.cheek[2]) : V(sx * 0.75, -0.2, 0.62), 0.01);
     head.push([sph(0.09, { s: [1, 0.72, 0.28], q: outward(ch.n), p: ch.p.toArray() }, 16), C.pink()]);
     // 귀 안쪽 (분홍)
-    const ear = FACE ? [sx * (FACE.ear[0] - 0.006), FACE.ear[1] - 0.01, FACE.ear[2] + 0.04] : [sx * 0.242, 0.36, 0.0];
-    head.push([sph(0.05, { s: [0.75, 1.9, 0.35], r: [0.25, 0, sx * -0.45], p: ear }, 12), C.earIn()]);
+    const ear = FACE ? [sx * (FACE.ear[0] + 0.018), FACE.ear[1] + 0.034, FACE.ear[2] + 0.048] : [sx * 0.242, 0.36, 0.0];
+    head.push([sph(0.05, { s: FACE ? [0.93, 1.84, 0.34] : [0.75, 1.9, 0.35], r: [FACE ? -0.12 : 0.25, 0, sx * -0.45], p: ear }, 12), C.earIn()]);
   }
   // 미소: 주둥이 아래쪽 앞면을 따라 그린 곡선
   // 입 방향 (주둥이 표면 위 점을 찾는 방향): t 0..1 가로, d 0(입꼬리 선)..1(미소 선) — 벌린 입도 같은 식으로 만듦
@@ -259,10 +310,13 @@ function buildTemplate(rig = 'quad') {
   const tilt = 0.32, axis = V(0, Math.cos(tilt), Math.sin(tilt));
   const hornBase = onFace(FACE ? V(...FACE.horn) : V(0, 1, 0.38), 0.03).p;
   const hornQ = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), axis);
-  head.push([cone(0.078, 0.42, { q: hornQ, p: hornBase.clone().addScaledVector(axis, 0.21).toArray() }, 24), C.gold()]);
-  for (const [t, R] of [[0.07, 0.066], [0.18, 0.048]]) {
-    const ringQ = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis);
-    head.push([torus(R, 0.013, { q: ringQ, p: hornBase.clone().addScaledVector(axis, t).toArray() }, TWO_PI, 20), C.orange()]);
+  if (FACE) heroHorn(head, hornBase, hornQ);
+  else {
+    head.push([cone(0.078, 0.42, { q: hornQ, p: hornBase.clone().addScaledVector(axis, 0.21).toArray() }, 24), C.gold()]);
+    for (const [t, R] of [[0.07, 0.066], [0.18, 0.048]]) {
+      const ringQ = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), axis);
+      head.push([torus(R, 0.013, { q: ringQ, p: hornBase.clone().addScaledVector(axis, t).toArray() }, TWO_PI, 20), C.orange()]);
+    }
   }
   T.head = bundle(head);
 
@@ -271,9 +325,12 @@ function buildTemplate(rig = 'quad') {
   for (const sx of [-1, 1]) {
     const e = onFace(FACE ? V(sx * FACE.eye[0], FACE.eye[1], FACE.eye[2]) : V(sx * 0.42, 0.05, 0.9), 0.016);
     const ey = FACE ? 0.075 : 0.088;
-    eyes.push([sph(ey, { s: [0.85, 1.2, 0.42], q: outward(e.n), p: e.p.toArray() }, 20), C.eye()]);
-    eyes.push([sph(0.024, { p: e.p.clone().addScaledVector(e.n, 0.03).add(V(sx * -0.012 + 0.018, 0.032, 0)).toArray() }, 10), C.shine()]);
-    eyes.push([sph(0.011, { p: e.p.clone().addScaledVector(e.n, 0.029).add(V(sx * 0.018 - 0.009, -0.03, 0)).toArray() }, 8), C.shine()]);
+    if (FACE) heroEye(eyes, e, ey);
+    else {
+      eyes.push([sph(ey, { s: [0.85, 1.2, 0.42], q: outward(e.n), p: e.p.toArray() }, 20), C.eye()]);
+      eyes.push([sph(0.024, { p: e.p.clone().addScaledVector(e.n, 0.03).add(V(sx * -0.012 + 0.018, 0.032, 0)).toArray() }, 10), C.shine()]);
+      eyes.push([sph(0.011, { p: e.p.clone().addScaledVector(e.n, 0.029).add(V(sx * 0.018 - 0.009, -0.03, 0)).toArray() }, 8), C.shine()]);
+    }
     eyeC.addScaledVector(e.p, 0.5);
     // 웃는 눈 (^^): 눈 자리에 위로 굽은 호 (주민 얼굴과 같은 식, 눈이 세로로 길어 조금 더 높게)
     const f = frame(e.n), arc = [];
@@ -298,7 +355,7 @@ function buildTemplate(rig = 'quad') {
 
   // ---- 소품 (머리/몸통 기준) ----
   T.sprout = bundle([
-    [cyl(0.012, 0.012, 0.13, { r: [0, 0, 0.25], p: [-0.24, 0.43, 0.1] }, 8), C.leafD()],
+    [cyl(0.012, FACE ? 0.016 : 0.012, FACE ? 0.17 : 0.13, { r: [0, 0, 0.25], p: [-0.24, 0.43, 0.1] }, 8), C.leafD()],
     [sph(0.07, { s: [1.5, 0.35, 0.85], r: [0, 0.3, 0.5], p: [-0.33, 0.5, 0.1] }, 14), C.leaf()],
     [sph(0.06, { s: [1.5, 0.35, 0.85], r: [0, -0.3, -0.4], p: [-0.19, 0.51, 0.1] }, 14), C.leafD()],
   ]);

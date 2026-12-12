@@ -105,13 +105,13 @@ test('UNC2 왕복: 정점마다 법선·뼈 가중치·색 슬롯이 제자리 �
   for (const k of B) assert.ok(A.has(k), `없는 삼각형 ${k}`);
 });
 
-// 네 발 2개는 v1 을 제자리 변환한 그대로(모양 0 변화), 두 발 2개는 2026-11-16 주민 동물 결·11-17 어깨/짧은 팔·11-27 팔 벌림 9°·11-28 팔 테이퍼와 손끝 색칠·11-30 굽은 팔과 둥근 손·짧은 목(몸통 윗끝 +5cm)·굵고 매끈한 한 덩어리 팔로 다시 구운 값 (의도치 않은 모양 변화를 잡음)
+// 네 발 모델은 기존 형태를 유지하고 두 발 모델은 갈기·꼬리·발굽을 다시 구운 값이다.
 test('유니코 bin 4개: 정점·삼각형 수와 크기 상자가 승인한 굽기와 같음', () => {
   const BEFORE = {
     'unico_body.bin': [11238, 22472, [-0.42963, 0, -0.93992], [0.42963, 2.1199, 1.22992]],
     'unico_body_lod.bin': [2926, 5848, [-0.42992, 0, -0.93769], [0.42992, 2.11974, 1.22979]],
-    'unico_biped.bin': [16040, 32068, [-0.51507, -0.0071, -0.68991], [0.51507, 1.83984, 0.53982]], // 12-05 어깨 덩어리(SHOULDER)·굵은 팔 뿌리
-    'unico_biped_lod.bin': [3695, 7380, [-0.50954, -0.00675, -0.68981], [0.50948, 1.83944, 0.53906]],
+    'unico_biped.bin': [16318, 32624, [-0.51507, -0.00079, -0.72198], [0.51507, 1.82703, 0.53982]],
+    'unico_biped_lod.bin': [3754, 7496, [-0.50954, -0.00067, -0.72057], [0.50948, 1.82747, 0.53906]],
   };
   for (const [f, [nv, nt, mn, mx]] of Object.entries(BEFORE)) {
     const ab = bin(f);
@@ -184,4 +184,22 @@ test('UNC2 버전: 모르는 버전은 조용히 잘못 읽지 않고 분명한 
   new DataView(copy).setUint16(4, 2, true);
   assert.throws(() => parseUnicoBin(copy), /UNC2 버전 2/);
   assert.doesNotThrow(() => parseUnicoBin(ab), '버전 1 은 그대로');
+});
+
+test('두 발 유니코는 두 해상도에서 양쪽 발굽의 밑면이 지면에 넓게 닿는다', () => {
+  for (const f of ['unico_biped.bin', 'unico_biped_lod.bin']) {
+    const p = parseUnicoBin(bin(f)).geometry.attributes.position;
+    for (const side of [-1, 1]) {
+      const xs = [], zs = [];
+      for (let i = 0; i < p.count; i++) {
+        assert.ok(p.getY(i) >= -0.001, f);
+        if (p.getY(i) < 0.005 && side * p.getX(i) > 0) {
+          xs.push(p.getX(i));
+          zs.push(p.getZ(i));
+        }
+      }
+      assert.ok(Math.max(...xs) - Math.min(...xs) > 0.085, f);
+      assert.ok(Math.max(...zs) - Math.min(...zs) > 0.12, f);
+    }
+  }
 });
