@@ -164,3 +164,19 @@ test('두 발 유니코의 어깨는 양쪽 1.5cm 안쪽에서 일반·원거리
     }
   }
 });
+
+test('수확 동작은 당기는 순간에 한 번만 신호를 보내고 번쩍 자세로 이어진다', () => {
+  const u = new Unico(null, { rig: 'biped' }), cam = camAt(5);
+  u.labelAlways = true;
+  const hits = [];
+  u.onHit = kind => hits.push([kind, u.actionT]);
+  u.playAction('pull', 1.05);
+  for (let i = 0; i < 60; i++) u.update(1 / 60, cam);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][0], 'pull');
+  assert.ok(hits[0][1] >= 0.42 && hits[0][1] < 0.44);
+  const raised = u.arms.map(a => a.quaternion.clone());
+  u.playAction('lift', 0.6);
+  u.update(1 / 60, cam);
+  u.arms.forEach((a, i) => assert.ok(a.quaternion.angleTo(raised[i]) < 0.12));
+});

@@ -151,7 +151,27 @@ export class NPCs {
     return r[0] + Math.random() * (r[1] - r[0]);
   }
 
+  /** 좋은 수확을 본 주민 한 명만 잠시 축하. 이동·대화·일과를 끊지 않는다. */
+  celebrateHarvest(pos, giant) {
+    const g = this.game;
+    if (this.harvestCooldown > 0 || this.talking || g.cinema?.locked || g.dialogue?.active || g.home?.inside) return;
+    let nearest = null, range = 9;
+    for (const e of this.list) {
+      const u = e.u, p = u.group.position;
+      if (!u.group.visible || e.route || e.dozing || e.umb || u.action || u.moving || u.holding || e.cur?.fest) continue;
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < range) { range = d; nearest = e; }
+    }
+    if (!nearest) return;
+    const u = nearest.u, p = u.group.position;
+    u.facing = Math.atan2(pos.x - p.x, pos.z - p.z);
+    u.playAction(giant ? 'glad' : 'nod', giant ? 1.2 : 0.9);
+    nearest.idle = 0;
+    this.harvestCooldown = 8;
+  }
+
   update(dt, playerPos) {
+    if (this.harvestCooldown > 0) this.harvestCooldown -= dt;
     let hit = null, hd = TALK_R, hs = Infinity;
     const g = this.game, W = g.world, cam = g.followCam.camera;
     const pf = g.player?.unico?.facing ?? 0, pfx = Math.sin(pf), pfz = Math.cos(pf);
@@ -436,7 +456,9 @@ export class NPCs {
       }
       if (behind) break;
     }
-    const a0 = lb.material.opacity ?? 1, want = behind ? PL_FADE_A : 1;
+    // 내 이름표가 바로 앞 밭의 상태 표시를 덮지 않게 한다.
+    const working = g.farm?.near >= 0 && !g.ride?.driving && !g.home?.inside;
+    const a0 = lb.material.opacity ?? 1, want = working ? 0 : behind ? PL_FADE_A : 1;
     lb.material.opacity = a0 + (want - a0) * (1 - Math.exp(-dt * 8));
   }
 

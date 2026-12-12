@@ -104,7 +104,7 @@ export class FX {
     if (burst) this.burst(x, y - 0.2, z);
     if (to === 'bag') this.onPop?.(text, new THREE.Vector3(x, y, z), o);
     else if (to === 'coin') this.onCoin?.(o.amount || 0, new THREE.Vector3(x, y, z));
-    const s = makeLabel(text, { bg: 'rgba(0,0,0,0)', size: 56, scale: 0.012 });
+    const s = makeLabel(text, { bg: 'rgba(0,0,0,0)', size: 56, scale: o.scale ?? 0.012 });
     s.material.depthWrite = false;
     s.onBeforeRender = skipOverride;
     s.position.set(x, y, z);

@@ -123,3 +123,13 @@ test('낮은 그래픽에서도 지금 가리킨 빈 밭에만 첫 밭 고대비
   assert.equal(gd.firstPlotOutline.visible, false);
   assert.equal(gd.square.visible, true, '다음 농사에는 원래 표시가 이어짐');
 });
+
+test('첫 밭에 다가서면 얼굴 앞 보석이 사라지고 바닥 안내는 남는다', () => {
+  const g = fakeGame(), guide = new Guide(g);
+  guide.update(0.2);
+  assert.equal(guide.gem.visible, false);
+  assert.ok(guide.firstPlotOutline.visible && guide.square.visible);
+  g.player.position.z = -12;
+  guide.update(0.2);
+  assert.ok(guide.gem.visible && guide.square.visible);
+});

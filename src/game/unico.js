@@ -1875,7 +1875,7 @@ export class Unico {
       }
       // 카메라 바로 앞(3m 안)에서는 이름표·감정 아이콘이 화면을 가리지 않게 흐리게
       const near = THREE.MathUtils.clamp((d - 1.8) / 1.6, 0, 1);
-      if (this.emote) this.emote.visible = near > 0.3;
+      if (this.emote) this.emote.visible = near > 0.3 && !this.showingProduce;
       if (this.bubble && this.bubbleFar) this.bubble.visible = d < this.bubbleFar;
       if (this.label && !this.labelAlways) {
       // 주민 동물 이름표는 내 캐릭터 곁에서만 (7m 안, 11m 에서 사라짐 — 줌을 멀리 빼도 옆 주민은 보임), 다른 접속자·유니콘 주민은 예전처럼 카메라에서 22m
@@ -2217,9 +2217,21 @@ export class Unico {
           break;
         }
         case 'pull': { // 수확: 허리 숙여 잡고 → 쑥 뽑아 들어 올리기
-          const k = Math.min(1, a / 0.35), y = a < 0.35 ? 0 : Math.min(1, (a - 0.35) / 0.18);
-          bodyPitch = 0.5 * k * (1 - y) - 0.22 * y; bodyY += y * 0.1 * Math.max(0, 1 - (a - 0.53) * 3); headPitch = 0.45 * (1 - y) - 0.25 * y;
-          if (bp) { const ax = -0.65 * (1 - y) - 2.3 * y; AR.rotation.set(ax, 0, 0.15 * y); AL.rotation.set(ax, 0, -0.15 * y); legs[0].rotation.x = 0.3 * (1 - y); legs[1].rotation.x = -0.3 * (1 - y); }
+          // 체중을 싣고 당긴 뒤 짧게 반동. 손이 먼저 올라가고 시선은 작물을 뒤따른다.
+          const reach = THREE.MathUtils.smoothstep(a, 0, 0.29);
+          const lift = THREE.MathUtils.smoothstep(a, 0.34, 0.56);
+          const brace = reach * (1 - lift);
+          const spring = Math.sin(Math.PI * THREE.MathUtils.smoothstep(a, 0.42, 0.76));
+          const open = THREE.MathUtils.smoothstep(a, 0.58, 0.98);
+          bodyPitch = 0.52 * brace - 0.17 * spring;
+          bodyY += 0.085 * spring - 0.085 * brace;
+          headPitch = 0.42 * reach - 0.72 * THREE.MathUtils.smoothstep(a, 0.39, 0.64);
+          if (bp) {
+            const ax = (-0.65 * brace - 2.3 * lift) * (1 - open) - 0.2 * open;
+            const spread = 0.15 * lift + 1.6 * open;
+            AR.rotation.set(ax, 0, spread); AL.rotation.set(ax, 0, -spread);
+            legs[0].rotation.x = 0.3 * brace; legs[1].rotation.x = -0.3 * brace;
+          }
           // 쑥 뽑히는 순간 (팔을 들어 올리는 중간, 동작 시간 기준이라 히트스톱이면 같이 늦어짐): 작물 튀어나오기 등
           if (a >= 0.42 && this._hitCyc !== -4) { this._hitCyc = -4; this.onHit?.('pull'); }
           break;
