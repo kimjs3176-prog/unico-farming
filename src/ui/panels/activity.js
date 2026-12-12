@@ -1,6 +1,6 @@
 // 놀이 중 화면: 논 상태·탈곡·트랙터 미니게임·스마트팜 HUD
 import { h, pct } from '../dom.js';
-import { DriveButtons } from '../drive_input.js';
+import { DriveButtons, guardPadKeys } from '../drive_input.js';
 import { RICE_STAGES, WATER_MAX } from '../../game/sim/rice.js';
 
 /** 논·탈곡·미니게임·스마트팜 HUD 메서드 (UI.prototype 에 합쳐짐) */
@@ -110,18 +110,18 @@ export const ActivityUI = {
     this._drivePadLabels = { forward, reverse, plow: null, bike };
     const extra = h('div', 'pad-extra');
     if (hasPlow) {
-      const plow = h('button', 'pad-small', '🪓 쟁기');
+      const plow = guardPadKeys(h('button', 'pad-small', '🪓 쟁기'));
       plow.onclick = () => { this.game.ride.plowDown = !this.game.ride.plowDown; this.game.audio.play('click'); };
       plow.setAttribute('aria-pressed', String(this.game.ride.plowDown));
       this._drivePadLabels.plow = plow;
       extra.append(plow);
     }
     if (bike) {
-      const bell = h('button', 'pad-small', '🔔 따르릉');
+      const bell = guardPadKeys(h('button', 'pad-small', '🔔 따르릉'));
       bell.onclick = () => this.game.ride.ringBell();
       extra.append(bell);
     }
-    const exit = h('button', 'pad-small ghost', '🚪 내리기');
+    const exit = guardPadKeys(h('button', 'pad-small ghost', '🚪 내리기'));
     exit.onclick = () => this.game.ride.dismount();
     extra.append(exit);
     pad.append(steer, extra, pedals);

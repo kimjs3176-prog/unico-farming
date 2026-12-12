@@ -26,3 +26,38 @@ test('서로 반대 방향은 중립, 겹친 손가락을 하나만 떼면 남�
   keys.release(1);
   assert.deepEqual(v, { x: 0, y: 0 }, '앱 복귀 시 늦은 release는 영향 없음');
 });
+
+// 조작 패드 쟁기 버튼에 포커스를 두고 Space: 창 단축키 + 버튼 클릭이 둘 다 일어나 쟁기가 두 번 바뀌던 버그 (12-12)
+import { guardPadKeys } from '../src/ui/drive_input.js';
+
+/** 버튼 → 창 순서로 키 이벤트를 흘리는 작은 모형 (stopPropagation 하면 창까지 안 감) */
+function padModel() {
+  const handlers = {};
+  const button = { addEventListener: (type, fn) => (handlers[type] ||= []).push(fn) };
+  const fire = (type, key, onWindow) => {
+    let stopped = false;
+    const e = { key, stopPropagation: () => { stopped = true; } };
+    for (const fn of handlers[type] || []) fn(e);
+    if (!stopped) onWindow(e);
+  };
+  return { button, fire };
+}
+
+test('쟁기 버튼에 포커스를 두고 Space 를 한 번 누르면 쟁기가 한 번만 바뀜', () => {
+  const { button, fire } = padModel();
+  guardPadKeys(button);
+  let toggles = 0, windowKeyups = 0;
+  fire('keydown', ' ', () => toggles++); // 창: Space 단축키 = 쟁기 전환
+  fire('keyup', ' ', () => windowKeyups++); // 창: 키 뗌 (눌린 키 목록에서 빼기)
+  toggles++; // 브라우저: Space 를 떼면 포커스된 버튼 클릭 → 쟁기 전환
+  assert.equal(toggles, 1, `쟁기 전환 ${toggles}번`);
+  assert.equal(windowKeyups, 1, '키를 뗀 것은 창도 알아야 함 (계속 눌린 것으로 남지 않게)');
+});
+
+test('다른 키(E 내리기 등)는 막지 않고 창 단축키로 감', () => {
+  const { button, fire } = padModel();
+  guardPadKeys(button);
+  let seen = 0;
+  fire('keydown', 'e', () => seen++);
+  assert.equal(seen, 1);
+});

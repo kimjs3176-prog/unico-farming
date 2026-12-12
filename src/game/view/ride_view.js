@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FreeField, Vehicle, RIDE_SPECS, rideGrip } from '../sim/tractor.js';
+import { FreeField, Vehicle, RIDE_SPECS, rideGrip, rockBlock } from '../sim/tractor.js';
 import { LAYOUT } from '../world.js';
 import { josa } from '../sim/josa.js';
 import { touchUI } from '../input.js';
@@ -331,13 +331,12 @@ export class RideView {
         } else if (F.total % 10 === 0) g.fx.pop(px, pz, `+${PLOW_COIN}🪙`);
       }
     }
-    if (Math.abs(v.speed) > 1 && F.isRock(v.x + Math.sin(v.heading) * Math.sign(v.speed) * 1.2, v.z + Math.cos(v.heading) * Math.sign(v.speed) * 1.2)) {
-      v.speed = 0; v.pedal = 0;
+    const rock = rockBlock(F, v); // 느리게 밀어도 막음 (앞키를 누른 채 조금씩 넘어가지 않게)
+    if (rock === 'hit') {
       g.ui.toast('🪨 바위에 부딪혔어요! 돌아서 가요');
       g.audio.play('bump');
       g.juice?.shake(0.6);
-      return true; // 바위에 막힘 → 제자리로
     }
-    return false;
+    return !!rock; // 바위에 막힘 → 제자리로
   }
 }

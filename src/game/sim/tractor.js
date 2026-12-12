@@ -80,6 +80,24 @@ export function rideGrip(dx, dz, mx, mz) {
   return sq > 1e-8 ? Math.max(0, Math.min(1, (dx * mx + dz * mz) / sq)) : 0;
 }
 
+/** 밭 바위: 앞(뒤로 갈 땐 뒤) 이 거리(m)에 바위 칸이 있으면 막힘. ROCK_HIT 보다 빠르면 '쾅' (알림·흔들림) */
+export const ROCK_REACH = 1.2, ROCK_HIT = 1;
+/** 바위 검사를 하는 가장 느린 속도 (m/s). 이보다 느리면 서 있는 것 */
+export const ROCK_MIN_SPEED = 1e-3;
+
+/**
+ * 탈것 앞에 바위가 있으면 멈춤 (v.speed·v.pedal = 0) → 'hit'(세게 부딪힘) | 'nudge'(살살 밀다 막힘) | null(안 막힘)
+ * 막히면 화면 코드가 위치를 이번 걸음 전으로 되돌림. 느린 속도도 검사해야 앞키를 누른 채 조금씩 밀고 넘어가지 않음 (12-12)
+ */
+export function rockBlock(field, v) {
+  if (Math.abs(v.speed) < ROCK_MIN_SPEED) return null;
+  const d = Math.sign(v.speed) * ROCK_REACH;
+  if (!field.isRock(v.x + Math.sin(v.heading) * d, v.z + Math.cos(v.heading) * d)) return null;
+  const hard = Math.abs(v.speed) > ROCK_HIT;
+  v.speed = 0; v.pedal = 0;
+  return hard ? 'hit' : 'nudge';
+}
+
 export class Vehicle {
   constructor(x, z, heading, spec = TRACTOR) {
     Object.assign(this, { x, z, heading, wheelSpin: 0, spec });
