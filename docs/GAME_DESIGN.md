@@ -119,7 +119,7 @@
 | C→S | `join {name}` · `pos {x,z,f,a}` (5Hz, 변경 시) · `chat {text}` |
 | S→C | `welcome {id,room,count,players}` · `joined {p,count}` · `left {id,count}` · `state {players[]}` (10Hz, 변경분) · `chat {id,name,text}` · `full` |
 
-제한: 방당 50명, 채팅 5초 5건, 이름 12자/채팅 80자, 좌표 ±60 클램프.
+제한: 방당 50명(Node 서버 기준, Cloudflare 릴레이 기준 30명), 채팅 5초 5건, 이름 12자/채팅 80자, 좌표 ±60 클램프.
 
 ## 7-1. 논농사 (`sim/rice.js`, `view/rice_view.js`)
 | 단계 | 시간(초) | 적정 물 높이(cm) | 비고 |
