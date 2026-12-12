@@ -226,3 +226,27 @@ test('벌린 입은 크게: D 입이 미소 선보다 넓고 아래로 깊음, O
     assert.ok(o.y > o.x * 0.8 && o.y < o.x * 2, `${name} O ${o.x.toFixed(3)}×${o.y.toFixed(3)}`);
   }
 });
+
+test('두 발 유니코의 홍채는 색이 변하고 양쪽 반사점은 눈 표면에 붙는다', () => {
+  const g = make({ rig: 'biped' }).eyesG.geometry;
+  assert.equal(g.groups.length, 2);
+  const [iris, shine] = g.groups;
+  const { position, color } = g.attributes;
+  const point = (i) => new THREE.Vector3().fromBufferAttribute(position, i);
+  const lens = [], reds = [];
+  for (let i = iris.start; i < iris.start + iris.count; i++) {
+    lens.push(point(i));
+    reds.push(color.getX(i));
+  }
+  assert.ok(Math.max(...reds) - Math.min(...reds) > 0.15);
+  const surface = new THREE.Triangle(), near = new THREE.Vector3();
+  for (let i = shine.start; i < shine.start + shine.count; i += 3) {
+    const v = point(i);
+    let distance = Infinity;
+    for (let j = 0; j < lens.length; j += 3) {
+      surface.set(lens[j], lens[j + 1], lens[j + 2]);
+      distance = Math.min(distance, surface.closestPointToPoint(v, near).distanceTo(v));
+    }
+    assert.ok(distance < 0.008, '반사점 표면 거리 ' + distance);
+  }
+});

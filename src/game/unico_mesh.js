@@ -136,11 +136,12 @@ function primitivesBiped() {
   // 주둥이: 말처럼 길지 않게 조금 작고 둥글게 (분홍 코끝은 유니코 표식이라 유지)
   push(ell(add(Hb, F.snout), [0.23, 0.17, 0.2]), 0.09, 'snout', 'head');
   for (const sx of [-1, 1]) push(ell(add(Hb, [sx * F.ear[0], F.ear[1], F.ear[2]]), [0.075, 0.16, 0.06], sx * -0.45), 0.06, 'body', 'head');
-  // 다리: 몸통 아래로 짧게 나온 기둥 (두 다리 사이를 띄워 걸을 때 허벅지가 들러붙지 않게) + 청록 발굽
+  // 발목과 넓은 발가락을 이어 주고, 둥근 테두리를 남긴 채 밑창은 지면에 맞춘다.
   for (const [sx, bone] of [[-1, 'legL'], [1, 'legR']]) {
-    push(rcone([sx * 0.135, 0.34, 0], [sx * 0.135, 0.11, 0.015], 0.112, 0.1), 0.08, 'body', bone);
-    // 발굽: 납작한 원기둥 대신 앞으로 둥근 장화 모양 (주민 동물 발과 같은 크기·자리, 색은 청록 그대로)
-    push(ell([sx * 0.135, 0.07, 0.05], [0.1, 0.07, 0.135]), 0.05, 'hoof', bone);
+    const x = sx * 0.135;
+    push(rcone([x, 0.34, 0], [x, 0.128, 0.012], 0.112, 0.094), 0.066, 'body', bone);
+    const foot = ell([x, 0.061, 0.046], [0.116, 0.09, 0.15]);
+    push((x, y, z) => -smin(-foot(x, y, z), y, 0.032), 0.048, 'hoof', bone);
   }
   // 팔 전체를 하나의 둥근 테이퍼로 만든다. 청록 손끝은 같은 표면에 칠해 손목에 턱이 생기지 않는다.
   for (const [sx, bone] of [[-1, 'armL'], [1, 'armR']]) {
@@ -152,17 +153,35 @@ function primitivesBiped() {
     push(sph(sb.c, sb.r), SHOULDER.k, 'body', 'body'); // 어깨 덩어리: 몸통에 넓게 녹아 비탈을 만듦 (팔이 몸에 꽂힌 관처럼 안 보이게)
     P.push({
       f: smoothArm(shoulder, hand, ARM_R * ARM_SHAPE().root, 0.067 * ARM_SHAPE().tip, ARM_SHAPE().inset), k: ARM_BLEND, slot: 'body', bone,
-      paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.012), si: SLOTS.indexOf('hoof'), w: 0.014 }, // 둥근 끝을 청록으로 (경계 폭 0.014: 더 좁으면 삼각형 단위로 톱니)
+      paint: { f: sph(hand, 0.067 * ARM_SHAPE().tip + 0.016), si: SLOTS.indexOf('hoof'), w: 0.032 }, // 삼각형 한 줄 이상에 걸쳐 손끝 색을 보간
     });
   }
-  // 갈기: 정수리 곱슬 → 뒤통수 → 등
-  const headMane = [[0, 0.38, -0.1, 0.16], [0, 0.26, -0.3, 0.16], [0, 0.06, -0.4, 0.15], [0.13, 0.36, 0.15, 0.1], [0.03, 0.41, 0.08, 0.095], [-0.12, 0.37, 0.02, 0.09]];
-  headMane.forEach(([x, y, z, r], i) => push(sph(add(Hb, [x, y, z]), r), 0.06, i % 2 ? 'maneD' : 'mane', i === 1 || i === 2 ? 'maneH' : 'head'));
-  [[0, 0.98, -0.26, 0.12], [0, 0.84, -0.27, 0.11], [0, 0.71, -0.26, 0.09]]
-    .forEach(([x, y, z, r], i) => push(sph([x, y, z], r), 0.06, i % 2 ? 'maneD' : 'mane', 'maneN'));
-  // 꼬리: 엉덩이 뒤에서 뒤·위로 말림
-  [[0, 0.4, -0.31, 0.09], [0, 0.36, -0.43, 0.1], [0, 0.42, -0.55, 0.095], [0, 0.55, -0.61, 0.08], [0, 0.68, -0.59, 0.06]]
-    .forEach(([x, y, z, r], i) => push(sph([x, y, z], r), i === 0 ? 0.07 : 0.05, i % 2 ? 'maneD' : 'mane', ['tail', 'tail', 'tail2', 'tail3', 'tail3'][i]));
+  // 앞머리 세 갈래는 이마를 따라 옆으로 쓸어 내리고 정수리와 뒤통수는 한 줄기로 잇는다.
+  const tuft = (p, r, angle, slot) => push(ell(add(Hb, p), r, angle), 0.041, slot, 'head');
+  tuft([0.087, 0.344, 0.211], [0.179, 0.097, 0.115], -0.58, 'mane');
+  tuft([-0.072, 0.393, 0.133], [0.138, 0.086, 0.117], 0.52, 'maneD');
+  tuft([-0.018, 0.394, 0.018], [0.16, 0.122, 0.16], 0.12, 'mane');
+  push(ell(add(Hb, [0.015, 0.329, -0.211]), [0.167, 0.127, 0.239], -0.13, -0.52), 0.067, 'mane', 'maneH');
+  push(ell(add(Hb, [-0.022, 0.112, -0.393]), [0.162, 0.234, 0.132], -0.22, 0.38), 0.06, 'maneD', 'maneH');
+  push(ell(add(Hb, [0.022, -0.071, -0.387]), [0.128, 0.188, 0.106], 0.34, -0.36), 0.055, 'mane', 'maneH');
+  push(rcone([0, 1.11, -0.31], [-0.04, 0.725, -0.263], 0.127, 0.078), 0.075, 'maneD', 'maneN');
+  push(ell([0.047, 0.907, -0.32], [0.085, 0.18, 0.079], -0.31, -0.11), 0.04, 'mane', 'maneN');
+
+  // 원호를 세 뼈에 나눠 배정한다. 구간 중점을 기준으로 각도를 풀어 ±π 경계에서도 가까운 끝을 고른다.
+  push(rcone([0, 0.416, -0.29], [0, 0.36, -0.455], 0.079, 0.082), 0.065, 'maneD', 'tail');
+  const curl = (start, end, bone, slot) => {
+    const mid = (start + end) / 2;
+    push((x, y, z) => {
+      let a = Math.atan2(-z - 0.455, 0.526 - y);
+      if (a < mid - Math.PI) a += 2 * Math.PI;
+      a = Math.max(start, Math.min(end, a));
+      const r = 0.082 + 0.019 * Math.sin(a) - 0.061 * smooth(1.45, 3, a);
+      return Math.hypot(x, y - 0.526 + 0.166 * Math.cos(a), z + 0.455 + 0.166 * Math.sin(a)) - r;
+    }, 0.016, slot, bone);
+  };
+  curl(0, 0.65, 'tail', 'maneD');
+  curl(0.65, 1.7, 'tail2', 'mane');
+  curl(1.7, 2.94, 'tail3', 'mane');
   return P;
 }
 
@@ -232,7 +251,9 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {
     // 칠하기: 층 오름차순, 같은 층은 선언 순 (위 층이 아래 층을 덮음)
     PAINT = (shape.PAINT || []).map((q, i) => ({ ...q, i, si: SLOTS.indexOf(q.slot) })).sort((a, b) => (a.layer ?? 1) - (b.layer ?? 1) || a.i - b.i);
   }
-  const bake = (primitives, field) => extractSurface(step, primitives, field, bounds, boneNames, sigma, PAINT);
+  // 유니코 갈기·발굽 경계의 색 전이가 원거리 격자보다 좁아 톱니처럼 보이지 않게 한다.
+  const blend = rig === 'biped' ? Math.max(0.016, step * 0.6) : 0.01;
+  const bake = (primitives, field) => extractSurface(step, primitives, field, bounds, boneNames, sigma, PAINT, blend);
   if (!boneNames.includes('armL')) return bake(P, sdf);
 
   // 겨드랑이를 가로지르는 삼각형은 팔을 들면 뒤집힌다. 같은 피벗에서 겹치는
@@ -250,7 +271,7 @@ export function buildUnicoGeometry(step = 0.022, rig = 'quad', { thick = 0 } = {
   return { geometry, slotWeights, sdf, stats };
 }
 
-function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
+function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT, blend) {
   const [min, max] = bounds;
   const nx = Math.ceil((max[0] - min[0]) / step) + 1, ny = Math.ceil((max[1] - min[1]) / step) + 1, nz = Math.ceil((max[2] - min[2]) / step) + 1;
   const field = new Float32Array(nx * ny * nz);
@@ -340,7 +361,7 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT) {
     // 색: 가장 가까운 프리미티브 색, 경계는 살짝 부드럽게
     let tot = 0;
     for (let q = 0; q < P.length; q++) {
-      const w = Math.exp(-(dist[q] - dmin) / 0.01);
+      const w = Math.exp(-(dist[q] - dmin) / blend);
       slotW[i * S + pSlot[q]] += w;
       tot += w;
     }
