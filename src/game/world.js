@@ -9,8 +9,9 @@ import { lightLevels } from './sim/light_levels.js';
 import { Birds } from './birds.js';
 import { whenFontReady } from './label.js';
 import { shadowRadiusFor } from './shadow_soft.js';
-import { createLampHalos, setLampHalo } from './lamp_halo.js';
+import { createLampHalos, setLampHalo, isLampBulb } from './lamp_halo.js';
 import { peekTownStar } from './save.js';
+import { marketLights } from './view/market_lights.js';
 import { lakeDockArt } from './view/lake_dock_art.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
@@ -156,7 +157,9 @@ const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fr
 const GREY = new THREE.Color(0x9aa4ae);
 const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(0x56645e); // 비 오는 날 빛 (서늘한 회청색)
 // 밤 달빛: 하늘빛은 푸르게, 땅 반사는 초록 대신 남색, 주변광도 푸르스름하게
-const MOON = new THREE.Color(0x9db4ff), NIGHT_GROUND = new THREE.Color(0x2c3a52), DAY_GROUND = new THREE.Color(0x6f9a4a), NIGHT_AMB = new THREE.Color(0xa9bcff), WHITE = new THREE.Color(0xffffff);
+// 풀·단풍·눈에서 반사되는 색을 그림자 쪽에도 연결한다.
+const BOUNCE = [0x91ab67, 0x6f9a4a, 0xc38d58, 0xb5cbe2].map(c => new THREE.Color(c));
+const MOON = new THREE.Color(0x9db4ff), NIGHT_GROUND = new THREE.Color(0x2c3a52), NIGHT_AMB = new THREE.Color(0xa9bcff), WHITE = new THREE.Color(0xffffff);
 const DAY_SKY = new THREE.Color(0xbfe4ff), DUSK_SKY = new THREE.Color(0xf4b183), NIGHT_SKY = new THREE.Color(0x1d2a4a);
 const WEATHER_KEYS = ['cloud', 'precip', 'fog', 'wind'];
 // 환경맵을 끈 저사양(quality.env === false): 주변광에 더할 값 = 이 배율 × 환경광 세기.
@@ -250,6 +253,8 @@ export class World {
     this.day = 1;
     this.lampMaterials = [];
     this._lights();
+    this.marketLights = marketLights(LAYOUT.market);
+    this.scene.add(this.marketLights.mesh);
     this._ground();
     this._decorate();
     this._paintGround();
@@ -689,9 +694,9 @@ export class World {
       const head = new THREE.Box3();
       m.updateMatrixWorld(true);
       m.traverse((o) => {
-        if (!o.isMesh || !(o.material.emissiveIntensity > 0)) return;
+        if (!isLampBulb(o)) return;
         if (!this.lampGlows.includes(o.material)) {
-          if (o.material.emissive.getHex() !== 0) o.material.emissive.setHex(LAMP_GLOW_COLOR); // 등 머리만 (기둥은 발광 색이 검정)
+          o.material.emissive.setHex(LAMP_GLOW_COLOR);
           this.lampGlows.push(o.material);
         }
         head.expandByObject(o);
@@ -1351,7 +1356,10 @@ export class World {
     const tod = this.tod = timeOfDay(t, this._tod ||= { sun: [0, 0, 0], tint: [0, 0, 0], warmth: 0, sat: 0 }); // 시간대 빛 색 (같은 객체를 다시 채움)
     this.sun.color.setRGB(tod.sun[0], tod.sun[1], tod.sun[2]);
     this.hemi.color.setHex(0xd8eeff).lerp(this.sun.color, 0.16).lerp(MOON, nightK * 0.75).lerp(GREY, overcast * 0.6);
-    this.hemi.groundColor.copy(DAY_GROUND).lerp(NIGHT_GROUND, nightK);
+    const season = this.seasonIndex ?? 0;
+    const ground = this._bounce ??= BOUNCE[season].clone();
+    ground.lerp(BOUNCE[season], 1 - Math.exp(-dt * 0.8));
+    this.hemi.groundColor.copy(ground).lerp(NIGHT_GROUND, nightK);
     this.ambient.color.copy(WHITE).lerp(NIGHT_AMB, nightK);
     // 비: 하늘빛·주변광을 서늘한 회색 쪽으로 (그리기 추가 없음)
     const wetL = SURF.wet.value * 0.25;
@@ -1378,12 +1386,12 @@ export class World {
     SURF.wet.value = this._wetSeen || !this.weatherKind ? easeWet(SURF.wet.value, wetT, dt) : wetT;
     if (this.weatherKind) this._wetSeen = true;
     if (this.groundWet) { this.groundWet.value = SURF.wet.value; this.groundPud.value = q.level === 'low' ? 0 : 1; this.groundNight.value = nightK; this.groundSky.value.copy(sky); }
-    const night = daylight < 0.4 ? 1 : 0;
-    for (const m of this.lampMaterials) m.emissiveIntensity = 1 + night * 3;
+    for (const m of this.lampMaterials) m.emissiveIntensity = 1 + nightK * 3;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     setLampHalo(this.lampHalo, dusk);
+    this.marketLights?.update(season, dusk);
     this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)
     this.rim.position.set(fx - Math.cos(sunA) * 50, 25, fz - 35);
     this.rim.target.position.set(fx, 0, fz);

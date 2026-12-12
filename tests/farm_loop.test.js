@@ -281,3 +281,100 @@ test('밭 갈기: 내리찍는 순간 음높이가 조금씩 다른 퍽 소리�
   assert.ok(new Set(tones).size > 1, '똑같은 소리만 나지 않음');
   assert.ok(shakes >= 12, '호미 흔들림 + 갈기 흔들림');
 });
+
+test('밭 표식은 물방울 → 잡초 → 물방울 → 숨김 → 수확 → 숨김 순으로 바뀐다', () => {
+  const { g } = fakeGame();
+  const f = new FarmView(g), s = f.sim, p = s.plots[0];
+  s.till(0); s.plant(0, 'carrot');
+  const icon = () => f.dry.vis.array[0];
+  assert.equal(icon(), 1);
+  p.weeds = true; f.refresh(0);
+  assert.equal(icon(), 2);
+  s.weed(0);
+  assert.equal(icon(), 1);
+  s.water(0);
+  assert.equal(icon(), 0);
+  p.water = 0.01;
+  f.update(0.1, g.player.position);
+  assert.equal(icon(), 1);
+  p.progress = 0.99999;
+  f.update(0.1, g.player.position);
+  assert.equal(icon(), 3);
+  s.harvest(0);
+  assert.equal(icon(), 0);
+  assert.equal(f.dry.points.visible, false);
+});
+
+test('도착한 밭과 표식이 모두 같을 때만 자동 작업한다', async () => {
+  const { PromptPick, arrivalStep } = await import('../src/game/pointer.js');
+  const { g } = fakeGame({ compost: 1 });
+  const f = new FarmView(g);
+  f.sim.till(0); f.sim.plant(0, 'carrot');
+  const key = 'plot:0:1';
+  const step = () => {
+    const c = new PromptPick(key);
+    c.add({ key: 'npc', d: 0.1, onInteract() { assert.fail(); } });
+    c.add(f.update(0, g.player.position));
+    return arrivalStep(c, { key });
+  };
+  standAt(f, g, 1);
+  assert.deepEqual(step(), {});
+  standAt(f, g, 0);
+  assert.equal(step().run.key, 'water');
+  f.sim.rain();
+  assert.equal(f.update(0, g.player.position).key, 'fert');
+  assert.deepEqual(step(), {});
+});
+
+test('대왕 작물은 플레이어를 지나치지 않고 머리 위에 도달할 때 한 번만 축하한다', () => {
+  const { g, log } = fakeGame(), f = new FarmView(g);
+  const cheers = [];
+  g.npcs = { celebrateHarvest: (p, giant) => cheers.push(giant) };
+  standAt(f, g, 0);
+  f.sim.till(0); f.sim.plant(0, 'carrot');
+  Object.assign(f.sim.plots[0], { state: 'ready', progress: 1, giant: true });
+  f.refresh(0);
+  f.harvest(0);
+  g.player.unico.onHit('pull');
+  for (let i = 0; i < 18; i++) {
+    f.update(1 / 60, g.player.position);
+    const x = f.item.m.position.x;
+    assert.ok(x >= g.player.position.x && x <= f.tiles[0].x);
+  }
+  run(f, g, 1.2);
+  assert.deepEqual(cheers, [true]);
+  assert.equal(log.fly.length, 1);
+});
+
+test('옥수수 수확 표식은 이삭 위로 올라가고 같은 높이의 탭을 인식한다', () => {
+  const { g } = fakeGame(), f = new FarmView(g), tile = f.tiles[0];
+  globalThis.innerWidth = 390; globalThis.innerHeight = 844;
+  const cam = g.camera = new THREE.PerspectiveCamera(50, 390 / 844, 0.1, 100);
+  cam.position.set(tile.x, 4, tile.z + 8); cam.lookAt(tile.x, 1.5, tile.z); cam.updateMatrixWorld();
+  f.sim.till(0); f.sim.plant(0, 'corn');
+  Object.assign(f.sim.plots[0], { state: 'ready', progress: 1, giant: true });
+  f.refresh(0);
+  const h = f.dry.points.geometry.attributes.position.getY(0);
+  assert.ok(h > 3);
+  const v = new THREE.Vector3(tile.x, h, tile.z).project(cam);
+  assert.equal(f.pickBadge((v.x + 1) * 195, (1 - v.y) * 422, Infinity, true), 0);
+  f.sim.harvest(0);
+  assert.equal(f.pickBadge((v.x + 1) * 195, (1 - v.y) * 422, Infinity, true), -1);
+});
+
+test('강풍에 포기마다 같은 방향으로 휘어도 뿌리는 이랑 위에 고정된다', () => {
+  const { g } = fakeGame(), f = new FarmView(g);
+  f.sim.till(0); f.sim.plant(0, 'carrot');
+  g.world.weatherCur = { wind: 0 };
+  f._animateCrops(0);
+  const plants = f.tiles[0].plants;
+  f.tiles[0].crop.updateMatrixWorld();
+  const before = plants.map(m => ({ pos: m.getWorldPosition(new THREE.Vector3()), z: m.rotation.z }));
+  g.world.weatherCur.wind = 1;
+  f._animateCrops(0);
+  f.tiles[0].crop.updateMatrixWorld();
+  plants.forEach((m, i) => {
+    assert.ok(m.rotation.z < before[i].z);
+    assert.ok(m.getWorldPosition(new THREE.Vector3()).distanceTo(before[i].pos) < 1e-6);
+  });
+});

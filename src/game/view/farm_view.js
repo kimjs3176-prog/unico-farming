@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../juice.js';
 import { FarmSim } from '../sim/farm.js';
 import { LAYOUT } from '../world.js';
 import { CROPS } from '../sim/crops.js';
@@ -81,29 +82,58 @@ function soilTexture() {
 }
 const EMPTY_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, map: soilTexture(), roughness: 1, transparent: true, opacity: 0.95, depthWrite: false });
 
-/**
- * 마른 밭 💧 표시: 18칸 전체를 점 18개짜리 Points 하나로 (그리기 1번). 칸마다 보이기(aVis)만 바꿈.
- * 스프라이트는 주변광 차폐(GTAO)의 법선 그리기에 사각형으로 들어가 검은 판이 생김 → 점은 그 패스가 건너뜀.
- * 화면 크기는 셰이더에서 시야각(투영 행렬)으로 계산하고 최소·최대 px 로 묶음 (먼 칸도 보이고, 가까워도 화면을 덮지 않게).
- * 살랑 위아래 흔들림도 셰이더에서 (매 프레임 위치 갱신 없음). 깊이 검사는 켜 둠 (작물·주인공 뒤로 가려짐)
- */
-const DRY_SIZE = 0.5;               // 기본 지름 (m)
-const DRY_PX = [28, 40];            // 화면 지름 최소·최대 (CSS px)
-function dryTexture() {
+/** 한 장의 텍스처에 물방울·잡초·수확 바구니. 기기별 이모지 글꼴에 의존하지 않는다. */
+function badgeTexture() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = 192; c.height = 64;
   const x = c.getContext('2d');
-  x.fillStyle = 'rgba(255,255,255,0.92)';
-  x.beginPath(); x.arc(32, 32, 27, 0, Math.PI * 2); x.fill();
-  x.lineWidth = 3; x.strokeStyle = 'rgba(70,150,210,0.9)'; x.stroke();
-  x.font = '34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('💧', 32, 35);
+  x.lineCap = x.lineJoin = 'round';
+  for (const [i, ink] of ['#126ea2', '#456e30', '#a15415'].entries()) {
+    x.save(); x.translate(32 + i * 64, 32);
+    x.fillStyle = '#fffdf0'; x.strokeStyle = ink; x.lineWidth = 3;
+    x.beginPath(); x.arc(0, 0, 28, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.lineWidth = 4;
+    if (!i) {
+      x.fillStyle = '#42caff';
+      x.beginPath(); x.moveTo(0,-18); x.bezierCurveTo(-43,29,43,29,0,-18); x.fill(); x.stroke();
+      x.strokeStyle = 'white'; x.beginPath(); x.arc(0,5,7,1.9,3.1); x.stroke();
+    } else if (i === 1) {
+      x.fillStyle = '#91ce46';
+      x.beginPath(); x.moveTo(-10,10); x.lineTo(-18,-7); x.lineTo(-6,1);
+      x.lineTo(-4,-17); x.lineTo(3,0); x.lineTo(17,-12); x.lineTo(10,10); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(-16,15); x.lineTo(16,15); x.stroke();
+    } else {
+      x.beginPath(); x.moveTo(-12,-1); x.lineTo(-5,-14); x.moveTo(12,-1); x.lineTo(5,-14); x.stroke();
+      x.fillStyle = '#ffc341';
+      x.beginPath(); x.moveTo(-17,-2); x.lineTo(17,-2); x.lineTo(12,14); x.lineTo(-12,14); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(-4,4); x.lineTo(-4,8); x.moveTo(4,4); x.lineTo(4,8); x.stroke();
+    }
+    x.restore();
+  }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
-function dryPoints(tiles) {
+
+// 흙에 묻히지 않는 모서리 네 개. 모든 칸이 같은 지오메트리와 재질을 공유한다.
+const CORNERS = new THREE.ShapeGeometry(Array.from({ length: 4 }, (_, i) => {
+  const path = new THREE.Shape();
+  path.moveTo(0.66, 1.09);
+  path.lineTo(0.66, 1.02);
+  path.lineTo(1.02, 1.02);
+  path.lineTo(1.02, 0.66);
+  path.lineTo(1.09, 0.66);
+  path.lineTo(1.09, 1);
+  path.quadraticCurveTo(1.09, 1.09, 1, 1.09);
+  path.closePath();
+  const center = new THREE.Vector2();
+  return new THREE.Shape(path.getPoints().map(p => p.rotateAround(center, i * Math.PI / 2)));
+}));
+const FOCUS = new THREE.MeshBasicMaterial({ color: 0xfffce2, toneMapped: false });
+
+const BADGE_SIZE = 0.5, BADGE_PX = [24, 36];
+function badgePoints(tiles) {
   const n = tiles.length, pos = new Float32Array(n * 3), vis = new Float32Array(n), ph = new Float32Array(n);
   tiles.forEach((t, i) => { pos[i * 3] = t.x; pos[i * 3 + 1] = 1.3; pos[i * 3 + 2] = t.z; ph[i] = t.seed; });
   const geo = new THREE.BufferGeometry();
@@ -112,21 +142,22 @@ function dryPoints(tiles) {
   geo.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 1;
-  const map = dryTexture();
+  const map = badgeTexture();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uTime: { value: 0 }, uVp: { value: 800 }, uDpr: { value: 1 }, uSize: { value: DRY_SIZE }, uPx: { value: new THREE.Vector2(...DRY_PX) } },
-    vertexShader: `attribute float aVis; attribute float aPh;
+    uniforms: { map: { value: map }, uTime: { value: 0 }, uVp: { value: 800 }, uDpr: { value: 1 }, uSize: { value: BADGE_SIZE }, uPx: { value: new THREE.Vector2(...BADGE_PX) } },
+    vertexShader: `varying float vIcon; attribute float aVis; attribute float aPh;
       uniform float uTime, uVp, uDpr, uSize; uniform vec2 uPx;
       void main() {
-        vec3 p = position; p.y += sin(uTime * 3.0 + aPh) * 0.06;
+        vIcon = aVis; vec3 p = position; p.y += sin(uTime * 3.0 + aPh) * 0.06;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float px = uSize * projectionMatrix[1][1] * 0.5 * uVp / max(0.1, -mv.z);
-        gl_PointSize = aVis * clamp(px, uPx.x * uDpr, uPx.y * uDpr);
+        gl_PointSize = min(aVis, 1.0) * clamp(px, uPx.x * uDpr, uPx.y * uDpr);
       }`,
-    fragmentShader: `uniform sampler2D map;
+    fragmentShader: `varying float vIcon; uniform sampler2D map;
       void main() {
-        vec4 c = texture2D(map, vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y));
+        if (vIcon < 0.5) discard;
+        vec4 c = texture2D(map, vec2((vIcon - 1.0 + gl_PointCoord.x) / 3.0, 1.0 - gl_PointCoord.y));
         if (c.a < 0.05) discard;
         gl_FragColor = c;
         #include <tonemapping_fragment>
@@ -173,15 +204,15 @@ export class FarmView {
         empty.position.set(x, 0.015, z);
         empty.receiveShadow = true;
         game.world.scene.add(empty);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(1.22, 1.32, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }));
+        const ring = new THREE.Mesh(CORNERS, FOCUS);
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(x, 0.03, z);
         ring.visible = false;
         game.world.scene.add(ring);
-        this.tiles.push({ x, z, plot, empty, ring, dry: false, crop: null, cropKey: '', drops: null, seed: (r * 7 + c * 13) % 10 });
+        this.tiles.push({ x, z, plot, empty, ring, dry: false, badge: 0, crop: null, cropKey: '', drops: null, seed: (r * 7 + c * 13) % 10 });
       }
     }
-    this.dry = dryPoints(this.tiles);
+    this.dry = badgePoints(this.tiles);
     game.world.scene.add(this.dry.points);
     this.sim.on((type, i) => this.refresh(i));
     this.near = -1;
@@ -190,6 +221,27 @@ export class FarmView {
     this.item = null;  // 머리 위로 들어 보이는 수확물 (한 번에 하나)
     this.buffered = false; // 호미질 중 누른 E (끝나면 이어서)
     this.seedChip = typeof document !== 'undefined' ? new SeedChip(game, this) : null;
+  }
+
+  /** 셰이더에서 떠 있는 표식의 중심을 화면으로 투영한다. 앞쪽 물체 너머로 누르지 않는다. */
+  pickBadge(sx, sy, limit, touch) {
+    if (!this.dry.points.visible) return -1;
+    const camera = this.game.camera, v = this._badgePos ??= new THREE.Vector3();
+    let best = -1, nearest = Infinity;
+    for (let i = 0; i < this.tiles.length; i++) {
+      const t = this.tiles[i];
+      if (!t.badge) continue;
+      v.set(t.x, t.badgeY + Math.sin(this.dry.mat.uniforms.uTime.value * 3 + t.seed) * 0.06, t.z);
+      if (v.distanceTo(camera.position) > limit) continue;
+      v.applyMatrix4(camera.matrixWorldInverse);
+      const px = BADGE_SIZE * camera.projectionMatrix.elements[5] * innerHeight * 0.5 / -v.z;
+      v.applyMatrix4(camera.projectionMatrix);
+      if (v.z < -1 || v.z > 1) continue;
+      const d = Math.hypot((v.x + 1) * innerWidth / 2 - sx, (1 - v.y) * innerHeight / 2 - sy);
+      const radius = touch ? 22 : THREE.MathUtils.clamp(px, ...BADGE_PX) / 2;
+      if (d < radius && d < nearest) { best = i; nearest = d; }
+    }
+    return best;
   }
 
   /** 첫 수확 보호 기간: '첫 수확 5개' 를 채우기 전 (잡초·까마귀 없음, 별 2개 보장) */
@@ -201,6 +253,7 @@ export class FarmView {
 
   refresh(i) {
     const t = this.tiles[i], p = this.sim.plots[i];
+    t.ring.position.y = p.state === 'empty' ? 0.03 : 0.23;
     t.plot.visible = p.state !== 'empty';
     if (p.weeds && !t.weeds) {
       t.weeds = new THREE.Group();
@@ -210,18 +263,31 @@ export class FarmView {
     }
     if (t.weeds) t.weeds.visible = !!p.weeds;
     t.empty.visible = p.state === 'empty';
-    const dry = p.state === 'growing' && p.water <= 0 && !p.weeds;
-    if (dry !== t.dry) {
-      t.dry = dry;
-      this.dry.vis.array[i] = dry ? 1 : 0;
+    // 행동 우선순위와 동일하게, 마른 밭에도 잡초가 있으면 김매기 먼저.
+    const badge = p.state === 'ready' ? 3 : p.state !== 'growing' ? 0 : p.weeds ? 2 : p.water <= 0 ? 1 : 0;
+    if (badge !== t.badge) {
+      t.badge = badge;
+      t.dry = badge === 1;
+      this.dry.vis.array[i] = badge;
       this.dry.vis.needsUpdate = true;
-      this.dry.points.visible = this.tiles.some((o) => o.dry);
+      this.dry.points.visible = this.tiles.some((o) => o.badge);
     }
+    // 키가 큰 옥수수와 대왕 작물은 이삭 위에 표식을 둔다. 탭도 같은 높이를 읽는다.
+    const h = p.crop === 'corn' ? 1.95 : p.crop === 'tomato' ? 1.45 : 1.3;
+    const badgeY = badge === 3 ? (p.giant ? h * 1.65 : h) : 1.3;
+    if (t.badgeY !== badgeY) {
+      t.badgeY = badgeY;
+      const position = this.dry.points.geometry.attributes.position;
+      position.setY(i, badgeY);
+      position.needsUpdate = true;
+    }
+    t.stage = this.sim.stage(i);
+    t.wet = p.water > 0;
     // 물 준 흙은 어둡게
     t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = o.material.clone(); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
     // 물 준 흙은 어둡게, 퇴비 준 흙은 검붉은 기름진 흙
     t.plot.traverse((o) => { if (o.isMesh) { o.material.color.copy(o.userData.base).multiplyScalar(p.water > 0 ? 0.7 : 1); if (p.fert) o.material.color.multiply(FERT_TINT); } });
-    const stage = this.sim.stage(i);
+    const stage = t.stage;
     const key = p.crop ? `${p.crop}_${stage}` : '';
     if (key !== t.cropKey) {
       if (t.crop) this.game.world.scene.remove(t.crop);
@@ -234,7 +300,7 @@ export class FarmView {
         t.plants = PLANT_SPOTS.map(([dx, dz], k) => {
           const m = this.game.assets.cloneCrop(p.crop, stage);
           m.position.set(dx, 0, dz);
-          m.rotation.y = (t.seed + k * 2.3) % 6.28;
+          m.rotation.set(0, (t.seed + k * 2.3) % 6.28, 0, 'ZXY'); // 포기 방향과 무관하게 같은 쪽으로 휜다
           m.userData.jit = 0.9 + ((t.seed * 3 + k * 7) % 10) / 45; // 0.9~1.1
           m.userData.ph = t.seed + k * 1.7;
           t.crop.add(m);
@@ -253,6 +319,7 @@ export class FarmView {
   /** 시간에 따른 성장: 단계 안에서도 조금씩 커지고, 단계가 바뀌면 반동, 다 익으면 살랑+반짝 */
   _animateCrops(dt) {
     this.t = (this.t || 0) + dt;
+    const wind = reducedMotion() ? 0 : Math.min(1, this.game.world.weatherCur?.wind ?? 0.15);
     const ease = (x) => 1 - (1 - x) * (1 - x);
     this.tiles.forEach((t, i) => {
       // 막 간 밭: 이랑이 흙에서 쑥 솟았다가 살짝 넘치고 제자리 (끝은 정확히 1)
@@ -274,11 +341,14 @@ export class FarmView {
       const ripe = p.state === 'ready';
       // 대왕 작물: 다 익으면 포기가 쑥 커짐
       t.giantK = (t.giantK || 1) + (((p.giant && ripe) ? 2.2 : 1) - (t.giantK || 1)) * Math.min(1, dt * 3);
+      // 바람이 한쪽에서 밭을 가로질러 지나간다. 뿌리는 고정하고 잎이 자랄수록 더 휜다.
+      const gust = wind * (0.5 + 0.5 * Math.sin(this.t * 2.4 - t.x * 0.82 - t.z * 0.37));
+      const bend = 0.12 * gust * g;
       for (const m of t.plants) {
         const s = g * pop * m.userData.jit * t.giantK;
         const sway = Math.sin(this.t * 1.6 + m.userData.ph) * (ripe ? 0.06 : 0.035);
         m.scale.set(s, s * (ripe ? 1 + Math.sin(this.t * 2.2 + m.userData.ph) * 0.02 : 1), s);
-        m.rotation.z = sway; m.rotation.x = sway * 0.6;
+        m.rotation.z = sway - bend; m.rotation.x = sway * 0.6;
       }
       // 다 익은 칸: 이따금 반짝
       if (ripe) { t.sparkle = (t.sparkle ?? t.seed * 0.3) - dt; if (t.sparkle <= 0) { t.sparkle = 2.5 + (t.seed % 3); this.game.fx.burst?.(t.x, 0.9, t.z, 0xfff3a0, 5); } }
@@ -411,6 +481,8 @@ export class FarmView {
     const u = g.player.unico;
     if (u.onHit === it.hit) u.onHit = null;
     it.phase = 'arc'; it.t = 0;
+    it.reduced = reducedMotion();
+    u.showingProduce = true;
     const t = this.tiles[it.i], r = it.r;
     it.m = this.produce.make(r.crop);
     it.s = (r.giant ? 1.6 : 1) * 1.8;
@@ -432,9 +504,12 @@ export class FarmView {
     g.juice?.haptic?.(15);
     g.fx.burst(head.x, head.y, head.z, special ? 0xffd75a : 0xfff3a0, special ? 14 : 6);
     if (r.giant) { g.juice.shake(0.25); g.fx.burst(head.x, head.y, head.z, 0xfff3a0, 26); }
-    if (special) g.juice.pop(g.player.group, 0.2);
+    if (special) {
+      g.juice.pop(g.player.group, 0.2);
+      if (!reducedMotion()) g.npcs?.celebrateHarvest?.(head, r.giant);
+    }
     // 별은 수확물 위에서 천천히 떠오르기만 (가방으로는 작물만, 수확물을 가리지 않게)
-    if (r.stars > 1) g.fx.pop(head.x, head.z, '⭐'.repeat(r.stars), { y: head.y + 1.05, vy: 0.35 });
+    if (r.stars > 1) g.fx.pop(head.x, head.z, '⭐'.repeat(r.stars), { y: head.y + (r.giant ? 0.94 : 0.85), vy: 0.28, scale: 0.0065, burst: false });
   }
 
   _endItem() {
@@ -445,6 +520,7 @@ export class FarmView {
     if (u.onHit === it.hit) u.onHit = null;
     const pos = it.m ? it.m.position.clone() : it.from.clone();
     if (it.m) g.world.scene.remove(it.m);
+    u.showingProduce = false;
     if (it.phase !== 'wait') {
       if (!g.cinema?.locked) for (const o of it.hid || []) o.visible = true; // 컷신이 숨긴 상태는 건드리지 않음
       if (it.phase === 'hold' && !it.lifted && !g.home?.inside && (u.action === 'pull' || !u.action)) u.playAction('lift', 0.6); // 일찍 끝나도 번쩍은 꼭
@@ -471,16 +547,18 @@ export class FarmView {
     const m = it.m;
     if (it.phase === 'arc') {
       const k = Math.min(1, it.t / ITEM_ARC), e = easeOutBack(k);
-      m.position.lerpVectors(it.from, head, e);
-      m.position.y += Math.sin(k * Math.PI) * 0.5;
+      // 수평 이동은 목표 지점에서 멈추고 높이만 살짝 넘쳤다 돌아온다.
+      m.position.lerpVectors(it.from, head, THREE.MathUtils.smoothstep(k, 0, 1));
+      if (!it.reduced) m.position.y = THREE.MathUtils.lerp(it.from.y, head.y, e) + Math.sin(k * Math.PI) * 0.28;
       m.scale.setScalar(it.s * (0.4 + 0.6 * Math.min(1, k * 1.6)));
-      m.rotation.set(0.25, m.rotation.y + dt * 6, 0);
+      m.rotation.set(0.25, it.reduced ? 0 : k * 1.8, 0);
       if (k >= 1) { it.phase = 'hold'; it.t = 0; m.scale.setScalar(it.s * 1.15); this._apex(head); }
     } else {
       m.position.copy(head);
-      m.position.y += Math.sin(it.t * 9) * 0.04;
+      const settle = THREE.MathUtils.smoothstep(it.t, 0, 0.18);
+      if (!it.reduced) m.position.y += Math.sin(it.t * 9) * 0.04;
       m.scale.setScalar(it.s * (1 + 0.15 * Math.max(0, 1 - it.t / 0.18))); // 닿는 순간 '짠' 하고 1.15 → 1
-      m.rotation.set(0.25, m.rotation.y + dt * 2.5, 0.3 + Math.sin(it.t * 7) * 0.12);
+      if (!it.reduced) m.rotation.set(0.25, 1.8 + it.t * 2.5, settle * (0.3 + Math.sin(it.t * 7) * 0.12));
       if (it.t >= ITEM_HOLD) this._endItem();
     }
   }
@@ -547,9 +625,12 @@ export class FarmView {
       }
       if (this.job) { this.seedChip?.update(); return { d: -1, label: '⛏️ 호미질 중…', key: 'hoeing' }; }
     }
-    const stagesBefore = this.sim.plots.map((_, i) => `${this.sim.stage(i)}${this.sim.plots[i].water > 0}`);
     this.sim.tick(dt);
-    this.sim.plots.forEach((_, i) => { if (`${this.sim.stage(i)}${this.sim.plots[i].water > 0}` !== stagesBefore[i]) this.refresh(i); });
+    // 물이 마르거나 성장 단계가 바뀔 때만 갱신. 수확 가능 등 이벤트로 갱신된 칸은 중복 처리하지 않는다.
+    this.sim.plots.forEach((p, i) => {
+      const t = this.tiles[i];
+      if (p.state === 'growing' && (t.stage !== this.sim.stage(i) || t.wet !== (p.water > 0))) this.refresh(i);
+    });
     this.seedChip?.update();
     // 가장 가까운 플롯
     let best = -1, bd = 2.2;
@@ -566,7 +647,7 @@ export class FarmView {
       const act = this.sim.actionFor(best, hasSeed, eco.count('compost') > 0);
       if (!act) return null;
       const label = act.type === 'plant' ? this.plantLabel() : act.label;
-      return { d: bd, label, key: act.type, onInteract: () => this.interact(best, act.type) };
+      return { d: bd, label, key: act.type, targetKey: `plot:${best}:${this.tiles[best].badge}`, onInteract: () => this.interact(best, act.type) };
     }
     return null;
   }

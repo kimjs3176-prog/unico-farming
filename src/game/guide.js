@@ -458,7 +458,8 @@ export class Guide {
         this.square.scale.set(1, 1, 1);
       }
       this.ring.visible = !tile && dist > 2.5;
-      this.gem.visible = !ringOnly && (tile || dist > 2.5);
+      // 가까운 밭에는 바닥 네모만 남겨 얼굴과 들어 올린 작물을 가리지 않는다.
+      this.gem.visible = !ringOnly && dist > 2.5;
       // 빛기둥: 4m 밖에서만, 가까울수록 흐리고 낮게 (장터를 가리지 않게)
       this.beam.visible = !ringOnly && dist > 4;
       if (this.beam.visible) {

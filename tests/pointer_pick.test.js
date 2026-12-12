@@ -254,3 +254,18 @@ test('바깥 PointerNav.pick: 카메라가 축사 상자 안에 있으면 그 �
     SURF.seeOn.value = 1;
   }
 });
+
+test('세로 화면에서 작물 윗부분과 뒤쪽 땅을 구분한다', () => {
+  globalThis.innerWidth = 390; globalThis.innerHeight = 844;
+  const camera = new THREE.PerspectiveCamera(50, 390 / 844, 0.1, 100);
+  camera.position.set(0, 4, 8);
+  camera.lookAt(0, 1, 0); camera.updateMatrixWorld();
+  const crop = new THREE.Mesh(new THREE.SphereGeometry(0.25));
+  crop.position.set(0, 1, 0); crop.updateMatrixWorld();
+  const tiles = [{ x: 0, z: 0, crop, badge: 3 }, { x: 0, z: -2.4 }];
+  const nav = new PointerNav(outdoorGame(camera, { farm: { tiles } }));
+  const xy = screenOf(crop.position, camera);
+  assert.equal(nav.pick(...xy, true).target.key, 'plot:0:3');
+  tiles[0].crop = null;
+  assert.equal(nav.pick(...xy, true).target.key, 'plot:1:0');
+});

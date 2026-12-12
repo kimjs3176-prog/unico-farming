@@ -103,6 +103,7 @@ export class SeasonView {
   apply(s, announce) {
     const g = this.game, w = g.world, sc = w.scenery, L = s.look;
     this.cur = s;
+    w.seasonIndex = s.index;
     // 규칙 연결: 제철 작물 성장·판매가
     g.farm.sim.growthMult = (crop) => growthMult(s, crop);
     g.economy.seasonMult = (item) => priceMult(s, item);

@@ -22,12 +22,13 @@ export class PromptPick {
   add(p) {
     if (!p) return;
     const d = p.d ?? 99;
-    if (this.want.length && this.want.includes(p.key) && (!this.wanted || d < (this.wanted.d ?? 99))) this.wanted = p;
+    const matches = this.want.includes(p.key) || (p.targetKey && this.want.includes(p.targetKey));
+    if (matches && (!this.wanted || d < (this.wanted.d ?? 99))) this.wanted = p;
     if (!this.prompt || d < (this.prompt.d ?? 99)) this.prompt = p;
   }
   /** 이 안내만 (집 안: 가구 안내만 씀) */
   only(p) { this.prompt = p ?? null; this.wanted = p && this.want.includes(p.key) ? p : null; }
-  /** 도착했을 때 자동으로 실행할 안내: 종류가 있는 대상은 그 대상만(옆 안내가 대신 실행되지 않게), 없으면(밭·동물) 가장 가까운 것 */
+  /** 도착했을 때 자동으로 실행할 안내: 종류가 있는 대상은 그 대상만(옆 안내가 대신 실행되지 않게), 없으면(논·동물) 가장 가까운 것 */
   arrival() { return this.want.length ? this.wanted : this.prompt; }
 }
 
@@ -39,8 +40,15 @@ export class PromptPick {
 export function arrivalStep(cand, arrivedAt) {
   const p = cand.arrival();
   if (p?.onInteract && p.key !== 'decor') return { run: p };
+  // 비가 오거나 다 익어 표식이 바뀌면 자동 작업 취소 (물 대신 퇴비를 쓰지 않게).
+  if (typeof arrivedAt?.key === 'string' && arrivedAt.key.startsWith('plot:')) return {};
   if (!p && arrivedAt?.key && !arrivedAt.closer) return { closer: true };
   return {};
+}
+
+function plotTarget(tile, index) {
+  const pos = new THREE.Vector3(tile.x, 0, tile.z);
+  return { pos: () => pos, stop: 0.92, key: `plot:${index}:${tile.badge ?? 0}` };
 }
 
 const inBox = (b, x, z, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
@@ -157,7 +165,7 @@ const seenThrough = (h) => {
 /**
  * 마우스 클릭 / 터치 탭 이동·상호작용
  * - 땅을 클릭하면 그 자리로 걸어감
- * - 밭·동물·NPC·트랙터·스마트팜 센서·시설을 클릭하면 걸어가서 도착하면 자동으로 상호작용
+ * - 밭·논·동물·NPC·트랙터·스마트팜 센서·시설을 클릭하면 걸어가서 도착하면 자동으로 상호작용
  * - 집 안에서는 방바닥을 걷고, 가구를 누르면 그 가구 앞으로
  * - 마우스를 올리면 상호작용 가능한 대상 위에서 손가락 커서
  */
@@ -187,6 +195,10 @@ export class PointerNav {
   targets() {
     const g = this.game, out = [], L = LAYOUT;
     const at = (x, z) => { const v = new THREE.Vector3(x, 0, z); return () => v; };
+    // 비스듬한 시점에서 잎을 눌러도 뒤쪽 땅이 아닌 해당 포기로 간다.
+    g.farm?.tiles?.forEach((tile, i) => {
+      if (tile.crop) out.push({ ...plotTarget(tile, i), objs: [tile.crop] });
+    });
     for (const e of g.ranch.ents) out.push({ objs: [e.m], pos: () => e.m.position, stop: 1.7 });
     for (const e of g.ranch.visitors || []) out.push({ objs: [e.m], pos: () => e.m.position, stop: 1.7, key: 'pet' });
     for (const e of g.npcs.list) out.push({ objs: [e.u.group], pos: () => e.u.group.position, stop: 1.9, key: 'npc' });
@@ -273,6 +285,8 @@ export class PointerNav {
       if (b.containsPoint(R.origin)) continue;
       if (R.intersectBox(b, this._v) && !inSeeHole(this._v)) { const d = this._v.distanceTo(R.origin); if (d < bd) { bd = d; boxT = t; } }
     }
+    const badge = g.farm?.pickBadge?.(sx, sy, bd, touch) ?? -1;
+    if (badge >= 0) return { target: plotTarget(g.farm.tiles[badge], badge) };
     if (boxT) return { target: boxT };
     if (hit) {
       let o = hit.object;
@@ -296,8 +310,8 @@ export class PointerNav {
     const p = gh ? gh.point.clone() : new THREE.Vector3();
     if (!gh && !this.ray.ray.intersectPlane(this.ground, p)) return null;
     // 밭 칸 위를 누르면 그 칸이 대상
-    const tile = g.farm.tiles.find((t) => Math.abs(p.x - t.x) < 1.15 && Math.abs(p.z - t.z) < 1.15);
-    if (tile) return { target: { pos: () => new THREE.Vector3(tile.x, 0, tile.z), stop: 0.35 } };
+    const tile = g.farm.tiles.findIndex((t) => Math.abs(p.x - t.x) < 1.15 && Math.abs(p.z - t.z) < 1.15);
+    if (tile >= 0) return { target: plotTarget(g.farm.tiles[tile], tile) };
     // 논
     const pi = g.rice.paddyAt(p.x, p.z, 0.2);
     if (pi >= 0) { const pd = g.rice.paddies[pi]; return { target: { pos: () => new THREE.Vector3(pd.x, 0, pd.z), stop: 1.0 } }; }

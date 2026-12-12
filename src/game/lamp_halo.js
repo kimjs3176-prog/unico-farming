@@ -67,3 +67,9 @@ export function setLampHalo(mesh, k) {
   mesh.material.uniforms.uI.value = v * HALO.gain;
   mesh.visible = v > 0.02;
 }
+
+// 표준 재질은 빛을 내지 않는 기둥도 emissiveIntensity 기본값이 1이다.
+// 검은 발광색까지 경계에 포함하면 빛무리가 전구와 바닥 사이에 맺힌다.
+export function isLampBulb(o) {
+  return o.isMesh && o.material.emissiveIntensity > 0 && o.material.emissive.getHex() !== 0;
+}

@@ -57,3 +57,14 @@ test('블룸: 낮(0)엔 약하고 문턱이 높으며 저녁(1)엔 세지고 문
   none.bloom = null;
   none.setGlow(1); // 오류 없음
 });
+
+test('기본 발광 세기가 1인 검은 철제 기둥은 빛무리 중심에 포함하지 않는다', async () => {
+  const { isLampBulb } = await import('../src/game/lamp_halo.js');
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(), new THREE.MeshStandardMaterial());
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(), new THREE.MeshStandardMaterial({ emissive: 0xffdd77 }));
+  assert.equal(pole.material.emissiveIntensity, 1);
+  assert.equal(isLampBulb(pole), false);
+  assert.equal(isLampBulb(bulb), true);
+  bulb.material.emissiveIntensity = 0;
+  assert.equal(isLampBulb(bulb), false);
+});
