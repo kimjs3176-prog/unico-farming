@@ -1,5 +1,5 @@
 // 부팅: WebGL2 확인 → 모델·글꼴 받기 → 닉네임 입력 → 입장(게임 만들기·셰이더 미리 준비·로딩 화면 걷기)
-// main.js 가 boot(Game) 으로 부름 (Game 클래스는 main.js). 어느 단계든 실패하면 로딩 카드가 오류 안내로 바뀜 (멈춘 채 두지 않음)
+// start.js에서 입장 시 Game을 받는 함수를 넘긴다. 어느 단계든 실패하면 로딩 카드가 오류 안내로 바뀜.
 import { Assets } from './game/assets.js';
 import { LAYOUT } from './game/world.js';
 import { isSubmitEnter } from './game/input.js';
@@ -269,7 +269,7 @@ export function bootErrorCard(code, err, opt = {}) {
   };
 }
 
-export async function boot(Game) {
+export async function boot(loadGame) {
   window.__unicoBooted = true; // crash.js: 이제부터 부팅 오류는 여기서 안내
   const canvas = document.getElementById('game');
   const bar = document.getElementById('loading-bar');
@@ -367,8 +367,12 @@ export async function boot(Game) {
       const name = (nick.value.trim() || randomName()).slice(0, 12);
       btn.disabled = true;
       if (lt) lt.textContent = '농장을 만드는 중…';
-      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // 문구가 먼저 그려지게 (월드 만들기는 한 번에 실행돼 화면이 잠시 멈춤)
-      await Promise.race([Promise.resolve(document.fonts?.load?.('40px Jua', name)).catch(() => {}), new Promise((r) => setTimeout(r, 800))]); // 바꾼 닉네임 글자
+      // 입장 단추를 누른 뒤 게임 코드·바꾼 닉네임 글꼴을 함께 받는다. UI는 월드를 만들기 전에 먼저 그린다.
+      const [{ Game }] = await Promise.all([
+        loadGame(),
+        Promise.race([Promise.resolve(document.fonts?.load?.('40px Jua', name)).catch(() => {}), new Promise((r) => setTimeout(r, 800))]),
+        new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))),
+      ]);
       window.game = new Game(canvas, assets, name, audio);
       bump();
       window.game.audio.play('click'); // 입장 소리 (소리 장치는 위에서 탭 처리 안에 이미 켬)
