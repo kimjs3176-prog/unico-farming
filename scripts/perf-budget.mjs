@@ -22,7 +22,8 @@ const PAGE = args.find((a) => /^https?:/.test(a)) || 'http://localhost:5173/';
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const OUT = opt('--out');
 const JSON_OUT = args.includes('--json');
-const STATIC_ONLY = args.includes('--static');
+const CHECK_FIRST_SCREEN = args.includes('--check-first-screen');
+const STATIC_ONLY = args.includes('--static') || CHECK_FIRST_SCREEN;
 const BUDGET = JSON.parse(readFileSync(new URL('../docs/perf/budget.json', import.meta.url), 'utf8'));
 
 // ---------------------------------------------------------------- 내려받기 크기 (dist)
@@ -47,7 +48,7 @@ function downloadSizes() {
   if (existsSync('dist/models')) for (const f of readdirSync('dist/models')) {
     if (/\.(glb|bin)$/.test(f)) { const gz = join('dist/models', f + '.gz'); models += existsSync(gz) ? statSync(gz).size : gzipSync(readFileSync(join('dist/models', f))).length; modelsN++; }
   }
-  return { jsGzipKB: Math.round(js / 1024), files: [...seen], modelsGzMB: +(models / 1048576).toFixed(2), modelsN };
+  return { jsGzipKB: Math.round(js / 1024), jsGzipBytes: js, files: [...seen], modelsGzMB: +(models / 1048576).toFixed(2), modelsN };
 }
 
 // ---------------------------------------------------------------- 실행 중 수치 (브라우저)
@@ -115,6 +116,16 @@ async function runtime() {
 }
 
 const dl = downloadSizes();
+if (CHECK_FIRST_SCREEN) {
+  const limit = BUDGET.budgets.download.jsGzipKB * 1024;
+  if (!dl?.files.length) {
+    console.error('첫 화면을 측정할 수 없어요: npm run build 로 dist를 먼저 만드세요.');
+    process.exit(2);
+  }
+  if (!JSON_OUT) console.log(`첫 화면 HTML·JS·CSS (gzip): ${dl.jsGzipBytes} / ${limit} bytes`);
+  if (dl.jsGzipBytes > limit) process.exitCode = 1;
+}
+if (CHECK_FIRST_SCREEN && !JSON_OUT) process.exit(process.exitCode || 0);
 const rt = STATIC_ONLY ? { skipped: true } : await runtime();
 
 // ---------------------------------------------------------------- 예산과 비교
@@ -141,7 +152,7 @@ check('첫 화면 JS·CSS (gzip)', dl?.jsGzipKB, B.download?.jsGzipKB, 'KB', dl 
 check('3D 모델 (.gz)', dl?.modelsGzMB, B.download?.modelsGzMB, 'MB', dl ? `${dl.modelsN}개` : '');
 check('실제 폰 프레임 시간', BUDGET.measured?.mobileFrameMs ?? null, B.mobileFrameMs, 'ms', BUDGET.measured?.mobileDevice || '기기에서 직접 재야 함');
 
-if (JSON_OUT) { console.log(JSON.stringify({ rows, rt, dl }, null, 1)); process.exit(0); }
+if (JSON_OUT) { console.log(JSON.stringify({ rows, rt, dl }, null, 1)); process.exit(process.exitCode || 0); }
 
 const today = new Date().toISOString().slice(0, 10);
 const over = rows.filter((r) => r.verdict.startsWith('❌')).length;

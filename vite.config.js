@@ -132,7 +132,7 @@ self.addEventListener('fetch', (e) => {
 `;
 }
 
-/** 서비스 워커에 미리 넣을 목록: 3D 판 첫 화면(index.html)이 쓰는 청크·CSS + 공용 파일 + 모델(.gz·원본) + 초상화. 아이템 아이콘 판은 뺌 */
+/** 서비스 워커에 미리 넣을 목록: 3D 판 첫 화면(index.html)이 쓰는 청크·CSS와 입장/패널 동적 청크 + 공용 파일 + 모델(.gz·원본) + 초상화. 아이템 아이콘 판은 뺌 */
 export function swLists(bundle, versions, base = '/', publicDir = 'public') {
   const chunks = Object.values(bundle);
   const main = chunks.find((x) => x.type === 'chunk' && x.isEntry && x.facadeModuleId && /index\.html$/.test(x.facadeModuleId))

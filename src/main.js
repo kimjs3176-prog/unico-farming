@@ -59,7 +59,7 @@ import { DecorView } from './game/view/decor_view.js';
 import { FestivalView } from './game/view/festival_view.js'; // 축제 꾸미기 소품을 꾸미기 표에 넣음 (불러오기 전에)
 import { festivalTomorrow, fixFestival } from './game/sim/festival.js';
 import { DIVISIONS } from './game/sim/koat.js';
-import { boot, pushBackGuard } from './boot.js';
+import { pushBackGuard } from './boot.js';
 import { patchShadowChunk } from './game/shadow_soft.js';
 import { GameGfx } from './game/game_gfx.js';
 import { GameSave } from './game/game_save.js';
@@ -588,5 +588,4 @@ class Game {
 // 메서드 묶음 (그래픽·저장·컷신·이동·퀘스트 진행): 파일별로 나눠 두고 여기서 Game 에 붙임
 Object.assign(Game.prototype, GameGfx, GameSave, GameStory, GameTravel, GameProgress);
 
-boot(Game);
-export { QUESTS };
+export { Game, QUESTS };

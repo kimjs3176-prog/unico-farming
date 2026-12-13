@@ -8,17 +8,18 @@ import { modelQuery } from '../src/game/fetch_gz.js';
 import { swAllowed, Pwa, playBusy, UPDATE_TOAST, APPLY_WAIT_MS, mountSettingsRow, hookSettings, otherTabs } from '../src/game/sw_register.js';
 
 const VERS = { 'q_nature.glb': 'aaaaaaaaaa', 'unico_biped.bin': 'bbbbbbbbbb' };
-/** vite 번들 흉내: 입구 + three + 낚시(동적) */
+/** vite 번들 흉내: 입구 + three + 3D 입장(동적) + 낚시(입장 후 동적) */
 const BUNDLE = {
-  'assets/main-1.js': { type: 'chunk', isEntry: true, name: 'main', facadeModuleId: '/x/index.html', fileName: 'assets/main-1.js', imports: ['assets/three-1.js'], dynamicImports: ['assets/fishing-1.js'], viteMetadata: { importedCss: new Set(['assets/main-1.css']) } },
+  'assets/main-1.js': { type: 'chunk', isEntry: true, name: 'main', facadeModuleId: '/x/index.html', fileName: 'assets/main-1.js', imports: ['assets/three-1.js'], dynamicImports: ['assets/play-1.js'], viteMetadata: { importedCss: new Set(['assets/main-1.css']) } },
   'assets/three-1.js': { type: 'chunk', fileName: 'assets/three-1.js', imports: [], dynamicImports: [] },
+  'assets/play-1.js': { type: 'chunk', fileName: 'assets/play-1.js', imports: ['assets/three-1.js', 'assets/main-1.js'], dynamicImports: ['assets/fishing-1.js'] },
   'assets/fishing-1.js': { type: 'chunk', fileName: 'assets/fishing-1.js', imports: ['assets/three-1.js'], dynamicImports: [] },
   'assets/model-preload-1.js': { type: 'asset', fileName: 'assets/model-preload-1.js' },
 };
 
 test('sw 목록: 청크·CSS·미리 받기 + 모델은 fetch_gz 가 쓰는 주소 그대로, 아이템 아이콘 판은 없음', () => {
   const L = swLists(BUNDLE, VERS, '/');
-  for (const f of ['/', '/index.html', '/manifest.webmanifest', '/font-css.js', '/assets/main-1.js', '/assets/main-1.css', '/assets/three-1.js', '/assets/fishing-1.js', '/assets/model-preload-1.js']) assert.ok(L.core.includes(f), f);
+  for (const f of ['/', '/index.html', '/manifest.webmanifest', '/font-css.js', '/assets/main-1.js', '/assets/main-1.css', '/assets/three-1.js', '/assets/play-1.js', '/assets/fishing-1.js', '/assets/model-preload-1.js']) assert.ok(L.core.includes(f), f);
   // fetch_gz.js: `${url}.gz${modelQuery(url)}` / `${url}${modelQuery(url)}`
   assert.ok(L.modelsGz.includes(`/models/q_nature.glb.gz${modelQuery('/models/q_nature.glb', VERS)}`));
   assert.ok(L.modelsRaw.includes(`/models/unico_biped.bin${modelQuery('/models/unico_biped.bin', VERS)}`));

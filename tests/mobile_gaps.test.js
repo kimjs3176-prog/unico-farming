@@ -157,15 +157,19 @@ test('Game 믹스인: 메서드는 한 파일에만 있고, this.메서드() 호
   }
   for (const [n, f] of calls) assert.ok(defs.has(n), `${f}: this.${n}() 가 Game 에 없음`);
   for (const n of ['save', 'restore', 'introCutscene', 'teleport', 'onEvent', 'applyQuality', 'warmDeferred', 'loop', 'shown']) assert.ok(defs.has(n), n);
-  // boot.js 는 Game 을 받아서 만듦 (main.js 를 import 하지 않음: 순환 없음)
+  // 제목 화면은 부팅 뒤 버튼을 눌렀을 때만 Game을 가져온다.
   const boot = read('src/boot.js');
-  assert.match(boot, /export async function boot\(Game\)/);
+  assert.match(boot, /export async function boot\(loadGame\)/);
   assert.ok(!/from '\.\/main\.js'/.test(boot));
-  assert.match(main, /\nboot\(Game\);\nexport \{ QUESTS \};\n$/);
+  const entry = read('src/start.js');
+  assert.match(read('index.html'), /src="\/src\/start\.js"/);
+  assert.match(entry, /boot\(\(\) => import\('\.\/main\.js'\)\)/);
+  assert.match(main, /export \{ Game, QUESTS \};\n$/);
+  assert.doesNotMatch(main, /\bboot\(Game\)/);
 });
 
 // ---------------------------------------------------------------- 루프 오류 복구 (한 시스템의 오류가 게임을 영영 멈추지 않게)
-/** main.js 의 Game 메서드 하나를 꺼내 함수로 (Game 은 import 하면 부팅이 돌아 직접 못 씀) */
+/** main.js 의 Game 메서드 하나를 꺼내 함수로 (부팅과 3D 의존성 없이 시험) */
 function method(name, deps = {}) {
   const main = read('src/main.js');
   const at = main.indexOf(`\n  ${name}(`);
@@ -261,10 +265,11 @@ test('부팅 오류 코드: 망 끊김 E-NET · WebGL E-GL · 입장 중 E-START
 
 test('부팅: WebGL2 확인이 모델 받기보다 먼저, 받기·입장 실패는 안내 카드로, 입장 실패면 다시 누를 수 있게', () => {
   const boot = read('src/boot.js');
-  const body = boot.slice(boot.indexOf('export async function boot(Game)'));
+  const body = boot.slice(boot.indexOf('export async function boot(loadGame)'));
   assert.ok(body.indexOf('probeWebGL2()') < body.indexOf('assets.loadAll('), '3MB 를 받기 전에 확인');
   assert.match(body, /catch \(e\) \{\n\s+fail\(bootCode\(e, 'load'\), e\);\n\s+return;/);
   assert.match(body, /catch \(e\) \{[^}]*started = false;\n\s+btn\.disabled = false;\n\s+fail\(bootCode\(e, 'start'\), e\);/);
+  assert.ok(body.indexOf('audio.unlock()') < body.indexOf('loadGame()'), 'iOS 소리 잠금 해제는 지연 로드보다 먼저');
   assert.match(body, /onFetchRetry\(/, "느린 망: '연결이 느려요…' 문구");
   assert.match(boot, /btn\.onclick = \(\) => location\.reload\(\)/, '다시 시도는 새로고침 (반쯤 만든 게임을 다시 쓰지 않음)');
   assert.doesNotMatch(boot, /pixel\.html/, 'WebGL2 가 없어도 다시 시도·그래도 3D (다른 판으로 보내지 않음)');
