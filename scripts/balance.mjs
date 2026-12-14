@@ -10,6 +10,7 @@
 import { CROPS, PRODUCTS, FEED_PRICE } from '../src/game/sim/crops.js';
 import { ITEMS, RICE_GRADE_MULT } from '../src/game/sim/items.js';
 import { RICE_STAGES } from '../src/game/sim/rice.js';
+import { Economy } from '../src/game/sim/economy.js';
 import { LEVELS, QUESTS } from '../src/game/sim/quests.js';
 import { BUILDINGS, tierPrice, tierLevel } from '../src/game/sim/town.js';
 import { HOME_LEVELS, WALLPAPERS, FLOORS, FURNITURE } from '../src/game/sim/home.js';
@@ -52,7 +53,11 @@ export function balanceRows() {
   return rows;
 }
 
-/** 해금 단계마다 그때 고를 수 있는 작물 중 1·2위 비교 → 지배 전략 의심 목록 */
+/**
+ * 해금 단계마다 그때 고를 수 있는 작물 중 1·2위 비교 → 지배 전략 의심 목록
+ * 작물(밭)만 본다. 쌀은 논(별도 시설·칸 수·품질 관리 난이도가 다름)이라 여기서 합치지 않고
+ * riceDominance()로 따로 본다. 목장·꿀은 단위(마리/벌통)와 주기가 달라 아직 포함하지 않음 (TODO: 기획 결정 필요).
+ */
 export function dominanceByTier(rows = balanceRows()) {
   const crops = rows.filter((r) => r.kind === 'crop');
   const tiers = [...new Set(crops.map((r) => r.lv))].sort((a, b) => a - b);
@@ -61,6 +66,19 @@ export function dominanceByTier(rows = balanceRows()) {
     const ratio = avail.length > 1 ? avail[0].perMin / avail[1].perMin : 1;
     return { lv, top: avail[0], second: avail[1] || null, ratio, dominant: ratio > DOMINANT };
   });
+}
+
+/**
+ * 쌀 ★5와 최고 작물의 분당 수익 비교. 논 1칸 기준이며, ★5는 품질 90 이상(숙련 관리)이 필요하고
+ * 논 칸 수는 밭 18칸과 달라 직접 비교는 참고치다. 그럼에도 1.6 임계를 넘으면 경고를 남겨 경제 담당이
+ * 수치 조정 여부를 결정하게 한다. 현 수치: 쌀 ★5 141.4/분, 딸기 87.2/분, 비율 1.62배로 지배 의심.
+ */
+export function riceDominance(rows = balanceRows()) {
+  const bestCrop = [...rows.filter((r) => r.kind === 'crop')].sort((a, b) => b.perMin - a.perMin)[0];
+  const rice5 = rows.find((r) => r.id === 'rice_5');
+  if (!bestCrop || !rice5) return null;
+  const ratio = rice5.perMin / bestCrop.perMin;
+  return { rice: rice5, bestCrop, ratio, dominant: ratio > DOMINANT };
 }
 
 /** 문서 칸별 마크다운 (열쇠 = <!-- gen:balance-열쇠 --> 표시 이름) */
@@ -77,6 +95,10 @@ export function balanceBlocks() {
     : `✅ 해금 단계마다 1위가 2위의 ${DOMINANT}배 이하`);
   const rice = ['| 논 | 주기(초) | 이익 | 분당 수익 |', '|---|---|---|---|'];
   for (const r of rows.filter((x) => x.kind === 'rice')) rice.push(`| ${r.source.replace('논 ', '')} | ${r.cycle_s} | ${r.profit} | ${r1(r.perMin)} |`);
+  const rd = riceDominance(rows);
+  if (rd) rice.push('', rd.dominant
+    ? `⚠️ 쌀 ★5 지배 의심: 쌀 ★5 ${r1(rd.rice.perMin)}/분은 최고 작물 ${CROPS[rd.bestCrop.id].name} ${r1(rd.bestCrop.perMin)}/분의 ${rd.ratio.toFixed(2)}배 (논 1칸 기준, 품질 90 이상 필요 — 직접 비교는 참고치)`
+    : `✅ 쌀 ★5 ${r1(rd.rice.perMin)}/분은 최고 작물 ${CROPS[rd.bestCrop.id].name} ${r1(rd.bestCrop.perMin)}/분의 ${rd.ratio.toFixed(2)}배`);
   const ranch = ['| 생산물 | 판매(기준) | 주기(초) | 사료 | 이익 | 분당 수익 |', '|---|---|---|---|---|---|'];
   for (const r of rows.filter((x) => x.kind === 'ranch')) ranch.push(`| ${r.source} | ${PRODUCTS[r.id].basePrice} | ${r.cycle_s} | ${r.feed} | ${r.profit} | ${r1(r.perMin)} |`);
   const book = ['| 도감 탭 | 종 수 | 완성 보상 | 이정표 |', '|---|---|---|---|'];
@@ -113,10 +135,16 @@ console.table(rows.map(({ source, unlock, regrow, cycle_s, profit, perMin }) => 
 const crops = rows.filter((r) => r.kind === 'crop');
 const sorted = [...crops].sort((a, b) => b.perMin - a.perMin);
 for (const d of dominanceByTier(rows)) console.log(`Lv${d.lv}: 1위 ${d.top.source} ${d.top.perMin.toFixed(1)}/분${d.second ? `, 2위 대비 ${d.ratio.toFixed(2)}배` : ''} ${d.dominant ? '⚠️ 지배 전략 의심' : '✅'}`);
+const rd = riceDominance(rows);
+if (rd) console.log(`쌀 ★5: ${rd.rice.perMin.toFixed(1)}/분, 최고 작물 ${CROPS[rd.bestCrop.id].name} ${rd.bestCrop.perMin.toFixed(1)}/분의 ${rd.ratio.toFixed(2)}배 ${rd.dominant ? '⚠️ 지배 전략 의심 (논 1칸 기준·품질 90 이상 필요 — 직접 비교는 참고치)' : '✅'}`);
 
-// 차익 루프: 판매가가 구매가보다 높은 아이템을 상점이 파는지
-const loops = Object.entries(ITEMS).filter(([, it]) => it.cat === 'seed' && it.price > 0 && it.price * 0.5 >= it.price); // 값 0 (축제 엽전) 은 상점이 팔지 않음
-console.log(`차익 루프: ${loops.length ? loops.map(([k]) => k).join(', ') + ' ⚠️' : '없음 ✅ (씨앗 되팔기 50%)'}`);
+// 차익 루프: 상점에서 산 아이템을 바로 되팔아 차익이 나는지. 실제 판매가는 Economy.sellPrice로 계산한다.
+// 이전 코드는 it.price * 0.5 >= it.price 로, 가격>0이면 절대 참이 될 수 없는 항등 거짓 조건이었다.
+// 씨앗 되팔기는 50%라 루프가 안 되지만, 판매 로직이 바뀌면 이 검사가 잡아낸다.
+// 씨앗 외 ITEMS는 상점 구매 목록이 sim에 없어 이 검사에 안 들어감 — 상점 목록이 sim으로 오면 여기에 추가할 것 (TODO).
+const eco = new Economy();
+const loops = Object.entries(ITEMS).filter(([k, it]) => it.cat === 'seed' && it.price > 0 && eco.sellPrice(k) >= it.price);
+console.log(`차익 루프: ${loops.length ? loops.map(([k]) => k).join(', ') + ' ⚠️' : '없음 ✅ (씨앗 되팔기 50% — Economy.sellPrice 기준)'}`);
 
 // 진행 속도: 밭 18칸을 당근으로 채웠을 때 레벨 구간별 도달 시간(퀘스트 XP 제외, 수익 기준 참고치)
 const best = sorted[sorted.length - 1];
