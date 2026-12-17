@@ -60,3 +60,17 @@ test('폰 터치 대상 44px: 창 닫기 ✕·목록 단추·장터/도감 탭·
   assert.equal(value(PHONE, '.hud-top .calendar', 'min-height'), '44px');
   assert.equal(value(PHONE, '.objective::before', 'inset'), '-7px -2px', '칩(약 30px) + 위아래 7px = 44px');
 });
+
+// 작은 글자 기준 (scripts/a11y-check.mjs: PC 12px 미만은 권장 지적)
+const PC_MIN_FONT = '12px';
+test('퀘스트 "지금 할 일" 갈래 뱃지는 PC 작은 글자 기준(12px) 이상', () => {
+  assert.equal(value(DESK, '.qfocus-badge', 'font-size'), PC_MIN_FONT);
+});
+
+test('환경설정 밀대·고르기 줄은 이름이 한 줄 (밀대가 줄어듦), 켜고 끄기 줄은 긴 설명이 꺾일 수 있음', () => {
+  for (const env of [PHONE, DESK]) {
+    assert.equal(value(env, '.gfx-row:not(.check):not(.snd-row)', 'white-space'), 'nowrap');
+    assert.equal(value(env, '.gfx-row input[type=range]', 'min-width'), '0', '밀대가 줄어들어야 이름이 안 꺾임');
+    assert.equal(value(env, '.gfx-row.check', 'white-space'), undefined);
+  }
+});

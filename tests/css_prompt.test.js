@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RULES, mediaMatches, value, read, PHONE, LAND, DESK } from './lib/css_env.js';
 import { PromptUI, promptKey } from '../src/ui/prompt.js';
+// 작은 글자 기준 (scripts/a11y-check.mjs: 폰 11px·PC 12px 미만은 권장 지적)
+const PHONE_MIN_FONT = '11px';
 
 test('세로 폰: ☰ 를 펼치면 안내 말풍선·자동 칩이 두 줄 막대 위로, 올라간 E 버튼을 비킴', () => {
   assert.match(value(PHONE, '#ui.bar-open > .prompt', 'bottom'), /^calc\(124px/);
@@ -105,7 +107,7 @@ test('터치 E 버튼 CSS: 흐림·동사 알약은 터치에서만, 움직임�
     assert.match(value(env, '.touch-btn[data-mode="idle"]', 'box-shadow'), /0 0 0 3px/, '흰 테두리로 모양 유지');
     assert.match(value(env, '.touch-btn[data-mode="idle"]', 'filter'), /grayscale/);
     assert.equal(value(env, '.touch-btn .tb-verb', 'white-space'), 'nowrap');
-    assert.equal(value(env, '.touch-btn .tb-verb', 'font-size'), '10px');
+    assert.equal(value(env, '.touch-btn .tb-verb', 'font-size'), PHONE_MIN_FONT, '폰 작은 글자 기준(11px) 이상');
     assert.equal(value(env, '.touch-btn .tb-ico', 'font-size'), '22px', '58px 폰 버튼은 22px');
     assert.equal(value(env, '.touch-btn', 'display'), 'block', '기존 표시 규칙 그대로');
   }
