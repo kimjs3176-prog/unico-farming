@@ -96,3 +96,43 @@ test('폰 메뉴 기본 쪽 버튼은 펼친 상태면 바로 통 튀김, 접혀
   ui.announceReveal('quest'); // 펼친 기본 쪽
   assert.equal(quest.classList.contains('bounce'), true);
 });
+
+import { BAR_PAGE_MAX } from '../src/ui/actionbar.js';
+
+// 새 농장 초반: 첫 페이지엔 '도움말·더보기' 뿐이고 소리·찰칵·전체 화면은 더보기 안 — 버튼이 한 페이지에 다 들어가면 한 페이지로 (12-17 UI 검토)
+function pagesRig(nVisible) {
+  const ui = {
+    ...ActionbarUI,
+    root: { classList: classes() },
+    bar: { classList: classes(), querySelectorAll: () => ({ length: nVisible }) },
+    barToggle: { classList: classes(), setAttribute() {} },
+    barMore: { classList: classes(), focus() {} },
+    _isMobileBar: () => true,
+    _pendingBounce: [],
+  };
+  return ui;
+}
+
+test('폰 메뉴: 보이는 버튼이 8개 이하면 더보기 없이 한 페이지, 넘으면 두 페이지', () => {
+  const few = pagesRig(5);
+  few.setBarOpen(true); few.setBarPage(true);
+  few._syncBarPages();
+  assert.equal(few.bar.classList.contains('one-page'), true);
+  assert.equal(few.bar.classList.contains('more-page'), false, '더보기에 있었으면 기본으로 돌아옴');
+  const many = pagesRig(BAR_PAGE_MAX + 1);
+  many._syncBarPages();
+  assert.equal(many.bar.classList.contains('one-page'), false);
+});
+
+test('한 페이지 메뉴에서는 더보기 쪽 버튼도 바로 보여 새로 열리면 곧바로 통 튀김 (⋯ 점 없음)', () => {
+  globalThis.getComputedStyle ??= () => ({ display: 'block' });
+  const ui = pagesRig(4);
+  const emote = { classList: classes(), hidden: true, addEventListener() {} };
+  emote.classList.add('ab-secondary');
+  Object.assign(ui, { hudBtns: { emote }, game: { audio: { play() {} } }, coach() {} });
+  ui._syncBarPages();
+  ui.setBarOpen(true);
+  ui.announceReveal('emote');
+  assert.equal(emote.classList.contains('bounce'), true);
+  assert.equal(ui.barMore.classList.contains('dot'), false);
+});

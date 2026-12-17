@@ -47,9 +47,9 @@ test('전체 화면 단추: 켜져도 오토플레이의 켜짐 표시(on: 강�
   assert.match(blk, /창 모드/, '켜지면 이름만 바뀜');
 });
 
-test('☰ 메뉴: 환경설정·도움말 칸, 빨간 점은 새 버튼·받을 보상(hasClaimable)', () => {
+test('☰ 메뉴: 도움말 칸(설정은 ⚙ 하나), 빨간 점은 새 버튼·받을 보상(hasClaimable)', () => {
   const src = read('src/ui/actionbar.js').toString();
-  assert.match(src, /secondary\(mk\('gear', '설정', \(\) => this\.openSettings\(\)\)\)\.classList\.add\('mob-only'\)/);
+  assert.doesNotMatch(src, /mk\('gear', '설정'/, '설정은 폰에서도 미니맵 아래 ⚙ 가 늘 보여 ☰ 메뉴에 겹쳐 두지 않음 (12-17)');
   assert.match(src, /mk\('help', '도움말', \(\) => this\.openHelp\(\)\)\.classList\.add\('mob-only'\)/);
   assert.match(src, /this\.hasClaimable\?\.\(\)/);
   // 환경설정 창에도 도움말 줄, 진동은 기기에 있을 때만

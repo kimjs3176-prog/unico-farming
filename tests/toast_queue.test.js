@@ -198,7 +198,7 @@ test('toast.css: 3.2초 고정 애니메이션이 없고, 들어오기 0.22초·
   assert.ok(!RULES.some((r) => r.decls.some(([p, v]) => p === 'animation' && /3\.2s/.test(v))));
 });
 
-test('알림 자리: 데스크톱·가로 폰은 오른쪽 미니맵 아래(캐릭터를 가리지 않음), 세로 폰은 목표 칩 아래 가운데, 장마다 같은 폭', async () => {
+test('알림 자리: 데스크톱·가로 폰은 오른쪽 미니맵 아래(캐릭터를 가리지 않음), 세로 폰은 목표 칩 아래 미니맵 왼쪽 빈 곳 가운데, 장마다 같은 폭', async () => {
   const { value, PHONE, LAND, DESK } = await import('./lib/css_env.js');
   assert.match(value(DESK, '.toasts', 'top'), /\+ 176px\)$/);
   assert.match(value(DESK, '.toasts', 'right'), /12px/);
@@ -208,7 +208,8 @@ test('알림 자리: 데스크톱·가로 폰은 오른쪽 미니맵 아래(캐�
   assert.match(value(LAND, '.toasts', 'top'), /^max\(/, '팁 카드가 떠 있으면 그 아래로');
   assert.match(value(LAND, '.toasts', 'max-height'), /40d?vh/);
   assert.equal(value(PHONE, '.toasts', 'align-items'), 'center');
-  assert.equal(value(PHONE, '.toasts', 'left'), '50%');
+  assert.match(value(PHONE, '.toasts', 'left'), /- 94px/, '미니맵(86px)+여백을 뺀 곳의 가운데 — 긴 알림이 미니맵·⚙ 를 가리지 않게 (12-17)');
+  assert.match(value(PHONE, '.toast', 'max-width'), /- 106px/, '폭도 미니맵 왼쪽 안에');
   for (const env of [DESK, PHONE, LAND]) {
     assert.match(value(env, '.toast', 'min-width'), /^min\(/, '같은 폭');
     assert.equal(value(env, '.toast', 'text-align'), 'left');

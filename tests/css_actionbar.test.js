@@ -43,3 +43,20 @@ test('휴대폰 ☰ NEW 딱지: 기본 규칙 다음에 안쪽 모서리 (top 1p
   }
   assert.equal(value(DESK, '.actionbar button.is-new::after', 'top'), '-5px');
 });
+
+test('폰 메뉴 한 페이지(.one-page): 더보기·기본 메뉴 단추는 숨기고 더보기 쪽 버튼도 보임, [hidden] 은 계속 숨김', () => {
+  for (const env of [PHONE, LAND]) {
+    for (const b of ['ab-more', 'ab-back']) assert.equal(value(env, `.actionbar.one-page button.${b}`, 'display'), 'none');
+    assert.equal(value(env, '.actionbar.one-page button.ab-secondary:not([hidden])', 'display'), 'flex');
+  }
+});
+
+test('폰 터치 대상 44px: 창 닫기 ✕·목록 단추·장터/도감 탭·설정 슬라이더·달력, 목표 칩은 누르는 자리를 넓힘', () => {
+  assert.equal(value(PHONE, '.panel h2 .close', 'width'), '44px');
+  for (const sel of ['.panel .row button', '.panel .rows .row > button', '.mk-tabs button', '.book-tabs button', '.gfx-row input[type=range]', '.gfx-row select']) {
+    assert.equal(value(PHONE, sel, 'min-height'), '44px', sel);
+  }
+  assert.equal(value(PHONE, '.panel .row button', 'min-width'), '44px', '‘1개’ 같은 좁은 단추도 폭 44px');
+  assert.equal(value(PHONE, '.hud-top .calendar', 'min-height'), '44px');
+  assert.equal(value(PHONE, '.objective::before', 'inset'), '-7px -2px', '칩(약 30px) + 위아래 7px = 44px');
+});

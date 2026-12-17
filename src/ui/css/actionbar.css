@@ -70,6 +70,9 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .actionbar.more-page button.ab-back { display: flex; }
   .actionbar:not(.more-page) button.ab-secondary,
   .actionbar.more-page button:not(.ab-secondary, .ab-back) { display: none; }
+  /* 버튼이 한 페이지에 다 들어가면(actionbar.js BAR_PAGE_MAX) 더보기 없이 모두 보임 — [hidden] 은 그대로 숨김 */
+  .actionbar.one-page button.ab-more, .actionbar.one-page button.ab-back { display: none; }
+  .actionbar.one-page button.ab-secondary:not([hidden]) { display: flex; }
 }
 /* 오프라인: 접속 줄·입력칸을 숨김 (말할 상대가 없음). T 로 입력칸에 들어가면 다시 보이고, 혼잣말 기록은 남음 */
 #ui.net-off > .chat > .online { display: none; }

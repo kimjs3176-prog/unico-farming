@@ -21,3 +21,4 @@
 @media (max-width: 600px) { .help-row { flex-wrap: wrap; } .help-row .ds { flex-basis: 100%; padding-left: 30px; } }
 /* 환경설정 밀대: 손가락으로 잡기 쉬운 높이 (WCAG 2.2 SC 2.5.8) */
 .gfx-row input[type=range] { min-height: 30px; }
+@media (max-width: 600px), (pointer: coarse) { .gfx-row input[type=range] { min-height: 44px; } } /* 폰·터치: 44px (SC 2.5.5, 12-17) */

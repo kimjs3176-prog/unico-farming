@@ -300,11 +300,9 @@ export class RideView {
     // 내리기: E (터치는 화면의 🚪 내리기 버튼 — 운전 중엔 E 버튼이 숨음)
     if (input.justPressed('KeyE')) { this.dismount(); return null; }
     g.ui.updateDrivePad?.(v, this.plowDown);
-    const how = touchUI() ? '🚪 버튼으로 내리기' : 'E 내리기';
-    if (ride.pedal) return { label: `${ride.icon} ${v.braking ? '제동 중' : v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위'} · ${touchUI() ? '🔔 따르릉' : 'Space 따르릉'} · ${how}`, key: 'driving' };
-    if (!ride.plow) return { label: `${ride.icon} ${ride.name} 운전 중 · ${how}`, key: 'driving' };
-    const F = this.field;
-    return { label: `🚜 쟁기 ${this.plowDown ? '내림 🟢' : '올림 ⚪'} · 갈린 밭 ${F.plowedCount}/${F.open} · ${touchUI() ? '🪓 버튼 전환' : 'SPACE 전환'} · ${how}`, key: 'driving' };
+    // 터치: 화면 버튼(🪓 쟁기·🔔 따르릉·🚪 내리기)에 이름이 있으니 상태만 짧게 (폰에서 한 줄에 들어가게)
+    const touch = touchUI(), F = this.field;
+    return { label: rideStatus({ ride, v, touch, plowDown: this.plowDown, plowed: F.plowedCount, open: F.open }), key: 'driving' };
   }
 
   /** 트랙터 쟁기: 내린 채 밭을 지나면 한 칸씩 갈림 (칸마다 코인 조금, 한 바퀴 다 갈면 보너스) */
@@ -339,4 +337,15 @@ export class RideView {
     }
     return !!rock; // 바위에 막힘 → 제자리로
   }
+}
+
+/** 운전 중 아래 안내 줄 (터치는 화면 버튼에 이름이 있어 상태만, 키보드는 키 안내까지) */
+export function rideStatus({ ride, v, touch, plowDown = false, plowed = 0, open = 0 }) {
+  if (ride.pedal) {
+    const st = v.braking ? '제동 중' : v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위';
+    return touch ? `${ride.icon} ${st}` : `${ride.icon} ${st} · Space 따르릉 · E 내리기`;
+  }
+  if (!ride.plow) return touch ? `${ride.icon} ${ride.name} 운전 중` : `${ride.icon} ${ride.name} 운전 중 · E 내리기`;
+  const base = `🚜 쟁기 ${plowDown ? '내림 🟢' : '올림 ⚪'} · 갈린 밭 ${plowed}/${open}`;
+  return touch ? base : `${base} · SPACE 전환 · E 내리기`;
 }

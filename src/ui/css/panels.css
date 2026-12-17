@@ -140,3 +140,12 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .result-panel .row { font-size: 16px; line-height: 1.45; }
 .result-panel .row.reward { justify-content: center; font-family: var(--display); font-size: 22px; background: #fff3c4 !important; border: 2px solid #f1cf6b; color: var(--brown); }
 .result-panel .result-ok, .at-panel .result-ok { display: block; margin: 14px auto 2px; min-width: min(220px, 70%); min-height: 44px; font-size: 17px; }
+
+/* 폰·터치: 자주 누르는 단추는 44px 이상 (WCAG SC 2.5.5, 12-17 UI 검토) — 창 닫기 ✕, 목록 줄의 단추(추적·사기·Lv), 장터·도감 탭, 설정 슬라이더·고르기 */
+@media (max-width: 600px), (pointer: coarse) {
+  .panel h2 .close { width: 44px; height: 44px; }
+  .panel .row button, .panel .rows .row > button { min-height: 44px; min-width: 44px; }
+  .mk-tabs button, .book-tabs button { min-height: 44px; }
+  .gfx-row input[type=range], .gfx-row select { min-height: 44px; }
+  .hud-top .calendar { min-height: 44px; }
+}

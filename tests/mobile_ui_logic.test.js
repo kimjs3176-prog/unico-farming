@@ -62,3 +62,25 @@ test('스크린샷 공유 시트는 iPhone·iPad 만 (iPadOS 의 Macintosh 표�
   assert.equal(isIOS(nav('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36')), false);
   assert.equal(isIOS(null), false);
 });
+
+// 폰 운전 화면 아래 안내 줄: 화면 버튼(🪓·🔔·🚪)에 이름이 있으니 상태만 짧게 — 두 줄로 꺾이던 것 (12-17 UI 검토)
+import { rideStatus } from '../src/game/view/ride_view.js';
+/** 폰 한 줄에 들어가는 안내 줄 길이 (글자 수, 13px 글씨 · 약 330px 폭) */
+const DRIVE_LINE_MAX = 26;
+
+test('터치 운전 안내 줄은 한 줄 길이 안쪽이고 키 안내(E·Space)·버튼 안내를 빼며, 키보드는 키 안내를 남김', () => {
+  const tractor = { icon: '🚜', name: '트랙터', plow: true }, bike = { icon: '🚲', name: '자전거', pedal: true }, cart = { icon: '🛻', name: '농장 카트' };
+  const v = { speed: 0, braking: false, pushing: false };
+  const cases = [
+    rideStatus({ ride: tractor, v, touch: true, plowDown: true, plowed: 12, open: 56 }),
+    rideStatus({ ride: bike, v: { ...v, pushing: true }, touch: true }),
+    rideStatus({ ride: cart, v, touch: true }),
+  ];
+  for (const s of cases) {
+    assert.ok([...s].length <= DRIVE_LINE_MAX, `${[...s].length}자: ${s}`);
+    assert.doesNotMatch(s, /내리기|전환|따르릉|E |Space/i, s);
+  }
+  assert.equal(cases[0], '🚜 쟁기 내림 🟢 · 갈린 밭 12/56');
+  assert.match(rideStatus({ ride: tractor, v, touch: false, plowDown: false, plowed: 0, open: 56 }), /SPACE 전환 · E 내리기$/);
+  assert.match(rideStatus({ ride: bike, v, touch: false }), /Space 따르릉 · E 내리기$/);
+});

@@ -25,6 +25,9 @@ export function toggleFullscreen(doc = document) {
 }
 
 /** 행동 막대 메서드 (UI.prototype 에 합쳐짐) */
+/** 세로 폰 메뉴 한 페이지에 들어가는 버튼 수 (4칸 × 2줄, css/actionbar.css 와 같음) */
+export const BAR_PAGE_MAX = 8;
+
 export const ActionbarUI = {
   /** 행동 막대 → ☰ 버튼 만들기 */
   buildActionbar() {
@@ -70,8 +73,7 @@ export const ActionbarUI = {
     secondary(mk('camera', '찰칵', () => this.snapshot()));
     this.autoBtn = mk('auto', '자동', () => game.autoplay.toggle(), 'auto');
     this.autoBtn.title = '오토플레이 (P)';
-    // ☰ 메뉴(휴대폰)에만: 환경설정·도움말 (넓은 화면은 오른쪽 위 버튼)
-    secondary(mk('gear', '설정', () => this.openSettings())).classList.add('mob-only');
+    // ☰ 메뉴(휴대폰)에만: 도움말 (넓은 화면은 오른쪽 위 버튼). 환경설정은 폰에서도 미니맵 아래 ⚙ 가 늘 보여 메뉴에 두지 않음 (12-17)
     mk('help', '도움말', () => this.openHelp()).classList.add('mob-only');
     if (canFullscreen()) {
       this.fsBtn = secondary(mk('fullscreen', '전체 화면', () => toggleFullscreen()));
@@ -231,10 +233,23 @@ export const ActionbarUI = {
     return !!this.barToggle && getComputedStyle(this.barToggle).display !== 'none';
   },
 
+  /** 폰 메뉴: 보이는 버튼이 한 페이지(BAR_PAGE_MAX)에 다 들어가면 더보기 없이 한 페이지로 (새 농장 초반에 첫 페이지가 거의 비던 것, 12-17) */
+  _syncBarPages() {
+    const n = this.bar.querySelectorAll('button:not([hidden], .ab-more, .ab-back)').length;
+    const one = n <= BAR_PAGE_MAX;
+    if (one === this._abOne) return;
+    this._abOne = one;
+    this.bar.classList.toggle('one-page', one);
+    if (one && this.bar.classList.contains('more-page')) this.setBarPage(false);
+    else if (one && this.root.classList.contains('bar-open')) this.playPendingReveals();
+    this._syncDot();
+  },
+
   /** 새 버튼 b 가 지금 보이는지: 폰은 막대가 펼쳐져 있고, 더보기 버튼(ab-secondary)은 더보기 쪽, 나머지는 기본 쪽일 때 (12-12) */
   _revealVisible(b) {
     if (!this._isMobileBar()) return true;
     if (!this.root.classList.contains('bar-open')) return false;
+    if (this.bar.classList.contains('one-page')) return true;
     return b.classList.contains('ab-secondary') === this.bar.classList.contains('more-page');
   },
 
@@ -243,7 +258,7 @@ export const ActionbarUI = {
     const open = this.root.classList.contains('bar-open');
     const pending = this._pendingBounce || [];
     this.barToggle?.classList.toggle('dot', !open && (pending.length > 0 || !!this.hasClaimable?.()));
-    const moreNew = open && !this.bar.classList.contains('more-page') && pending.some((b) => b.classList.contains('ab-secondary'));
+    const moreNew = open && !this.bar.classList.contains('more-page') && !this.bar.classList.contains('one-page') && pending.some((b) => b.classList.contains('ab-secondary'));
     this.barMore?.classList?.toggle('dot', moreNew);
   },
 
@@ -279,6 +294,7 @@ export const ActionbarUI = {
       // 넓은 화면: 버튼이 3개 미만이면 나무 선반 대신 작은 둥근 아이콘 묶음 (빈 선반처럼 보이지 않게)
       const few = this.bar.querySelectorAll('button:not([hidden], .mob-only, .ab-more, .ab-back)').length < 3;
       if (few !== this._abFew) { this._abFew = few; this.bar.classList.toggle('few', few); }
+      this._syncBarPages();
       this.root.classList.toggle('net-off', !net); // 오프라인: 채팅·접속 줄 숨김
       this._syncDot();
     } catch { /* 공개 상태를 못 읽어도 게임은 계속 */ }

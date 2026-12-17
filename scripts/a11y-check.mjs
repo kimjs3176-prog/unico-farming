@@ -116,8 +116,17 @@ function measure({ touch }) {
   // 누를 수 있는 것
   for (const el of ui.querySelectorAll('button, [role=button], input, select, a, .clickable, .objective, .minimap')) {
     if (!visible(el) || !shown(el)) continue;
+    if (getComputedStyle(el).pointerEvents === 'none') continue; // 지금은 누를 수 없음 (컷신·대화 중 흐려진 HUD 등)
     const r = el.getBoundingClientRect();
-    const w = Math.round(r.width), h = Math.round(r.height);
+    // 보이는 크기보다 누르는 자리를 넓힌 투명 ::before/::after (inset 이 음수) 는 그만큼 더함
+    let ex = 0, ey = 0;
+    for (const pe of ['::before', '::after']) {
+      const ps = getComputedStyle(el, pe);
+      if (ps.content === 'none' || ps.position !== 'absolute' || ps.pointerEvents === 'none') continue; // 딱지(NEW 등)는 누르는 자리가 아님
+      const neg = (v) => Math.max(0, -(parseFloat(v) || 0));
+      ex = Math.max(ex, neg(ps.left) + neg(ps.right)); ey = Math.max(ey, neg(ps.top) + neg(ps.bottom));
+    }
+    const w = Math.round(r.width + ex), h = Math.round(r.height + ey);
     if (Math.min(w, h) < 44) out.targets.push({ text: label(el), w, h, level: Math.min(w, h) < 24 ? 'min' : 'rec', where: path(el) });
     if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') {
       const txt = (el.innerText || '').replace(/[\p{Extended_Pictographic}️‍\s✕×▲▼◀▶☰]/gu, '');
