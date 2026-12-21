@@ -13,6 +13,7 @@ import { unreadLetters } from '../letters.js';
 import { kstDay, STREAK_DAYS } from '../../game/sim/attendance.js';
 import { CROPS } from '../../game/sim/crops.js';
 import { ITEMS } from '../../game/sim/items.js';
+import { postcardsPanel } from './postcards.js';
 
 const BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
@@ -115,7 +116,7 @@ export const QuestsPanel = {
     ok.onclick = () => this.closePanel();
     p.append(ok);
   },
-  /** tab: 'story' | 'routes' | 'season' | 'town' (마을 카드를 펼친 이야기 탭). 없으면 이야기, 이야기가 비면 계절 도전 */
+  /** tab: 'story' | 'routes' | 'season' | 'postcards' | 'town' (마을 카드를 펼친 이야기 탭). 없으면 이야기, 이야기가 비면 계절 도전 */
   openQuests(tab) {
     const g = this.game;
     const p = this.openPanel('📜 퀘스트');
@@ -130,7 +131,7 @@ export const QuestsPanel = {
       const Q = g.quests;
       return !currentChapter(Q) && !QUESTS.some((x) => !Q.claimed[x.id] && (Q.isComplete(x) || QMETA[x.id].wait || QMETA[x.id].peers));
     };
-    let tabNow = tab === 'season' || (!tab && W && (storyEmpty() || (W.claimable > 0 && !QUESTS.some((x) => !g.quests.claimed[x.id] && g.quests.isComplete(x))))) ? 'season' : tab === 'routes' ? 'routes' : 'story';
+    let tabNow = tab === 'postcards' && g.explore?.postcards ? 'postcards' : tab === 'season' || (!tab && W && (storyEmpty() || (W.claimable > 0 && !QUESTS.some((x) => !g.quests.claimed[x.id] && g.quests.isComplete(x))))) ? 'season' : tab === 'routes' ? 'routes' : 'story';
     // 마을 별점 줄 (누르면 펼침)
     const town = h('button', 'tw-strip ghost');
     town.setAttribute('aria-expanded', 'false');
@@ -176,6 +177,7 @@ export const QuestsPanel = {
       return b;
     };
     tabs.append(tabBtn('story', '이야기'), tabBtn('routes', '활동별'), tabBtn('season', '계절 도전'));
+    if (g.explore?.postcards) tabs.append(tabBtn('postcards', '풍경 수집'));
     tabs.addEventListener('keydown', (e) => {
       const buttons = [...tabs.children], i = buttons.indexOf(e.target);
       if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -304,6 +306,11 @@ export const QuestsPanel = {
         if (b.dataset.tab === 'season') b.innerHTML = `계절 도전${wkn ? ` <i aria-label="받을 보상 ${wkn}개">${wkn}</i>` : ''}`;
       }
       if (tabNow === 'season') { renderSeason(); return; }
+      if (tabNow === 'postcards') {
+        tabBody.insertBefore(postcardsPanel(g), rec);
+        rec.style.display = 'none';
+        return;
+      }
       if (tabNow === 'routes') { renderRoutes(); return; }
       rec.style.display = '';
       const Q = g.quests, wrap = h('div', 'qrows');
