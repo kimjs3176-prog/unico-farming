@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FreeField, Vehicle, RIDE_SPECS, rideGrip, rockBlock } from '../sim/tractor.js';
+import { FreeField, Vehicle, RIDE_SPECS, rideGrip, rockBlock, resolvedWheelSpin } from '../sim/tractor.js';
 import { LAYOUT } from '../world.js';
 import { josa } from '../sim/josa.js';
 import { touchUI } from '../input.js';
@@ -7,6 +7,31 @@ import { heightAt, normalAt } from '../terrain.js';
 import { makeBike, makeCart } from './ride_models.js';
 
 const GRASS = new THREE.Color(0xb08a5a), PLOWED = new THREE.Color(0x6b4430);
+
+/** 밭 전용 로우폴리 흙고랑. 한 인스턴스에 세 줄, 텍스처 다운로드 없음. */
+export function makeFurrowGeometry(cell) {
+  const positions = [], colors = [];
+  const dark = new THREE.Color(0x65412a), light = new THREE.Color(0xb47d50);
+  const length = (cell - 0.24) / 2;
+  const triangle = (a, b, c, col) => {
+    positions.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) colors.push(col.r, col.g, col.b);
+  };
+  for (const center of [-0.28, 0, 0.28]) {
+    const x = center * cell, w = cell * 0.085;
+    const nearL = [x - w, 0, -length], farL = [x - w, 0, length];
+    const nearC = [x, 0.09, -length], farC = [x, 0.09, length];
+    const nearR = [x + w, 0, -length], farR = [x + w, 0, length];
+    triangle(nearL, farL, nearC, dark); triangle(nearC, farL, farC, dark);
+    triangle(nearC, farC, nearR, light); triangle(nearR, farC, farR, light);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** 쟁기로 한 칸 갈 때 코인, 밭 전체를 다 갈면 보너스 */
 export const PLOW_COIN = 2, PLOW_ALL_BONUS = 60;
 
@@ -66,6 +91,18 @@ export class RideView {
       this.cells.setColorAt(i, GRASS);
     }
     game.world.scene.add(this.cells);
+    this.furrows = new THREE.InstancedMesh(makeFurrowGeometry(F.cell),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), F.cols * F.rows);
+    this.furrows.receiveShadow = true;
+    this.furrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // 갈린 칸이 바뀌어도 고정된 밭 경계가 모두 포함되게 한다.
+    this.furrows.boundingSphere = new THREE.Sphere(new THREE.Vector3(
+      F.x0 + F.cols * F.cell / 2, 0.13, F.z0 + F.rows * F.cell / 2),
+    Math.hypot(F.cols * F.cell / 2, F.rows * F.cell / 2) + 0.2);
+    this._furrowMatrix = new THREE.Matrix4();
+    this.furrows.visible = false;
+    for (let i = 0; i < F.cols * F.rows; i++) this._setFurrow(i, null);
+    game.world.scene.add(this.furrows);
     for (const i of this.field.rocks) {
       const c = i % F.cols, r = Math.floor(i / F.cols);
       const rock = game.assets.clone('rock');
@@ -73,6 +110,14 @@ export class RideView {
       rock.scale.setScalar(0.9);
       game.world.scene.add(rock);
     }
+  }
+
+  _setFurrow(i, heading) {
+    const F = this.field, m = this._furrowMatrix;
+    if (heading === null) m.makeScale(0, 0, 0);
+    else m.makeRotationY(Math.abs(Math.sin(heading)) > Math.SQRT1_2 ? Math.PI / 2 : 0);
+    m.setPosition(F.x0 + (i % F.cols + 0.5) * F.cell, 0.034, F.z0 + (Math.floor(i / F.cols) + 0.5) * F.cell);
+    this.furrows.setMatrixAt(i, m);
   }
 
   /** 탈것 하나: 모델 + 주행 모델 + 세워 둔 동안의 충돌원 */
@@ -130,6 +175,7 @@ export class RideView {
     if (this.current) return;
     this.current = ride;
     this.runPlowed = 0;
+    this._rockHint = 0;
     this.plowDown = !!ride.plow; // 트랙터는 쟁기 내린 채 출발 (모바일은 스페이스가 없어 버튼으로 올림)
     g.followCam.yaw = ride.vehicle.heading + Math.PI; // 카메라를 탈것 뒤로
     g._lookHold = 0; // 지난 운전에서 남은 시점 멈춤 시간
@@ -203,7 +249,11 @@ export class RideView {
     if (this._regrowT > 2) { // 오래 전에 간 칸은 다시 풀밭으로
       this._regrowT = 0;
       const back = this.field.regrow(this.t);
-      if (back.length) { for (const i of back) this.cells.setColorAt(i, GRASS); this.cells.instanceColor.needsUpdate = true; }
+      if (back.length) {
+        for (const i of back) { this.cells.setColorAt(i, GRASS); this._setFurrow(i, null); }
+        this.cells.instanceColor.needsUpdate = this.furrows.instanceMatrix.needsUpdate = true;
+        this.furrows.visible = this.field.plowedCount > 0;
+      }
     }
     if (!this.current) {
       let best = null;
@@ -221,8 +271,9 @@ export class RideView {
   _drive(dt, input) {
     const g = this.game, ride = this.current, v = ride.vehicle, R = ride.spec.R;
     const ax = input.axis(false);
-    const prevX = v.x, prevZ = v.z;
+    const prevX = v.x, prevZ = v.z, prevSpin = v.wheelSpin;
     v.step(dt, -ax.y, ax.x);
+    const dx = v.x - prevX, dz = v.z - prevZ;
     // 언덕 오르막은 조금 느리게
     const slope = heightAt(v.x, v.z) - heightAt(prevX, prevZ);
     if (ride.pedal) { // 자전거: 오르막은 힘들고 내리막은 저절로 빨라짐 (경사 × 중력 절반)
@@ -265,7 +316,9 @@ export class RideView {
         if (Math.abs(v.speed) > 0.4) bump();
       }
     }
-    if (ride.plow && this._plow(input, v)) { v.x = prevX; v.z = prevZ; }
+    this._rockHint = Math.max(0, this._rockHint - dt);
+    if (ride.plow && this._plow(input, v)) { v.x = prevX; v.z = prevZ; this._rockHint = 0.8; }
+    v.wheelSpin = resolvedWheelSpin(prevSpin, v.wheelSpin, dx, dz, v.x - prevX, v.z - prevZ);
     this._sync(ride);
     // 좌석 위 유니코
     const S = ride.seat, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
@@ -302,18 +355,28 @@ export class RideView {
     g.ui.updateDrivePad?.(v, this.plowDown);
     // 터치: 화면 버튼(🪓 쟁기·🔔 따르릉·🚪 내리기)에 이름이 있으니 상태만 짧게 (폰에서 한 줄에 들어가게)
     const touch = touchUI(), F = this.field;
-    return { label: rideStatus({ ride, v, touch, plowDown: this.plowDown, plowed: F.plowedCount, open: F.open }), key: 'driving' };
+    return { label: rideStatus({ ride, v, touch, plowDown: this.plowDown, plowed: F.plowedCount, open: F.open, rock: this._rockHint > 0 }), key: 'driving' };
   }
 
   /** 트랙터 쟁기: 내린 채 밭을 지나면 한 칸씩 갈림 (칸마다 코인 조금, 한 바퀴 다 갈면 보너스) */
   _plow(input, v) {
     const g = this.game, F = this.field;
     if (input.justPressed('Space')) { this.plowDown = !this.plowDown; g.audio.play('click'); }
+    const rock = rockBlock(F, v); // 느리게 밀어도 막음 (앞키를 누른 채 조금씩 넘어가지 않게)
+    if (rock === 'hit') {
+      g.ui.toast('🪨 바위에 부딪혔어요! 돌아서 가요');
+      g.audio.play('bump');
+      g.juice?.shake(0.6);
+    }
+    if (rock) return true; // 거부된 이동은 밭갈이로도 세지 않음
     const px = v.x - Math.sin(v.heading) * 2.3, pz = v.z - Math.cos(v.heading) * 2.3; // 쟁기 = 트랙터 뒤 2.3m
     if (this.plowDown && Math.abs(v.speed) > 0.5) {
       const i = F.plowAt(px, pz, this.t);
       if (i >= 0) {
-        this.cells.setColorAt(i, PLOWED); this.cells.instanceColor.needsUpdate = true;
+        this.cells.setColorAt(i, PLOWED);
+        this._setFurrow(i, v.heading);
+        this.furrows.visible = true;
+        this.cells.instanceColor.needsUpdate = this.furrows.instanceMatrix.needsUpdate = true;
         g.audio.play('dig', 0.3);
         g.fx.burst(px, 0.3, pz, 0x8a6a45, 4);
         g.economy.earn(PLOW_COIN);
@@ -329,23 +392,23 @@ export class RideView {
         } else if (F.total % 10 === 0) g.fx.pop(px, pz, `+${PLOW_COIN}🪙`);
       }
     }
-    const rock = rockBlock(F, v); // 느리게 밀어도 막음 (앞키를 누른 채 조금씩 넘어가지 않게)
-    if (rock === 'hit') {
-      g.ui.toast('🪨 바위에 부딪혔어요! 돌아서 가요');
-      g.audio.play('bump');
-      g.juice?.shake(0.6);
-    }
-    return !!rock; // 바위에 막힘 → 제자리로
+    return false;
   }
 }
 
 /** 운전 중 아래 안내 줄 (터치는 화면 버튼에 이름이 있어 상태만, 키보드는 키 안내까지) */
-export function rideStatus({ ride, v, touch, plowDown = false, plowed = 0, open = 0 }) {
+export function rideStatus({ ride, v, touch, plowDown = false, plowed = 0, open = 0, rock = false }) {
+  const motion = v.braking ? '제동 중' : v.shiftWaiting ? '방향 전환 대기' : v.speed < -0.05 ? '후진 중' : null;
+  if (rock) return touch ? '🪨 바위 막힘 · 방향을 바꿔요' : '🪨 바위에 막혔어요 · 뒤로 물러나 돌아가요 · E 내리기';
   if (ride.pedal) {
-    const st = v.braking ? '제동 중' : v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위';
+    const st = motion || (v.pushing ? '페달 밟는 중' : Math.abs(v.speed) > 0.3 ? '쌩~ 굴러가는 중' : '자전거 위');
     return touch ? `${ride.icon} ${st}` : `${ride.icon} ${st} · Space 따르릉 · E 내리기`;
   }
-  if (!ride.plow) return touch ? `${ride.icon} ${ride.name} 운전 중` : `${ride.icon} ${ride.name} 운전 중 · E 내리기`;
+  if (!ride.plow) {
+    const base = `${ride.icon} ${motion || ride.name + ' 운전 중'}`;
+    return touch ? base : `${base} · E 내리기`;
+  }
+  if (motion) return touch ? `🚜 ${motion} · ${plowed}/${open}` : `🚜 ${motion} · 갈린 밭 ${plowed}/${open} · SPACE 전환 · E 내리기`;
   const base = `🚜 쟁기 ${plowDown ? '내림 🟢' : '올림 ⚪'} · 갈린 밭 ${plowed}/${open}`;
   return touch ? base : `${base} · SPACE 전환 · E 내리기`;
 }
