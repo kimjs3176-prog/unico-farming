@@ -152,6 +152,29 @@ try {
   check('터치 하차: 조작 패드 제거 및 입력 해제', await waitGame(() => !game.ride.driving &&
     !document.querySelector('.drive-pad') && !game.input.virtual.x && !game.input.virtual.y, 5000));
 
+  // 전망대 콘텐츠: 실제 안내와 상호작용 → 컷신 건너뛰기 → 수첩/다른 계절 → 같은 세이브로 복원.
+  const hill = await game(() => {
+    const L = game.explore.lookouts[0];
+    game.teleport(L.x, L.z);
+    return L.H.id;
+  });
+  const lookout = await waitGame(() => document.querySelector('.prompt')?.textContent.includes('경치 감상'), 8000);
+  check('전망대에 도착하면 경치 감상 안내', lookout);
+  if (lookout) {
+    await page.keyboard.press('KeyE');
+    const cine = await waitGame(() => game.cinema.locked, 6000);
+    if (cine) await page.locator('.cine-skip').tap();
+    check('전망 컷신을 건너뛰어도 엽서 한 장 기록', cine &&
+      await waitGame(() => !game.cinema.locked && game.explore.postcards.count === 1, 8000));
+    await page.keyboard.press('KeyQ');
+    await page.getByRole('tab', { name: '풍경 수집' }).tap({ timeout: 8000 });
+    check('풍경 수첩: 네 전망대와 기록된 엽서 한 장', await page.locator('.postcard').count() === 4 &&
+      await page.locator('.postcard.collected').count() === 1);
+    await page.locator('.postcard-seasons button:not([aria-pressed="true"])').first().tap();
+    check('다른 계절에는 미수집으로 표시', await page.locator('.postcard.pending').count() === 4);
+    await game(() => game.ui.closePanel());
+  }
+
   // 4) 저장 → 새로 고침 → 불러오기
   const saved = await game(() => { game.save(); return !!localStorage.getItem('unico-farm-save-v1'); });
   check('저장: localStorage 에 농장이 생김', saved);
@@ -161,6 +184,8 @@ try {
   check('새로 고침 뒤 다시 입장', back);
   check("새로 고침 뒤 '저장된 농장을 불러왔어요' 알림", await toast);
   if (back) {
+    check('저장 복원: 전망대 엽서 한 장 유지', await game((id) => game.explore.postcards.count === 1 &&
+      Object.keys(game.explore.postcards.toJSON()).some((k) => k.startsWith(id + ':')), hill));
     await sleep(2000);
     check('이어 하기: 인트로 컷신이 다시 나오지 않음', await game(() => !game.cinema.locked && !game._introPending));
 

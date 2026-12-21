@@ -132,3 +132,25 @@ details.qdone > .rows { margin-top: 2px; }
   .qfocus { flex-wrap: wrap; gap: 6px; }
   .qfocus-copy { flex-basis: 100%; }
 }
+
+/* 전망대 풍경 수첩: 실제 텍스트에 날짜와 상태를 남겨 색상에만 의존하지 않는다. */
+.qt-tabs > button { min-width: 0; }
+.postcard-book .qhead { margin-bottom: 4px; }
+.postcard-seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 10px 0; }
+.postcard-seasons button, .postcard-map { min-height: 44px; }
+.postcard-seasons button { padding-inline: 4px; }
+.postcard-seasons button[aria-pressed="true"] { background: #17635a; color: #fff; box-shadow: none; }
+.postcard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 10px; padding: 0; list-style: none; }
+.postcard { overflow: hidden; border: 1px solid #c6ad8c; border-radius: 14px; background: #fff7e7; color: #4e3827; }
+.postcard-art { border-bottom: 1px solid #c6ad8c; }
+.postcard-art svg { width: 100%; height: auto; display: block; }
+.postcard.pending .postcard-art { filter: saturate(.36); }
+.postcard-copy { display: grid; gap: 3px; padding: 8px 9px; line-height: 1.35; }
+.postcard-copy small { font-size: 12px; }
+.postcard-stamp { justify-self: start; font-size: 12px; font-weight: 700; border-radius: 20px; padding: 3px 7px; color: #5a4638; background: #eee0ce; }
+.postcard.collected .postcard-stamp { color: #15584d; background: #d8ecda; }
+@media (max-width: 380px) {
+  .panel .qt-tabs button { font-size: 13px; padding-inline: 3px; }
+  .postcard-grid { gap: 7px; }
+  .postcard-copy { padding: 7px; }
+}

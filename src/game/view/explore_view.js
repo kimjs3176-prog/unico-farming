@@ -5,6 +5,9 @@ import { HILLS, CHESTS, heightAt } from '../terrain.js';
 import { CROPS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
+import { Postcards, POSTCARD_TOTAL } from '../sim/postcards.js';
+import { seasonOf } from '../sim/season.js';
+import { lookoutPennant } from './lookout_art.js';
 
 /**
  * 언덕 탐험: 꼭대기 전망대(처음 오르면 파노라마 연출 + 보상), 비탈의 숨은 보물 상자(하루 한 번)
@@ -16,6 +19,7 @@ export class ExploreView {
     this.seen = {};   // 전망대 id → true
     this.opened = {}; // 상자 id → 연 날
     this.t = 0;
+    this.postcards = new Postcards();
     // 전망대: 나무 데크 + 벤치 + 이름 표지판
     this.lookouts = HILLS.map((H) => {
       const L = H.lookout;
@@ -23,7 +27,12 @@ export class ExploreView {
       const fx = Math.sin(L.rot), fz = Math.cos(L.rot);
       W.place('bench', L.x - fx * 0.9, L.z - fz * 0.9, L.rot + Math.PI, 1, { r: 0.6 });
       const sign = W.place('sign', L.x + fz * 2.2, L.z - fx * 2.2, L.rot, 1, { collide: false, dynamic: true });
-      W.signText(sign, `⛰️ ${H.name}`, '전망대 · 올라와 보세요');
+      W.signText(sign, `⛰️ ${H.name}`, '전망대 · 계절 풍경 엽서');
+      const flag = lookoutPennant(H.id);
+      const px = L.x - fz * 2.15, pz = L.z + fx * 2.15;
+      flag.position.set(px, heightAt(px, pz), pz);
+      flag.rotation.y = L.rot;
+      W.scene.add(flag);
       return { H, x: L.x, z: L.z };
     });
     // 보물 상자: 나무 상자 + 금빛 띠, 근처에 오면 반짝
@@ -38,8 +47,8 @@ export class ExploreView {
     });
   }
 
-  toJSON() { return { seen: this.seen, opened: this.opened }; }
-  load(s) { if (!s) return; this.seen = s.seen || {}; this.opened = s.opened || {}; }
+  toJSON() { return { seen: this.seen, opened: this.opened, postcards: this.postcards.toJSON() }; }
+  load(s) { if (!s) return; this.seen = s.seen || {}; this.opened = s.opened || {}; this.postcards.load(s.postcards); }
 
   available(c) { return this.opened[c.id] !== this.game.world.day; }
 
@@ -56,9 +65,13 @@ export class ExploreView {
       if (d < 14 && c.glint <= 0) { c.glint = 1.6 + Math.random(); this.game.fx.burst(c.x, c.m.position.y + 0.7, c.z, 0xffe27a, 5); }
       if (d < 1.7 && (!best || d < best.d)) best = { d, label: '🎁 숨은 보물 상자 열기', key: 'chest', onInteract: () => this.openChest(c) };
     }
+    let season;
     for (const L of this.lookouts) {
       const d = Math.hypot(L.x - pp.x, L.z - pp.z);
-      if (d < 2.6 && (!best || d < best.d)) best = { d, label: `🔭 ${L.H.name}에서 경치 감상${this.seen[L.H.id] ? '' : ' (첫 방문 보상!)'}`, key: 'lookout', onInteract: () => this.view(L) };
+      if (d < 2.6 && (!best || d < best.d)) {
+        season ||= seasonOf(this.game.world.day).id;
+        best = { d, label: `🔭 ${L.H.name}에서 경치 감상${this.seen[L.H.id] ? (this.postcards.date(L.H.id, season) ? '' : ' · 새 엽서') : ' · 첫 방문 보상'}`, key: 'lookout', onInteract: () => this.view(L) };
+      }
     }
     return best;
   }
@@ -66,7 +79,8 @@ export class ExploreView {
   /** 전망 감상: 꼭대기를 천천히 도는 카메라 + 한마디. 첫 방문이면 보상 */
   view(L) {
     const g = this.game, H = L.H, hy = heightAt(H.x, H.z);
-    const first = !this.seen[H.id];
+    const day = g.world.day, season = seasonOf(day);
+    const first = !this.seen[H.id], newCard = !this.postcards.date(H.id, season.id);
     const toCenter = Math.atan2(-H.x, -H.z); // 마을 쪽
     const cx = H.x + Math.sin(toCenter + Math.PI) * 7, cz = H.z + Math.cos(toCenter + Math.PI) * 7;
     g.player.unico.facing = toCenter;
@@ -76,9 +90,15 @@ export class ExploreView {
     g.cinema.play([
       { cam: [[cx, hy + 6.5, cz], [H.x + Math.sin(toCenter) * 18, 1, H.z + Math.cos(toCenter) * 18], 2.2] },
       { cam: [[cx, hy + 6.5, cz], [H.x, hy + 1.2, H.z], 3.6, { orbit: 0.22 }] },
-      { say: [{ ...me, text: first ? `와… ${H.name}에서 보니 농장이 한눈에 보여! (전망대 ${count}/${HILLS.length})` : `역시 ${H.name} 경치는 언제 봐도 좋아.` }] },
+      { say: [{ ...me, text: first ? `와… ${H.name}에서 보니 농장이 한눈에 보여! (전망대 ${count}/${HILLS.length})` : newCard ? `오늘 본 ${season.name} 풍경을 엽서에 담을래.` : `역시 ${H.name} 경치는 언제 봐도 좋아.` }] },
       { run: () => {
-        if (!first) return;
+        // 건너뛰어도 실행되는 기존 컷신 완료 단계. 같은 전망대·계절은 중복 기록하지 않는다.
+        if (this.postcards.record(H.id, day)) {
+          const total = this.postcards.count;
+          g.ui.toast(total === POSTCARD_TOTAL ? '💌 사계절 풍경 수첩을 완성했어요!' : `💌 ${H.name} · ${season.name} 엽서 (${total}/${POSTCARD_TOTAL})`);
+          g.saveTimer = Math.max(g.saveTimer || 0, 9);
+        }
+        if (!first || this.seen[H.id]) return;
         this.seen[H.id] = true;
         g.economy.earn(100);
         g.audio.play('win');
