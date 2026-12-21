@@ -73,6 +73,12 @@ export const RIDE_SPECS = {
 
 const ease = (dt, rate) => -Math.expm1(-dt * rate);
 export const REVERSE_DWELL = 0.22;
+export const BIKE_REVERSE_DWELL = 0.35;
+
+/** 벽에 비벼 옆으로 밀리거나 바위에 막힐 때, 실제 굴러간 만큼만 바퀴를 돌린다. */
+export function resolvedWheelSpin(before, attempted, dx, dz, mx, mz) {
+  return before + (attempted - before) * rideGrip(dx, dz, mx, mz);
+}
 
 /** 충돌 해소가 옆으로 밀어낸 거리는 전진 거리로 세지 않음. */
 export function rideGrip(dx, dz, mx, mz) {
@@ -105,7 +111,7 @@ export class Vehicle {
   }
   resetDrive() {
     this.speed = this.pedal = this.steer = this.lean = this.crank = this._stopT = this._brakeDir = this._reverseWait = 0;
-    this.pushing = this.braking = false;
+    this.pushing = this.braking = this.shiftWaiting = false;
   }
 
   step(dt, throttle, steerInput) {
@@ -114,6 +120,7 @@ export class Vehicle {
     const dir = Math.abs(throttle) > 0.02 ? Math.sign(throttle) : 0;
     // 반대 방향 키는 즉시 제동. 멈춘 뒤 같은 키를 계속 눌러야 기어가 뒤집힘.
     this.braking = !!(dir && this.speed * dir < 0 && Math.abs(this.speed) > 0.025);
+    this.shiftWaiting = false;
     if (this.braking) {
       this.pedal = 0;
       this._brakeDir = dir;
@@ -122,7 +129,7 @@ export class Vehicle {
     } else {
       if (dir !== this._brakeDir) this._brakeDir = this._reverseWait = 0;
       else if (this._reverseWait > 0) this._reverseWait = Math.max(0, this._reverseWait - dt);
-      const waiting = this._reverseWait > 0;
+      const waiting = this.shiftWaiting = this._reverseWait > 0;
       if (waiting && Math.abs(this.speed) <= 0.025) this.speed = 0;
       const goal = waiting ? 0 : throttle;
       const rate = Math.abs(goal) > Math.abs(this.pedal) ? T.PEDAL_RATE : T.PEDAL_RATE * 1.6;
@@ -159,6 +166,7 @@ export class Vehicle {
     const fwd = Math.max(0, throttle), back = Math.max(0, -throttle);
     // 페달: 밟을 때는 빨리 들어가고, 놓으면 바로 쉼
     this.braking = back > 0.02 && this.speed > 0.05;
+    this.shiftWaiting = false;
     if (back > 0.02) this.pedal = 0; // 브레이크를 누르는 순간 페달의 남은 힘이 더해지지 않게
     else this.pedal += (fwd - this.pedal) * ease(dt, fwd > this.pedal ? T.PEDAL_RATE : T.PEDAL_RATE * 2);
     this.pushing = this.pedal > 0.05 && this.speed >= -0.05;
@@ -171,7 +179,12 @@ export class Vehicle {
     if (back <= 0.02 || this.speed > 0.05) this._stopT = 0;
     if (back > 0.02) {
       if (this.speed > 0.05) this.speed = Math.max(0, this.speed - T.BRAKE * back * dt); // 손 브레이크
-      else if ((this._stopT = (this._stopT || 0) + dt) > 0.35) this.speed = Math.max(-T.REV_MAX, this.speed - T.REV_ACC * back * dt); // 멈추고 잠깐 뒤: 발로 밀어 뒤로
+      else { // 정지 구간에선 내리막·소수점 잔속도로 앞으로 구르지 않게 고정
+        if (this.speed >= 0) this.speed = 0;
+        this._stopT += dt;
+        this.shiftWaiting = this._stopT <= BIKE_REVERSE_DWELL;
+        if (!this.shiftWaiting) this.speed = Math.max(-T.REV_MAX, this.speed - T.REV_ACC * back * dt);
+      }
     } else if (this.speed < 0) this.speed = Math.min(0, this.speed + T.BRAKE * 0.5 * dt);
     // 프리휠 감속 (작음)
     const dec = (T.ROLL + Math.abs(this.speed) * T.DRAG * 0.3) * dt;

@@ -119,6 +119,39 @@ try {
   const afterMove = await game(() => ({ x: game.player.position.x, z: game.player.position.z }));
   check('키 입력으로 이동', Math.hypot(afterMove.x - beforeMove.x, afterMove.z - beforeMove.z) > 0.05);
 
+  // 밭갈이 스모크: 격리된 세이브에서 실제 운전 UI · 밭 · 보상과 그래픽을 연결해 확인
+  await game(() => {
+    const ride = game.ride;
+    ride.mount(ride.tractor);
+    Object.assign(ride.vehicle, { x: 7, z: 17.3, heading: 0 });
+  });
+  await page.locator('.pad-small[aria-pressed="true"]').tap();
+  check('터치 쟁기 버튼: 올린 상태가 표시됨', await waitGame(() => !game.ride.plowDown &&
+    document.querySelector('.pad-small[aria-pressed="false"]'), 5000));
+  await page.locator('.pad-small[aria-pressed="false"]').tap();
+  const furrows = await game(() => {
+    const ride = game.ride, F = ride.field;
+    // 칸 경계에 도착하는 프레임. 바퀴·고랑·밭 보상은 실제 _drive 경로에서 처리한다.
+    Object.assign(ride.vehicle, { x: 7, z: 17.3, heading: 0, speed: 2 });
+    const old = F.total;
+    ride._drive(1 / 60, { axis: () => ({ x: 0, y: -1 }), justPressed: () => false });
+    return F.total === old + 1 && ride.furrows.visible && ride.furrows.instanceMatrix.array[0] === 1;
+  });
+  check('트랙터 한 칸 밭갈이: 고랑 표시와 진행도 갱신', furrows);
+  const blocked = await game(() => {
+    const ride = game.ride, F = ride.field, rock = [...F.rocks][0];
+    const v = ride.vehicle;
+    Object.assign(v, { x: F.x0 + (rock % F.cols + 0.5) * F.cell,
+      z: F.z0 + (Math.floor(rock / F.cols) + 0.5) * F.cell - 1.65, heading: 0, speed: 2 });
+    const old = [v.z, v.wheelSpin, F.total];
+    const p = ride._drive(1 / 60, { axis: () => ({ x: 0, y: -1 }), justPressed: () => false });
+    return [v.z, v.wheelSpin, F.total].every((x, i) => x === old[i]) && p.label.includes('바위');
+  });
+  check('트랙터 바위: 차체·바퀴 정지, 유령 고랑 없이 회피 안내', blocked);
+  await page.locator('.drive-pad .pad-small.ghost').tap();
+  check('터치 하차: 조작 패드 제거 및 입력 해제', await waitGame(() => !game.ride.driving &&
+    !document.querySelector('.drive-pad') && !game.input.virtual.x && !game.input.virtual.y, 5000));
+
   // 4) 저장 → 새로 고침 → 불러오기
   const saved = await game(() => { game.save(); return !!localStorage.getItem('unico-farm-save-v1'); });
   check('저장: localStorage 에 농장이 생김', saved);
