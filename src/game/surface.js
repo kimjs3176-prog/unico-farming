@@ -14,6 +14,7 @@ export const SURF = {
   // 시야 구멍: 카메라와 캐릭터 사이를 가리는 물체를 캐릭터 둘레만 점묘로 투명하게 (카메라를 당기지 않음)
   // 구멍은 카메라 끝이 뾰족한 원뿔: 캐릭터 깊이에서 반지름 seeR(m) → 화면에서는 캐릭터 둘레만 둥글게 (곁의 울타리·가로등은 그대로)
   seeCam: { value: new THREE.Vector3(0, 50, 0) }, seeTarget: { value: new THREE.Vector3() }, seeOn: { value: 1 }, seeR: { value: 1.8 },
+  nearOn: { value: 1 }, // 카메라 코앞 비우기 (NEAR_FADE). 대화·컷신 구도는 일부러 가까이 찍으므로 끔 (cutscene.js)
   talkFill: { value: 0 }, // 밤 대화·컷신에서 캐릭터를 살짝 밝히는 보조 빛 0..1 (cutscene.js 가 섞임 × 밤 정도로 넣음)
   // 계절 잎 색 (view/season_view.js 가 계절마다 채움): 나무마다 a/b 반반, 활엽수 일부는 red/red2(녹슨 색)
   leafA: { value: new THREE.Color(0x3f9a35) }, leafB: { value: new THREE.Color(0x3f9a35) }, leafR: { value: new THREE.Color(0x3f9a35) }, leafR2: { value: new THREE.Color(0x3f9a35) },
@@ -213,6 +214,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     sh.uniforms.uSeeTarget = SURF.seeTarget;
     sh.uniforms.uSeeOn = SURF.seeOn;
     sh.uniforms.uSeeR = SURF.seeR;
+    sh.uniforms.uNearOn = SURF.nearOn;
     sh.uniforms.uSurfFloor = SURF.floor;
     // 재질마다 다른 값(접지 그늘·테두리 빛·얼룩)은 유니폼으로 → 같은 종류 재질이 셰이더 하나를 함께 씀 (셰이더 수·첫 로딩 시간 줄임)
     sh.uniforms.uContact = { value: contact ? 1 : 0 };
@@ -262,9 +264,9 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       vOP = position; // 바인드 포즈 기준 좌표: 뼈대 애니메이션에도 무늬가 몸에 붙어 다님
       vSN = normalize(mat3(modelMatrix) * objectNormal);`);
     const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uWither; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
-    sh.fragmentShader = 'varying vec3 vOP; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'varying vec3 vOP; uniform float uNearOn; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float snowW = 1.0, warmW = 1.0;
-      if (uSeeOn > 0.5) { // 카메라 코앞에 선 주민·나무가 화면을 통째로 가리지 않게
+      if (uNearOn > 0.5) { // 카메라 코앞에 선 주민·나무가 화면을 통째로 가리지 않게
         float nd = smoothstep(${NEAR_FADE.a.toFixed(2)}, ${NEAR_FADE.b.toFixed(2)}, distance(vSW, uSeeCam));
         if (nd < 1.0 && nd <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
       }

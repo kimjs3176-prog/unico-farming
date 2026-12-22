@@ -1952,7 +1952,7 @@ export class Unico {
       const hero = !!this.labelAlways;
       if (!hero) { // 카메라 코앞에 선 주민·다른 접속자가 화면을 통째로 가리지 않게 (대화 구도에서는 그대로)
         const w = this.group.matrixWorld.elements, c = camera.position;
-        const hide = SURF.seeOn.value > 0.5 && nearHidden(Math.hypot(w[12] - c.x, w[13] + NEAR_HIDE.head - c.y, w[14] - c.z), this._nearHid);
+        const hide = SURF.nearOn.value > 0.5 && nearHidden(Math.hypot(w[12] - c.x, w[13] + NEAR_HIDE.head - c.y, w[14] - c.z), this._nearHid);
         if (hide !== !!this._nearHid) { this._nearHid = hide; this.group.visible = !hide; }
       }
       // 거리별 표현: 15m 넘으면 저해상도 몸, 24m 넘으면 그림자 끔, 40m 넘으면 얼굴 부품 생략 (경계에서 깜빡이지 않게 여유)

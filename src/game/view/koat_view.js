@@ -66,6 +66,7 @@ export class KoatView {
     const gl = makeLabel('🏢 KOAT 체험관', { color: '#ffffff', bg: 'rgba(36,157,146,0.95)', size: 40 });
     gl.position.set(K.gate.x + 2.2, 2.2, K.gate.z + 0.6);
     W.scene.add(gl);
+    this.gateLabel = gl;
     void gateSign;
     // 부스
     this.booths = K.booths.map((b) => {
@@ -123,6 +124,7 @@ export class KoatView {
 
   update(dt, playerPos) {
     this.t += dt;
+    this.gateLabel.visible = !this.game.cinema?.locked; // 컷신에서는 부스 간판을 가리지 않게
     const sl = signLight(this.game.world?.daylight);
     if (Math.abs(sl - (this._sl ?? 1)) > 0.01) { this._sl = sl; for (const m of SIGNS) m.color.setScalar(sl); }
     const cam = this.game.followCam.camera;

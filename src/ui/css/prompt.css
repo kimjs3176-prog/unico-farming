@@ -37,6 +37,8 @@
 }
 /* 세로 폰: 두 줄 행동 막대를 펼치거나 운전할 때 E 버튼·안내 말풍선 자리 */
 @media (max-width: 600px) {
+  /* 긴 안내가 오른쪽 카메라 단추(48px + 여백)를 덮지 않게 양쪽 74px 씩 비우고 두 줄로 */
+  .prompt { max-width: calc(100vw / var(--ui-zoom, 1) - 148px); }
   #ui.bar-open .touch-btn { bottom: calc(116px + var(--sab)); } /* 두 줄 막대(약 110px) 위로 */
   /* 막대를 펼치면 안내 말풍선·자동 칩도 막대 위로 (폭은 위로 올라간 E 버튼 왼쪽까지: 양쪽 76px 씩 비움) */
   #ui.bar-open > .prompt { bottom: calc(124px + var(--sab)); max-width: calc(100vw / var(--ui-zoom, 1) - 152px); }

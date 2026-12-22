@@ -102,3 +102,9 @@ test('달걀 받기 판: 세로 폰은 세로 판으로 화면을 크게 쓰고,
   for (const b of [wide, tall]) assert.ok(Math.abs(time(b) - time(OLD)) < 0.05);
   assert.ok(390 * 0.96 * tall.H / tall.W > 780 * 0.6, '화면 높이의 60% 넘게');
 });
+
+test('세로 폰의 긴 행동 안내는 오른쪽 카메라 단추를 덮지 않는 폭에서 줄을 바꿈', () => {
+  const CAM = 48 + 14; // 단추 폭 + 화면 끝 여백
+  const cut = +/- (\d+)px/.exec(value(PHONE, '.prompt', 'max-width'))[1];
+  assert.ok(cut / 2 >= CAM, `${cut / 2} >= ${CAM}`);
+});
