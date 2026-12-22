@@ -17,7 +17,7 @@ export const SURF = {
   // 계절 잎 색 (view/season_view.js 가 계절마다 채움): 나무마다 a/b 반반, 활엽수 일부는 red/red2(녹슨 색)
   leafA: { value: new THREE.Color(0x3f9a35) }, leafB: { value: new THREE.Color(0x3f9a35) }, leafR: { value: new THREE.Color(0x3f9a35) }, leafR2: { value: new THREE.Color(0x3f9a35) },
   leafAmt: { value: new THREE.Vector4() }, // [활엽수, 단풍나무, 침엽수, 덤불]
-  wither: { value: 0 }, // 한해살이 풀·꽃이 마른 정도 (겨울)
+  wither: { value: 0 }, // 한해살이 풀·꽃이 마른 정도 (가을 조금, 겨울 많이)
   blossom: { value: 0 }, bloomA: { value: new THREE.Color(0xf27fae) }, bloomB: { value: new THREE.Color(0xffb6d2) },
 };
 
@@ -58,7 +58,7 @@ export function seeFade(p, cam, tgt, r = SURF.seeR.value) {
   return (1 - ss(sR * SEE_SHAPE.edge, sR, sr)) * (1 - ss(L - 0.9, L - 0.4, st));
 }
 
-/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 겨울에만 시듦 */
+/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 가을·겨울에 시듦 */
 export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7 };
 /** 모델 이름 → 계절 잎 역할 (재질 이름이 아니라 모델로: 소나무와 활엽수가 'leaf' 재질을 같이 씀) */
 export function seasonRole(model = '') {
@@ -167,11 +167,12 @@ const LEAF_SEASON = `
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bl);
     totalEmissiveRadiance += bc * 0.08 * bl; // 안개·흐림에 잿빛이 되지 않게 살짝 스스로 밝게
   }
-  if (uWither * isHrb > 0.001) { // 겨울: 밝기를 지키며 마른 짚색, 꽃은 더 어두운 마른 꽃대
+  if (uWither * isHrb > 0.001) { // 가을·겨울: 밝기를 지키며 마른 짚색, 꽃은 더 어두운 마른 꽃대
     float wlum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     vec3 straw = vec3(0.479, 0.323, 0.133) * clamp(wlum / 0.34, 0.35, 1.1) * mix(1.0, 0.6, isPet);
+    float isLeafy = smoothstep(-0.02, 0.06, diffuseColor.g - diffuseColor.r) * (1.0 - isPet);
     float box = step(diffuseColor.g * 1.5, diffuseColor.r) * (1.0 - smoothstep(0.45, 0.6, diffuseColor.r)); // 화분 나무 상자(어두운 갈색)는 그대로
-    diffuseColor.rgb = mix(diffuseColor.rgb, straw, uWither * (1.0 - box));
+    diffuseColor.rgb = mix(diffuseColor.rgb, straw, mix(clamp(uWither * 1.6 - 0.54, 0.0, 1.0), uWither, isLeafy) * (1.0 - box)); // 꽃은 잎보다 늦게 바램 (가을 0.6 → 0.42, 겨울 0.9 → 0.9)
   }
   k = mix(k, 0.95 + 0.1 * f, isPet); // 꽃잎은 잎 얼룩·누런 윗면 없이 제 색
   warmW = 1.0 - isPet;

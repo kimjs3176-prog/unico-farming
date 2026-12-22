@@ -32,7 +32,7 @@ test('계절 잎 역할: 모델 이름으로 (소나무는 침엽수, 양배추�
   assert.equal(seasonRole('berrybush_2'), LEAF_ROLE.shrub);
   assert.equal(seasonRole('fruit_tree'), LEAF_ROLE.orchard);
   for (const n of ['cabbage', 'crops', 'market', 'smartfarm']) assert.equal(seasonRole(n), LEAF_ROLE.none, n);
-  for (const n of ['flowers', 'flowers_q', 'plant_3', 'grass_q', 'planter', 'lilypad', 'mossrock_4', 'log_moss']) assert.equal(seasonRole(n), LEAF_ROLE.herb, `${n}: 겨울에만 시듦`);
+  for (const n of ['flowers', 'flowers_q', 'plant_3', 'grass_q', 'planter', 'lilypad', 'mossrock_4', 'log_moss']) assert.equal(seasonRole(n), LEAF_ROLE.herb, `${n}: 가을·겨울에 시듦`);
 });
 
 test('잎 재질 복제: 소나무와 활엽수가 같은 원본 잎 재질을 써도 역할별로 따로, 같은 쌍은 한 번만', () => {
@@ -253,14 +253,18 @@ test('봄 꽃송이 무늬는 흔들리기 전 자리로 계산 (바람에 꽃�
   assert.ok(bloom.includes('vBW') && !bloom.includes('vSW'), '꽃 자리는 vBW 만 씀');
 });
 
-test('겨울 바깥에서만 화단·물가 풀이 시들고, 집 안과 다른 계절은 싱싱함', () => {
+test('화단·물가 풀: 바깥에서 가을엔 조금, 겨울엔 많이 시들고 집 안과 봄·여름은 싱싱함', () => {
   const g = seasonGame(), sv = new SeasonView(g);
   const at = (day, inside) => { g.world.day = day; g.home = { inside }; sv.update(0.016); return SURF.wither.value; };
   const WINTER_DAY = DAYS_PER_SEASON * 3 + 1;
   assert.equal(at(WINTER_DAY, false), winter.look.wither);
   assert.ok(winter.look.wither > 0.5);
   assert.equal(at(WINTER_DAY, true), 0, '집 안 화분');
-  for (const s of [0, 1, 2]) assert.equal(at(DAYS_PER_SEASON * s + 1, false), 0, SEASONS[s].id);
+  const AUTUMN_DAY = DAYS_PER_SEASON * 2 + 1;
+  const fall = at(AUTUMN_DAY, false);
+  assert.ok(fall >= 0.4 && fall < winter.look.wither, `가을은 겨울보다 덜 (${fall})`);
+  assert.equal(at(AUTUMN_DAY, true), 0, '가을 집 안 화분');
+  for (const s of [0, 1]) assert.equal(at(DAYS_PER_SEASON * s + 1, false), 0, SEASONS[s].id);
 });
 
 test('연잎·연꽃: 잎은 herb, 꽃은 petal 역할이고 원본 재질은 그대로', () => {
