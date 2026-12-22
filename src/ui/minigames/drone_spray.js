@@ -46,7 +46,7 @@ export function playDrone(game) {
     const kd = (e) => {
       if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); e.stopPropagation(); }
       else if (e.code === 'Space') { keySpray = true; spraySync(); e.preventDefault(); e.stopPropagation(); }
-      else if (e.code === 'Escape') { e.preventDefault(); finish(); }
+      else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }
     };
     const ku = (e) => { keys.delete(e.code); if (e.code === 'Space') { keySpray = false; spraySync(); } };
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);

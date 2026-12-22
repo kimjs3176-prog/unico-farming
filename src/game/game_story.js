@@ -7,6 +7,9 @@ export const RANCH_TIP_R = 6;
 /** 체험관 문에서 이만큼 가까이 오면 KOAT 컷신 */
 export const KOAT_GATE_R = 4;
 
+/** 인트로를 못 받았을 때 다시 받는 횟수와 간격 */
+const INTRO_RETRIES = 2, INTRO_RETRY_MS = 1500;
+
 let scenesP = null;
 /** 컷신 내용 받기 (실패하면 다음에 다시) */
 export const loadScenes = () => (scenesP ||= import('./story_scenes.js').then((m) => m.GameStoryScenes).catch((e) => { scenesP = null; throw e; }));
@@ -14,7 +17,15 @@ const failed = (g, e) => { g.ui?.toast?.('⚠️ 장면을 불러오지 못했�
 
 export const GameStory = {
   /** 처음 접속 인트로 (받은 뒤 재생, 약속) */
-  introCutscene() { return loadScenes().then((S) => S.introCutscene.call(this), (e) => failed(this, e)); },
+  introCutscene() {
+    const get = (left) => loadScenes().catch((e) => { if (left <= 0) throw e; return new Promise((r) => setTimeout(r, INTRO_RETRY_MS)).then(() => get(left - 1)); });
+    return get(INTRO_RETRIES).then((S) => S.introCutscene.call(this), (e) => {
+      // 끝내 못 받으면 인트로 없이 시작 (기다리는 상태로 두면 농장이 계속 저장되지 않음)
+      this.flags.intro = true; this._introPending = false;
+      failed(this, e);
+      this.save?.();
+    });
+  },
 
   /** KOAT 체험관 첫 방문 — 받는 동안 매 프레임 또 부르지 않게 먼저 표시 */
   koatCutscene() {

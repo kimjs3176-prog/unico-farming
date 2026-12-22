@@ -23,7 +23,8 @@ test('테마(theme.css)가 모바일 압축 값을 다시 덮지 않음: 배지�
     assert.equal(value(env, '.hud-right', 'width'), '86px', '두 단추가 미니맵 폭 안에');
     assert.ok(2 * px(value(env, '.hud-right .hud-btn', 'width')) <= 86);
     assert.equal(value(env, '.calendar .cal-temp', 'display'), 'none', '폰 달력은 시각·날씨 그림만 (잘리지 않게)');
-    assert.match(value(env, '.hud-right', 'top'), /var\(--map-b/);
+    // 세로 폰은 미니맵 아래, 가로 폰은 미니맵 왼쪽 위 (아래에는 카메라 단추가 있어 겹쳤음)
+    if (env === LAND) assert.match(value(env, '.hud-right', 'right'), /98px/); else assert.match(value(env, '.hud-right', 'top'), /var\(--map-b/);
   }
   for (const env of [DESK, WIDE]) {
     assert.equal(value(env, '.p-badge .pb-face', 'width'), '44px', '넓은 화면 얼굴 44px');

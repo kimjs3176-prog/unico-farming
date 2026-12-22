@@ -42,12 +42,25 @@ test('다시 붙은 사람의 옛 접속과 내 옛 접속은 그리지 않고, 
   put(9, B); // 새 접속이 이미 있음
   n.upsert({ id: 4, clientId: B, name: 'b', x: 0, z: 0 });
   assert.deepEqual([...n.remote.keys()], [9]);
-  n.upsert({ id: 4, x: 3, z: 3 }); // 옛 접속의 위치 소식
+  n.upsert({ id: 4, clientId: B, x: 0, z: 0 }); // 제자리 소식
   assert.deepEqual([...n.remote.keys()], [9]);
   n.id = 7; n.upsert({ id: 3, clientId: ME, name: '나', x: 0, z: 0 });
   assert.equal(n.remote.has(3), false, '내 옛 접속');
   n.handle({ t: 'left', id: 9, count: 1 });
   assert.equal(n.ghosts.has(4), false);
+});
+
+test('같은 농장을 두 기기에서 열면: 숨겼던 접속이 움직이는 순간부터 둘 다 보임', () => {
+  const { n, put } = fakeNet();
+  n.id = 7; n.ghosts.set(3, { now: 7, x: 0, z: 0 }); // 내 농장을 연 다른 기기
+  put(3, ME); const seen = n.remote.get(3); n.remote.delete(3);
+  n.upsert({ id: 3, clientId: ME, x: 0, z: 0 });
+  assert.equal(n.remote.has(3), false);
+  n.remote.set(3, seen); // 그릴 몸은 시험용
+  n.upsert({ id: 3, clientId: ME, x: 1, z: 0 });
+  n.upsert({ id: 3, clientId: ME, x: 2, z: 0 });
+  assert.equal(n.remote.get(3)?.target.x, 2);
+  assert.equal(n.ghosts.size, 0);
 });
 
 test('채팅은 10초에 5번까지: 넘으면 알리고 보내지 않음, 시간이 지나면 다시 보냄', (t) => {

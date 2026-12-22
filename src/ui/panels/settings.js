@@ -78,7 +78,15 @@ export const SettingsPanel = {
       });
       mo.observe(p.parentNode, { childList: true });
     }
+    const KEYS = ['data-k', 'data-p', 'data-ui', 'data-snd', 'data-pref'];
     const render = () => {
+      // 다시 그려도 만지던 칸에 초점이 남게 (키보드로 슬라이더를 이어서 옮길 수 있게)
+      const at = document.activeElement, key = p.contains?.(at) && KEYS.find((k) => at.hasAttribute(k));
+      const back = key ? `[${key}="${at.getAttribute(key)}"]` : '';
+      draw();
+      if (back) p.querySelector(back)?.focus({ preventScroll: true });
+    };
+    const draw = () => {
       const s = g.gfx;
       const cur = s.preset;
       const lvl = cur === 'auto' ? autoNow(s) : cur;

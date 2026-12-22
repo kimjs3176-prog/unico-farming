@@ -377,7 +377,7 @@ export class HomeView {
       g.player.unico.facing = Math.PI; // 북쪽(길)을 보고 나옴
       if (this._cam) Object.assign(cam, this._cam);
       cam.lookOffsetY = 0; // 옷장 미리보기 중에 지도로 나가도 시점이 낮은 채 남지 않게
-      this._wdCam = null; this._wdPanel = null;
+      this._wdCam = null; this._wdPanel = null; this._wdFrame(false);
       cam.first = true;
       if (g.world.scenery?.sky) g.world.scenery.sky.visible = true;
     };
@@ -399,6 +399,15 @@ export class HomeView {
     return next;
   }
 
+  /** 옷장 창이 화면 가운데까지 오면(가로 폰·태블릿) 화면을 옆으로 밀어 유니코를 창 왼쪽 빈자리 가운데에 보여 줌 */
+  _wdFrame(on) {
+    const cam = this.game.camera;
+    if (!cam) return;
+    const r = on && this._wdPanel?.getBoundingClientRect?.();
+    const x = r ? wardrobeShift(r.left, r.width, innerWidth) : 0;
+    if (x > 0) cam.setViewOffset(cam.aspect, 1, x * cam.aspect, 0, cam.aspect, 1); else cam.clearViewOffset();
+  }
+
   _updateInside(dt, pp) {
     const g = this.game, w = g.world, cam = g.followCam;
     // 바깥 가리기: 하늘·비·눈 끄고 배경·안개를 어둡게 (매 프레임 world.update 가 되돌리므로 그 뒤에 덮어씀)
@@ -414,7 +423,8 @@ export class HomeView {
     this.roomGlass.emissiveIntensity = night > 0.5 ? 0.6 : 0.5;
     if (this.room.fire) { const f = this.room.fire; f.scale.y = 1 + Math.sin(performance.now() / 90) * 0.12; f.material.emissiveIntensity = 1.4 + Math.sin(performance.now() / 70) * 0.3; }
     // 옷장 미리보기: 창이 닫히면 카메라를 원래대로
-    if (this._wdCam && g.ui.panel !== this._wdPanel) { Object.assign(cam, this._wdCam); this._wdCam = null; this._wdPanel = null; }
+    if (this._wdCam && g.ui.panel !== this._wdPanel) { Object.assign(cam, this._wdCam); this._wdCam = null; this._wdPanel = null; this._wdFrame(false); }
+    if (this._wdCam && this._wdShift !== innerWidth) { this._wdShift = innerWidth; this._wdFrame(true); } // 창을 연 때와 화면을 돌린 때만
     if (this._wdCam) { cam.yaw = THREE.MathUtils.clamp(cam.yaw, -0.9, 0.9); return { d: 99, label: '👗 옷장', key: 'inside' }; }
     // 카메라는 앞쪽에서만 (옆으로 너무 돌리면 벽 뒤가 보임)
     cam.yaw = THREE.MathUtils.clamp(((cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, -0.55, 0.55);
@@ -528,6 +538,10 @@ export class HomeView {
 }
 
 // 창(책상·옷장)은 처음 열 때 받음
+/** 옷장 창(왼쪽 끝 left, 너비 width)이 유니코를 가릴 때 화면을 오른쪽으로 밀 몫(화면 너비 비율). 아래에 붙는 창·충분히 비켜난 창은 0 */
+const WD_CLEAR = 0.62;
+export const wardrobeShift = (left, width, vw) => (width > vw * 0.8 || left > vw * WD_CLEAR ? 0 : 0.5 - left / 2 / vw);
+
 export const HOME_PANEL_NAMES = ['_lk', 'openWardrobe', '_applyCos', 'open', '_openStyle', '_openFurniture'];
 export const prefetchHomePanels = lazyMethods(HomeView.prototype, () => import('./home_panels.js').then((m) => m.HomePanels), HOME_PANEL_NAMES,
   function () { this.game?.ui?.toast?.('⚠️ 창을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); });

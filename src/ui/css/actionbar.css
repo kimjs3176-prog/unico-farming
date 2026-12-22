@@ -108,6 +108,8 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
     background: rgba(35,25,22,0.62); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.3); text-shadow: none; }
   .cam-pad button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 }
+/* 가로 폰: 미니맵 바로 아래부터 E 버튼 위까지만 (위 단추·미니맵을 덮지 않게) */
+@media (pointer: coarse) and (max-height: 500px) { .cam-pad { gap: 2px; } }
 /* 태블릿: E 버튼이 행동 막대 위(110px)라 그 위로 */
 @media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .cam-pad { bottom: 200px; } }
 /* 점프 버튼: 마우스(데스크톱)는 오른쪽 아래에 Space 표시와 함께, 터치는 E 버튼 왼쪽 아래 */
@@ -128,7 +130,7 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .jump-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 }
 /* 태블릿: E 버튼이 행동 막대 위(110px)라 그 옆으로 */
-@media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .jump-btn { bottom: 116px; } }
+@media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .jump-btn { bottom: 116px; right: calc(118px + var(--sar)); } }
 
 
 /* 자체 아이콘: 카메라 처음 거리 단추 · 행동 메뉴(감정·모자) */

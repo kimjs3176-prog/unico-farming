@@ -241,6 +241,7 @@ class Game {
         this.save();
         releaseInput(this.input); // 손을 뗀 이벤트를 못 받아 눌린 채 남은 조이스틱·시점 터치·키
         if (this.nature) this.nature.holdBtn = false;
+        this.audio.engineStop?.(true); this.audio.reelStop?.(); // 화면이 멈추면 끄는 사람이 없어 계속 울림 (돌아오면 다시 켜짐)
         if (isMobileDevice()) { this.audio.sleep(); this.music.pause(); } // 데스크톱은 지금처럼 배경에서도 재생
       } else if (this.audio.hold && !this._stale && !this._crashed) { // 멈춘 창(다른 창·오류)은 소리를 다시 켜지 않음
         this.audio.wake();

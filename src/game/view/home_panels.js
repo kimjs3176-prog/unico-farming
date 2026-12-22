@@ -21,7 +21,7 @@ export const HomePanels = {
     p.classList.add('wardrobe');
     // 미리보기 카메라 (창을 닫으면 _updateInside 가 되돌림)
     if (!this._wdCam) this._wdCam = { yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, lookOffsetY: cam.lookOffsetY || 0 };
-    this._wdPanel = p;
+    this._wdPanel = p; this._wdShift = 0; // 창 자리는 다 그린 뒤에 잼 (_wdFrame)
     cam.yaw = -0.35; cam.pitch = 0.28; cam.distance = 4.6;
     // 세로 폰: 창이 화면 아래 절반을 덮으므로 조금 물러나 바라보는 점을 낮춤 → 유니코가 창 위쪽에 보임
     if (typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches) { cam.distance = 6.5; cam.lookOffsetY = -1.25; }

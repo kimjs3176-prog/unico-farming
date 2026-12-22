@@ -134,6 +134,7 @@ export class Dialogue {
     window.addEventListener('orientationchange', replace);
     window.addEventListener('keydown', (e) => {
       if (!this.active || e.isComposing || e.target?.tagName === 'INPUT') return;
+      if (this.game?.input?.byTab && ['Space', 'Enter'].includes(e.code) && e.target?.closest?.('.dialogue button, .dlg-choices button, .cine-skip, .panel')) return; // Tab 으로 고른 단추가 눌리게
       if (['KeyE', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); this._advance(); return; }
       const n = +e.key;
       // preventDefault: 바꾸기로 글 상자에 포커스가 옮겨 가도 누른 숫자가 이름 칸에 찍히지 않게

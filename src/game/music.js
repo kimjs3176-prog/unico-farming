@@ -41,8 +41,9 @@ export class Music {
 
   start() {
     const c = this.audio._ctx();
-    if (!c || this.on) return;
-    this.on = true;
+    if (!c) { this._want = true; return; } // 앱이 뒤에 가 있어 소리를 못 켬 → 돌아올 때(resume) 시작
+    if (this.on) return;
+    this.on = true; this._want = false;
     this.nextTime = c.currentTime + 0.3;
     // 비·바람 루프 (게인으로 세기 조절)
     const loop = (type, freq, q) => {
@@ -65,7 +66,8 @@ export class Music {
 
   /** 돌아올 때: 밀린 박자를 한꺼번에 몰아 치지 않도록 지금 시각부터 이어서 */
   resume() {
-    if (!this.on || this.timer) return;
+    if (!this.on) { if (this._want) this.start(); return; }
+    if (this.timer) return;
     const c = this.audio.ctx;
     if (c) this.nextTime = Math.max(this.nextTime, c.currentTime + 0.05);
     this.timer = setInterval(() => this.schedule(), 25);

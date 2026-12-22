@@ -149,3 +149,16 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .gfx-row input[type=range], .gfx-row select { min-height: 44px; }
   .hud-top .calendar { min-height: 44px; }
 }
+/* 방·선물 고르기: 빈 안내 줄은 두 칸을 다 씀 */
+.room-list > .row, .seed-grid > .row, .gift-grid > .row { grid-column: 1 / -1; }
+/* 낚시 가게(좁은 화면): 이름·설명은 첫 줄, 값과 단추는 둘째 줄 오른쪽 */
+@media (max-width: 600px) {
+  .row.shop-row { flex-wrap: wrap; justify-content: flex-end; }
+  .panel .row.shop-row .nm { flex: 1 1 calc(100% - 44px); }
+}
+/* 손가락으로 누르는 기기: 작은 단추·입력칸도 44px */
+@media (pointer: coarse) {
+  .name-input, .map-places button, .mk-sellhead button { min-height: 44px; }
+}
+/* 창 자체의 초점은 Tab 출발점일 뿐 테두리를 그리지 않음 */
+.panel:focus { outline: none; }

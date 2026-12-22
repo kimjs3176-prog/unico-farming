@@ -38,7 +38,8 @@ export class Net {
     this.hiddenAt = 0;
     this.lastRecv = 0; // 마지막으로 무엇이든 받은 시각
     this.goal = null;      // 방 공동 목표 (서버가 알려 줌)
-    this.ghosts = new Map(); // 그리지 않는 옛 접속 번호 → 같은 사람의 새 접속 번호
+    this.ghosts = new Map(); // 그리지 않는 옛 접속 번호 → { now: 같은 사람의 새 접속 번호, x, z: 마지막 자리 }
+    this.awake = new Set();  // 같은 농장이지만 움직이는(살아 있는) 접속
     this.contribQ = 0;     // 아직 보내지 않은 기여
     this.contribAt = 0;    // 마지막으로 보낸 시각
     this.shares = {};      // 목표 열쇠 → 내가 보낸 수 (표시용)
@@ -234,7 +235,7 @@ export class Net {
         if (m.goal) this.setGoal(m.goal); // Cloudflare 릴레이는 welcome 에, Node 서버는 바로 뒤 'goal' 로
         break;
       case 'joined': this.upsert(m.p); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); g.ui.toast(g.social?.isFriend(m.p.name) ? `⭐ 친구 ${m.p.name} 님이 들어왔어요!` : `🦄 ${m.p.name} 님이 입장했어요`); break;
-      case 'left': this.removeRemote(m.id); this.ghosts.delete(m.id); for (const [old, now] of this.ghosts) if (now === m.id) this.ghosts.delete(old); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); break;
+      case 'left': this.removeRemote(m.id); this.ghosts.delete(m.id); this.awake.delete(m.id); for (const [old, gh] of this.ghosts) if (gh.now === m.id) this.ghosts.delete(old); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); break;
       case 'state': for (const p of m.players) this.upsert(p); break;
       case 'chat': { const r = this.remote.get(m.id); if (m.id === this.id) { g.ui.chatLine(g.playerName, m.text, true); g.player.unico.say(m.text); } else { g.ui.chatLine(m.name, m.text); r?.unico.say(m.text); } break; }
       case 'full': g.ui.toast('⚠️ 모든 방이 가득 찼어요. 혼자 플레이하다가 자리가 나면 다시 들어가요'); break;
@@ -255,11 +256,15 @@ export class Net {
 
   upsert(p) {
     if (p.id === this.id) return;
-    if (this.ghosts.has(p.id)) return;
+    const gh = this.ghosts.get(p.id);
+    if (gh) { // 움직이면 끊긴 옛 접속이 아니라 같은 농장을 다른 기기에서 함께 연 것 → 그림
+      if (p.x === undefined || (p.x === gh.x && p.z === gh.z)) return;
+      this.ghosts.delete(p.id); this.awake.add(p.id);
+    }
     // 망이 바뀌어 다시 붙으면 옛 접속이 잠시 남음: 내 옛 접속은 그리지 않고, 다른 사람은 나중 접속만 (선물·인사가 옛 접속으로 가지 않게)
-    if (p.clientId) {
-      const older = p.clientId === this.game.social?.giftClientId ? p.id : [...this.remote].find(([id, o]) => id !== p.id && o.clientId === p.clientId)?.[0];
-      if (older !== undefined) { const drop = older === p.id ? p.id : Math.min(older, p.id); this.ghosts.set(drop, older === p.id ? this.id : Math.max(older, p.id)); this.removeRemote(drop); if (drop === p.id) return; }
+    if (p.clientId && !this.awake.has(p.id)) {
+      const older = p.clientId === this.game.social?.giftClientId ? p.id : [...this.remote].find(([id, o]) => id !== p.id && o.clientId === p.clientId && !this.awake.has(id))?.[0];
+      if (older !== undefined) { const drop = older === p.id ? p.id : Math.min(older, p.id); const at = drop === p.id ? p : this.remote.get(drop).target; this.ghosts.set(drop, { now: older === p.id ? this.id : Math.max(older, p.id), x: at.x, z: at.z }); this.removeRemote(drop); if (drop === p.id) return; }
     }
     let r = this.remote.get(p.id);
     if (!r) {
@@ -289,7 +294,7 @@ export class Net {
   }
 
   removeRemote(id) { const r = this.remote.get(id); if (r) { this.game.world.scene.remove(r.unico.group); r.unico.dispose(); this.remote.delete(id); } }
-  clearRemote() { this.ghosts.clear(); for (const id of [...this.remote.keys()]) this.removeRemote(id); }
+  clearRemote() { this.ghosts.clear(); this.awake.clear(); for (const id of [...this.remote.keys()]) this.removeRemote(id); }
 
   update(dt) {
     const g = this.game;

@@ -58,13 +58,21 @@ export class Input {
     this.hover = null; // 마우스 위치 (커서 모양 갱신용)
     this.down = null;
 
+    // 초점을 Tab 으로 옮겼는지: 그때만 버튼이 Enter·Space 를 가짐 (마우스로 누른 버튼에 초점이 남아 있어도 Space 는 점프)
+    this.byTab = false;
+    window.addEventListener('keydown', (e) => { if (e.code === 'Tab') this.byTab = true; }, true);
+    window.addEventListener('pointerdown', () => { this.byTab = false; }, true);
     window.addEventListener('keydown', (e) => {
       if (e.isComposing) return; // 한글 조합 중 키는 게임 입력이 아님
       const T = e.target, slider = T?.tagName === 'INPUT' && (T.type === 'range' || T.type === 'checkbox'); // 글 쓰는 칸이 아니면 Esc 는 창 닫기
       if (T && (T.tagName === 'INPUT' || T.tagName === 'TEXTAREA') && !(slider && e.code === 'Escape')) return;
+      const press = e.code === 'Enter' || e.code === 'Space', arrow = e.code.startsWith('Arrow');
+      const ctl = T?.closest?.('button, select, summary, a[href]'), select = ctl?.tagName === 'SELECT';
+      if (ctl && ((press && (this.byTab || select)) || (arrow && select))) return; // 고른 버튼·목록이 쓰는 키는 게임으로 새지 않음
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      // 창 안에서는 화살표·Space 로 내용을 넘겨 볼 수 있게 둠
+      if (arrow || e.code === 'Space') { if (ctl || !T?.closest?.('.panel')) e.preventDefault(); } else if (ctl && press && this.enabled) e.preventDefault(); // 마우스로 눌렀던 버튼이 Enter 로 또 눌리지 않게
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
