@@ -20,7 +20,7 @@ const MOTE_DUSK = new THREE.Color(0xffb35a);
 const NIGHT_WATER = new THREE.Color().setRGB(0.13, 0.17, 0.31, THREE.LinearSRGBColorSpace);
 const LAMP_SLOTS = 4; // 물에 비치는 가로등 수
 
-/** 하늘 돔(그라데이션), 구름, 지평선 언덕, 잔디 인스턴싱, 연못 물결 — 분위기 레이어 */
+/** 하늘 돔(그라데이션·구름), 지평선 언덕, 잔디 인스턴싱, 연못 물결 — 분위기 레이어 */
 export class Scenery {
   constructor(world) {
     this.world = world;
@@ -116,21 +116,8 @@ export class Scenery {
       hill.scale.set(sx, sy, sz);
       scene.add(hill);
     }
-    // ---- 구름 ----
-    this.clouds = [];
-    this.cloudMats = new Set(); // 구름은 재질을 공유 → 색은 재질마다 한 번만 바꿈
-    const cloudSrc = world.assets.scenes.get('cloud');
-    for (let i = 0; i < 9; i++) {
-      const c = world.assets.clone('cloud');
-      c.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; this.cloudMats.add(o.material); } });
-      const s = 2.5 + rnd() * 3;
-      c.scale.set(s, s * 0.8, s);
-      c.position.set((rnd() - 0.5) * 220, 38 + rnd() * 18, (rnd() - 0.5) * 220);
-      c.userData.speed = 0.6 + rnd() * 0.8;
-      scene.add(c);
-      this.clouds.push(c);
-    }
-    void cloudSrc;
+    // 구름은 하늘 셰이더가 그림 (puff). 예전 구름 모델이 쓰던 난수만 넘겨 풀·꽃 자리를 그대로 둠
+    for (let i = 0; i < 45; i++) rnd();
     // ---- 잔디 인스턴싱 ----
     this._grass(rnd);
     // ---- 들꽃 ----
@@ -574,13 +561,6 @@ export class Scenery {
       this.sunU.value.copy(sunPos).normalize();
       if (this.sunU.value.y < 0.05) this.sunU.value.set(-0.3, 0.6, 0.5); // 밤: 달빛 방향 (약하게)
     }
-    const visible = Math.round(3 + weather.cloud * (this.clouds.length - 3));
-    for (let i = 0; i < this.clouds.length; i++) {
-      const c = this.clouds[i];
-      c.visible = i < visible;
-      c.position.x += c.userData.speed * (1 + weather.wind * 6) * dt;
-      if (c.position.x > 130) c.position.x = -130;
-    }
     // 풀 거리 제한 (저사양): 기준점은 캐릭터, 먼 칸은 아예 끄고 경계는 셰이더에서 부드럽게
     const far = this.world.quality?.grassFar || 0, fp = this.world.focusPos;
     if (this.grass) {
@@ -633,12 +613,7 @@ export class Scenery {
       if (this.world.scene?.fog) U.fogCol.value.copy(this.world.scene.fog.color);
       U.wx.value = rk.wx; U.conv.value = u.conv.value;
     }
-    // 구름: 노을이면 아랫면이 물듦
-    const tint = (this._tint ||= new THREE.Color()).setHex(0xffffff).lerp(u.glow.value, u.dusk.value * 0.55);
     this.sky.position.copy(this.world.cameraPos || this.sky.position);
-    const cloudShade = (0.5 + 0.5 * daylight) * (1 - weather.precip * 0.4);
-    const cc = (this._cloudCol ||= new THREE.Color()).copy(tint).multiplyScalar(cloudShade);
-    for (const m of this.cloudMats) m.color?.copy(cc);
   }
 }
 

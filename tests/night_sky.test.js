@@ -11,7 +11,7 @@ function skyAt(daylight, world = {}, cloud = 0) {
   const V = (x) => ({ value: x }), C = () => V(new THREE.Color());
   const s = Object.assign(Object.create(Scenery.prototype), {
     windUniform: V(0), windStrength: V(0), waterUniform: V(0),
-    t: 0, world, clouds: [], cloudMats: [], sky: new THREE.Object3D(),
+    t: 0, world, sky: new THREE.Object3D(),
     skyUniforms: { top: C(), horizon: C(), bottom: C(), sunDir: V(new THREE.Vector3()), sunColor: C(), glow: C(), dusk: V(0), night: V(0), conv: V(0), day: V(0), cloudy: V(0), time: V(0) },
   });
   s.update(0.016, daylight, new THREE.Vector3(40, daylight > 0.6 ? 70 : -4, 35), { cloud, precip: 0, fog: 0, wind: 0 });

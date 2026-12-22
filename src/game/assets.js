@@ -19,7 +19,7 @@ const KEEP_PART = /^(SignBoard|RoofTint|SensorPole|Canopy|Fruit|Blades|Rotor|Whe
 /** 블렌더에서 생성한 환경 GLB 목록 (public/models). 캐릭터 유니코는 src/game/unico.js 에서 코드로 생성 */
 export const ENV_MODELS = [
   'tree', 'pine', 'bush', 'rock', 'flowers', 'hay_bale', 'fence', 'smartfarm',
-  'market', 'sign', 'trough', 'plot', 'crops', 'hen', 'crow', 'beehive', 'tractor', 'drone', 'wheelbarrow', 'cloud',
+  'market', 'sign', 'trough', 'plot', 'crops', 'hen', 'crow', 'beehive', 'tractor', 'drone', 'wheelbarrow',
   'crate', 'barrel', 'lamp', 'bench', 'mailbox', 'scarecrow', 'thresher', 'dock', 'planter', 'fruit_tree', 'koat_hq', 'booth',
 ];
 
