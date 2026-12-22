@@ -19,6 +19,7 @@ export class SmartFarmView {
     const g = this.game;
     g.farm.sim.boost = this.t < this.boostUntil ? this.boostMult : 1;
     if (this.active) {
+      if (g.ui.panel) return { d: -1, label: '⏸️ 창을 닫으면 이어서 해요', key: 'smart' }; // 창을 연 동안은 멈춤
       const done = this.sim.tick(dt);
       if (this.sim.newEvent) { g.ui.smartEvent?.(this.sim.newEvent.name); g.audio.play('alert', 0.8); this.sim.newEvent = null; }
       g.ui.updateSmartfarm(this.sim, mgTick(g, this.sim.time, this.tickRef));

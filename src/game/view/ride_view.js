@@ -359,7 +359,7 @@ export class RideView {
     g.audio.engineStart?.(ride.engine); // 화면을 벗어났다 돌아오면 다시 켬 (켜져 있으면 그대로)
     g.audio.engineSet?.(Math.abs(v.speed) / (ride.spec.MAX || 1), ride.plow ? this.plowDown : !v.pushing);
     // 내리기: E (터치는 화면의 🚪 내리기 버튼 — 운전 중엔 E 버튼이 숨음)
-    if (input.justPressed('KeyE')) { this.dismount(); return null; }
+    if (input.justPressed('KeyE')) { input.consume(); this.dismount(); return null; }
     g.ui.updateDrivePad?.(v, this.plowDown);
     // 터치: 화면 버튼(🪓 쟁기·🔔 따르릉·🚪 내리기)에 이름이 있으니 상태만 짧게 (폰에서 한 줄에 들어가게)
     const touch = touchUI(), F = this.field;

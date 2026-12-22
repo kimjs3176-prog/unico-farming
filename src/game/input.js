@@ -226,6 +226,12 @@ export class Input {
     return { x, y };
   }
 
+  /** 이번 프레임의 '하기' 입력(E·Enter·Space·탭)을 써 버림: 내리기·낚아채기에 쓴 E 가 옆의 다른 안내까지 실행하지 않게 */
+  consume() {
+    for (const k of ['KeyE', 'Enter', 'Space']) this.pressed.delete(k);
+    this.interactTap = false;
+  }
+
   interact() {
     const v = this.justPressed('KeyE') || this.justPressed('Enter') || this.interactTap;
     return v;

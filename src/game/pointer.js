@@ -353,7 +353,7 @@ export class PointerNav {
 
   click(sx, sy, touch = false) {
     const g = this.game;
-    if (g.nature.fishing || g.rice.threshing) { g.input.interactTap = true; return; } // 낚시 중 클릭 = 당기기, 탈곡 중 = 연타
+    if (g.nature.fishing || g.rice.threshing) return; // 당기기·연타는 main 의 stepLogic 이 먼저 처리
     if (g.dialogue?.active) { g.dialogue.advance(); return; } // 대화 중 화면을 누르면 다음 줄 (E 키와 같게)
     if (g.cinema?.locked || g.dialogue?.justClosed?.()) return;
     if (g.ui.panel || g.ride.driving || g.smartfarm.active) return;

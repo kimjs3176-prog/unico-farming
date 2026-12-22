@@ -9,6 +9,10 @@ import { GameProgress } from '../src/game/game_progress.js';
 import { GameTravel } from '../src/game/game_travel.js';
 import { HerdingGame } from '../src/game/view/herding_game.js';
 import { DecorView } from '../src/game/view/decor_view.js';
+import { NatureView } from '../src/game/view/nature_view.js';
+import { RiceView } from '../src/game/view/rice_view.js';
+import { SmartFarmView } from '../src/game/view/smartfarm_view.js';
+import { Input } from '../src/game/input.js';
 import '../src/ui/panels/festival_data.js';
 const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
 
@@ -93,4 +97,44 @@ test('켜 둔 창(공사·축사·퇴비통)은 1초마다 고치고, 창이 바
     assert.match(body, /setInterval\(/, f);
     assert.match(body, /g\.ui\.panel !== p\) return clearInterval\(timer\)/, f);
   }
+});
+
+test('낚시·탈곡·환경 제어 중 창을 열면 시간이 멈추고, 닫으면 이어짐', () => {
+  const g = { ui: { panel: {} }, audio: {}, input: {}, player: { unico: {} }, farm: { sim: {} } };
+  const fishing = { t: 3, phase: 'wait' }, threshing = { t: 2, gauge: 0.5 };
+  let ticks = 0;
+  assert.equal(NatureView.prototype.updateFishing.call({ game: g, fishing }, 1).d, -1);
+  assert.equal(RiceView.prototype.updateThreshing.call({ game: g, threshing }, 1).d, -1);
+  assert.equal(SmartFarmView.prototype.update.call({ game: g, t: 0, boostUntil: 0, active: true, sim: { tick: () => { ticks++; } } }, 1, {}, {}).d, -1);
+  assert.deepEqual([fishing.t, threshing.t, threshing.gauge, ticks], [3, 2, 0.5, 0]);
+});
+
+test('내리기·낚아채기에 쓴 E 는 같은 프레임의 다른 안내를 실행하지 않음', () => {
+  const i = Object.assign(Object.create(Input.prototype), { enabled: true, pressed: new Set(['KeyE', 'KeyR']), interactTap: true });
+  assert.equal(!!i.interact(), true);
+  i.consume();
+  assert.equal(!!i.interact(), false);
+  assert.ok(i.justPressed('KeyR'), '다른 키는 그대로');
+  assert.match(read('game/view/ride_view.js'), /justPressed\('KeyE'\)\) \{ input\.consume\(\); this\.dismount\(\)/);
+  const nv = read('game/view/nature_view.js');
+  assert.match(nv.slice(nv.indexOf('  endFishing(r)'), nv.indexOf('  endFishing(r)') + 200), /consume/);
+});
+
+test('낚시 중 화면 누르기는 낚시가 움직이기 전에 당기기로 바뀜', () => {
+  const src = read('main.js'), at = src.indexOf('input.interactTap = true; input.clicks.length = 0;');
+  assert.ok(at > 0 && at < src.indexOf('pick(this.nature.update(') && at < src.indexOf('pick(this.rice.update('));
+});
+
+test('밤에 나온 곤충은 밤 동안 그대로이고, 낮이 되면 바뀜', () => {
+  const src = read('game/view/nature_view.js'), body = src.slice(src.indexOf('  spawnBug(b)'), src.indexOf('  spawnBug(b)') + 500);
+  assert.match(body, /b\.night = night;/);
+  assert.match(src, /b\.night !== night &&/);
+  assert.doesNotMatch(src, /'bug_firefly' \|\| !!ITEMS/);
+});
+
+test('드론 방제: 방향키에서 손을 떼면 목표를 지금 자리로 당기고, 창을 벗어나면 눌린 키를 지움', () => {
+  const src = read('ui/minigames/drone_spray.js');
+  assert.match(src, /else if \(keyFly\)[\s\S]{0,160}setTarget\(sim\.drone\.x \+ sim\.drone\.vx/);
+  assert.match(src, /addEventListener\('blur', off\)/);
+  assert.match(src, /removeEventListener\('blur', off\)/);
 });

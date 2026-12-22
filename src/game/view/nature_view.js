@@ -34,6 +34,7 @@ const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quater
 const seasonsText = (fruit) => (ITEMS[fruit]?.seasons || []).map((k) => SEASON[k]?.name).filter(Boolean).join('·');
 const BUG_COLOR = { bug_butterfly: 0xffffff, bug_swallowtail: 0xf6d64a, bug_dragonfly: 0xe0413a, bug_ladybug: 0xd93025, bug_beetle: 0x5a3a22, bug_firefly: 0xd8ff6a };
 
+const PAUSED = { d: -1, label: '⏸️ 창을 닫으면 이어서 낚시해요', key: 'fish' };
 const CATCH_WAIT = 0.6; // 채를 휘두르는 동안 곤충이 남아 있는 한도(초)
 
 /**
@@ -166,6 +167,7 @@ export class NatureView {
   spawnBug(b) {
     const night = this.night;
     b.kind = rollBug(Math.random, { night, raining: ['rain', 'storm'].includes(this.game.world.weatherKind), season: this.season });
+    b.night = night;
     if (!b.kind) { b.g.visible = false; b.respawn = 20; return; } // 이 계절·시간엔 나올 곤충이 없음
     // 꽃·풀밭 위 아무 곳 (길·논·연못 제외)
     for (let k = 0; k < 30; k++) {
@@ -218,7 +220,8 @@ export class NatureView {
     for (const b of this.bugs) {
       if (!b.g.visible) { b.respawn -= dt; if (b.respawn <= 0) this.spawnBug(b); continue; }
       if (b.caught > 0) { b.caught -= dt; if (b.caught <= 0) b.g.visible = false; continue; }
-      if ((b.kind === 'bug_firefly' || !!ITEMS[b.kind]?.night) !== night && Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
+      if (b.night !== night && // 밤낮이 바뀐 뒤에만 (밤에도 나오는 장수풍뎅이가 다가가는 사이 사라지지 않게)
+        Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
       b.phase += dt;
       const fly = b.kind !== 'bug_ladybug' && b.kind !== 'bug_beetle' && !ITEMS[b.kind]?.ground;
       const r = fly ? 1.6 : 0.3;
@@ -384,6 +387,7 @@ export class NatureView {
 
   updateFishing(dt) {
     const g = this.game, f = this.fishing, u = g.player.unico, input = g.input;
+    if (g.ui.panel) { g.audio.reel?.(0); return PAUSED; } // 창을 연 동안은 멈춤 (입력이 꺼져 있어 입질·힘겨루기를 놓치지 않게)
     f.t += dt;
     const tip = this._tip();
     // 던지기: 손을 앞으로 휘두르는 순간(0.42초)부터 찌가 포물선으로 날아감
@@ -521,6 +525,7 @@ export class NatureView {
   endFishing(r) {
     const g = this.game, f = this.fishing, u = g.player.unico;
     this.fishing = null;
+    g.input?.consume?.();
     g.audio.reelStop?.();
     this.bobber.visible = this.line.visible = this.fishShadow.visible = false;
     this.fishShadow.scale.set(0.6, 1.4, 1);

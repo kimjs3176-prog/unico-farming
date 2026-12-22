@@ -265,6 +265,7 @@ export class RiceView {
 
   updateThreshing(dt) {
     const th = this.threshing, g = this.game;
+    if (g.ui.panel) return { d: -1, label: '⏸️ 창을 닫으면 이어서 탈곡해요', key: 'thresh' }; // 창을 연 동안은 시간이 가지 않음
     if (g.input.justPressed('KeyE') || g.input.justPressed('Space') || g.input.interactTap) this.mash();
     th.t += dt;
     if (th.jam > 0) th.jam -= dt;

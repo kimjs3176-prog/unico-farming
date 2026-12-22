@@ -440,6 +440,8 @@ class Game {
     const pick = (p) => cand.add(p);
     let prompt = null;
     const pw = this.home.inside ? this.home.outVec : pp; // 집 안이면 바깥 것들은 문 앞 기준
+    // 낚시·탈곡 중 화면 누르기 = 당기기·연타: 낚시·논이 이번 프레임에 볼 수 있게 먼저 바꿈 (걸어가기로 쓰지 않음)
+    if (input.clicks.length && !this.ui.panel && (this.nature.fishing || this.rice.threshing)) { input.interactTap = true; input.clicks.length = 0; }
     pick(this.ride.update(dt, input, pw));
     if (!this.ride.driving) {
       pick(this.smartfarm.update(dt, input, pw));
