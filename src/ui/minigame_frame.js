@@ -66,15 +66,28 @@ export function mgIntro(g, o) {
   return p;
 }
 
+/** 미니게임이 화면을 덮은 동안: 이 키는 미니게임 것 → 뒤의 농장 단축키(Q·I·P·E…)로 새지 않게. 글 쓰는 칸·Tab·Ctrl 조합은 그대로 */
+export function mgHoldKey(e) {
+  const T = e.target?.tagName;
+  if (T === 'INPUT' || T === 'TEXTAREA' || e.code === 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  e.stopPropagation();
+  return true;
+}
+
 /** 3·2·1·시작! (약 2.6초) */
 export function mgCountdown(g) {
+  const before = g.ui?.panel || null;
   return new Promise((resolve) => {
     const el = h('div', 'mg-count');
     document.getElementById('ui').append(el);
     const steps = ['3', '2', '1', '시작!'];
     let i = 0;
     const next = () => {
-      if (i >= steps.length) { el.remove(); resolve(); return; }
+      if (i >= steps.length) {
+        el.remove();
+        if (!before && g.ui?.panel) g.ui.closePanel(); // 세는 동안 연 다른 창은 접고 시작 (창 뒤에서 시간이 가지 않게)
+        resolve(); return;
+      }
       el.innerHTML = `<span class="${i === 3 ? 'go' : ''}">${steps[i]}</span>`;
       g.audio.play(i === 3 ? 'go' : 'count');
       i++;

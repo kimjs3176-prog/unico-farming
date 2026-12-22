@@ -1,6 +1,6 @@
 import { touchUI } from '../../game/input.js';
 import { DroneSim, COLS, ROWS, PAD, TANK, CURE_TIME, SPREAD_AFTER, DRONE_TIME } from '../../game/sim/drone.js';
-import { mgTick } from '../minigame_frame.js';
+import { mgTick, mgHoldKey } from '../minigame_frame.js';
 
 /**
  * 미니게임: 드론 방제 (스마트팜). 규칙은 sim/drone.js, 여기는 그리기·조작만.
@@ -43,7 +43,7 @@ export function playDrone(game) {
       sb.addEventListener('pointerdown', on(true)); sb.addEventListener('pointerup', on(false)); sb.addEventListener('pointercancel', on(false)); sb.addEventListener('pointerleave', on(false));
     }
     const MOVE = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-    const kd = (e) => {
+    const kd = (e) => { mgHoldKey(e);
       if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); e.stopPropagation(); }
       else if (e.code === 'Space') { keySpray = true; spraySync(); e.preventDefault(); e.stopPropagation(); }
       else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }

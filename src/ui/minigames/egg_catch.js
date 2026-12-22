@@ -1,3 +1,4 @@
+import { mgHoldKey } from '../minigame_frame.js';
 import { touchUI } from '../../game/input.js';
 import { josa } from '../../game/sim/josa.js';
 
@@ -31,7 +32,7 @@ export function playEggCatch(game, skin = null) {
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerdown', (e) => { move(e); if (st.over) finish(); else st.started = true; });
     cv.addEventListener('touchmove', (e) => { e.preventDefault(); move(e); }, { passive: false });
-    const kd = (e) => { if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { st.keys.add(e.code); st.started = true; st.target = null; e.preventDefault(); } if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } if (!st.started && !st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) { if (!e.repeat) st.started = true; e.preventDefault(); return; } if (st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) finish(); };
+    const kd = (e) => { mgHoldKey(e); if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { st.keys.add(e.code); st.started = true; st.target = null; e.preventDefault(); } if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } if (!st.started && !st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) { if (!e.repeat) st.started = true; e.preventDefault(); return; } if (st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) finish(); };
     const ku = (e) => st.keys.delete(e.code);
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
     const off = () => st.keys.clear(); // 창을 바꾸면 누르던 키를 놓은 것으로 (바구니가 벽에 붙지 않게)

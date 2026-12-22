@@ -233,6 +233,10 @@ export class Net {
         this.fails = 0; this.welcomeAt = Date.now();
         if (!this.pongOk) this.send({ t: 'ping' }); // 이 서버가 ping 에 답하는지 한 번 확인 (옛 서버면 probe 를 쓰지 않음)
         this.id = m.id; this.room = m.room; this.count = m.count; g.ui.setOnline(m.count, m.room); for (const p of m.players) this.upsert(p);
+        if (this.wantRoom && m.room && m.room !== this.wantRoom) { // 고른 방이 꽉 차 다른 방으로: 알려 주고, 다시 접속해도 지금 방으로
+          g.ui.toast(`🚪 ${this.wantRoom}은 자리가 없어서 ${m.room}으로 들어왔어요`);
+          this.wantRoom = m.room;
+        }
         if (m.goal) this.setGoal(m.goal); // Cloudflare 릴레이는 welcome 에, Node 서버는 바로 뒤 'goal' 로
         break;
       case 'joined': this.upsert(m.p); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); g.ui.toast(g.social?.isFriend(m.p.name) ? `⭐ 친구 ${m.p.name} 님이 들어왔어요!` : `🦄 ${m.p.name} 님이 입장했어요`); break;
