@@ -71,6 +71,30 @@ const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function'
 /** 잠깐 쉼 (노드 테스트에서는 프로세스를 붙잡지 않게) */
 const pause = (ms) => new Promise((r) => { const t = setTimeout(r, ms); t?.unref?.(); });
 
+/** 침엽수 줄기 끝이 닿아도 되는 높이 (잎 꼭대기 대비). 원본은 0.87~0.92 라 뾰족한 맨 위 잎 옆으로 삐져나옴 */
+export const TRUNK_TOP = 0.76;
+/** 침엽수 줄기 끝을 맨 위 잎 속으로 넣음 (받을 때 한 번) */
+export function tuckTrunk(root) {
+  const trunks = [];
+  let top = -Infinity, low = Infinity; // 묶음 모델은 좌표의 0 이 바닥이 아님 → 줄기 밑에서부터 잰 높이로
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    low = Math.min(low, o.geometry.boundingBox.min.y);
+    if (/^wood/.test(o.material.name)) { trunks.push(o.geometry); return; }
+    top = Math.max(top, o.geometry.boundingBox.max.y);
+  });
+  if (!(top > low)) return;
+  const lim = low + (top - low) * TRUNK_TOP;
+  for (const g of trunks) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > lim) p.setY(i, lim);
+    p.needsUpdate = true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  }
+}
+
 export class Assets {
   constructor() {
     this.loader = new GLTFLoader();
@@ -110,6 +134,7 @@ export class Assets {
             node.position.set(0, 0, 0);
             g.add(node);
             prepare(g);
+            if (/^pine_\d$/.test(node.name)) tuckTrunk(g);
             applyLeafRole(g, node.name, this.leafMats);
             this.scenes.set(node.name, g);
           }
