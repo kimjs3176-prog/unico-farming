@@ -351,8 +351,8 @@ class Game {
     if (!touchUI()) return;
     try { if (localStorage.getItem(CAM_KEY + '.hint')) return; } catch { return; }
     const tick = () => {
-      if (this._introPending || !this.flags.intro || this.cinema?.locked || this.dialogue?.active || this.ui?.panel) return setTimeout(tick, 1500);
-      this.ui.toast('🎥 오른쪽 화면을 밀면 시점이 돌아가요 · ＋/－ 버튼으로 가까이/멀리 · ⤴ 버튼으로 점프');
+      if (this._introPending || !this.flags.intro || this.cinema?.locked || this.dialogue?.active || this.ui?.panel || document.querySelector('.coach')) return setTimeout(tick, 1500); // 손가락 그림 안내(끌어서 둘러보기)가 끝난 뒤, 거기 없는 것만
+      this.ui.toast('🎥 ＋/－ 버튼으로 가까이/멀리 · ⤴ 버튼으로 점프');
       try { localStorage.setItem(CAM_KEY + '.hint', '1'); } catch { /* 무시 */ }
     };
     setTimeout(tick, 2500);

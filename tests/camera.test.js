@@ -46,3 +46,18 @@ test('추적 카메라: 터치 기기는 멀리서 시작, 저장값이 있으�
   const pc = new FollowCamera(cam, {});
   assert.equal(pc.distance, 9);
 });
+
+test('시작 카메라: 세로 폰에서 집이 카메라 앞(가까운 화면)에 걸리지 않음, 컴퓨터는 정북 그대로', async () => {
+  const { FollowCamera, startYaw } = await import('../src/game/camera.js');
+  const THREE = await import('three');
+  const { LAYOUT } = await import('../src/game/world.js');
+  assert.equal(startYaw({ touch: false, aspect: 1.6 }), 0);
+  assert.equal(startYaw({ touch: true, aspect: 2 }), 0);
+  const aspect = 390 / 844, c = new FollowCamera(new THREE.PerspectiveCamera(50, aspect), { touch: true, aspect });
+  const D = c.distance * Math.cos(c.pitch), SPAWN = [0, 9], HALF_WALL = 1.6, H = LAYOUT.home;
+  const cam = [SPAWN[0] + Math.sin(c.yaw) * D, SPAWN[1] + Math.cos(c.yaw) * D];
+  // 카메라에서 나를 보는 선의 오른쪽으로 집 왼쪽 벽이 얼마나 떨어졌나
+  const f = [-Math.sin(c.yaw), -Math.cos(c.yaw)], w = [H.x - HALF_WALL - cam[0], H.z - cam[1]];
+  const fwd = w[0] * f[0] + w[1] * f[1], side = -w[0] * f[1] + w[1] * f[0];
+  assert.ok(fwd < 0 || side > 2.5, `앞 ${fwd.toFixed(1)} 옆 ${side.toFixed(1)}`);
+});

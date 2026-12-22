@@ -91,7 +91,7 @@ export function introSteps(g) {
     { run: () => {
       // 끝나면 내 뒤에서 밭(북쪽)을 바라봄
       if (me) me.facing = Math.PI;
-      if (g.followCam) g.followCam.yaw = 0;
+      if (g.followCam) g.followCam.yaw = g.followCam.startYaw ?? 0;
       if (pet) pet.settle?.(0);
       g.flags.petIntro = true;
       sendLetter(g, 'star0'); // '유니코 마을 살리기' 편지 (📬 표시로 언제든 읽음)
