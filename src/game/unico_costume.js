@@ -134,8 +134,13 @@ const BUILD = {
     const head = [[cyl(0.21, 0.22, 0.24, { p: [0, 0.48, -0.02] }, 24), w]];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TWO_PI; head.push([sph(0.13, { p: [Math.cos(a) * 0.11, 0.66, -0.02 + Math.sin(a) * 0.11] }), w]); }
     head.push([sph(0.15, { p: [0, 0.7, -0.02] }), w]);
+    const flare = (h) => Math.max(0, 0.45 - h) * 0.1;
     const body = [
-      [shell(0.22, 0.8, { off: 0.036, phi0: -1.05, len: 2.1, ny: 12, nphi: 14, flare: (h) => Math.max(0, 0.45 - h) * 0.1 }), apron], // 앞치마 (흰 몸에 묻히지 않게 연회색)
+      // 남색 테두리: 흰 몸 위에서도 앞치마 모양이 보이게 (아랫단·윗단·양옆)
+      [shell(0.22, 0.25, { off: 0.041, phi0: -1.05, len: 2.1, ny: 1, nphi: 14, flare }), navy],
+      [shell(0.78, 0.805, { off: 0.041, phi0: -1.05, len: 2.1, ny: 1, nphi: 14, flare }), navy],
+      ...[-1.09, 1.03].map((phi0) => [shell(0.22, 0.805, { off: 0.041, phi0, len: 0.06, ny: 12, nphi: 1, flare }), navy]),
+      [shell(0.22, 0.8, { off: 0.036, phi0: -1.05, len: 2.1, ny: 12, nphi: 14, flare }), apron], // 앞치마 (흰 몸에 묻히지 않게 연회색)
       [shell(0.58, 0.61, { off: 0.043, ny: 1 }), navy], // 허리끈
       [box(0.14, 0.09, 0.02, { p: onBody(0.42, 0, 0.06).toArray() }), navy],
       [xf(new THREE.ConeGeometry(0.1, 0.16, 3), { r: [Math.PI + 0.25, 0, 0], p: onBody(0.8, 0, 0.05).toArray() }), red], // 목수건
