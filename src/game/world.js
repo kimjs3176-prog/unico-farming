@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bedPlants } from './view/greenhouse_plants.js';
 import { heightAt, HILLS, CHESTS, shoreR, shoreDist, shorePolygon, sandWidth, SHORES } from './terrain.js';
 import { Scenery } from './scenery.js';
 import { Precipitation } from './precip.js';
@@ -626,6 +627,7 @@ export class World {
     this.boxes.push({ x0: L.smartfarm.x - 4.2, z0: L.smartfarm.z - 4.6, x1: L.smartfarm.x + 4.2, z1: L.smartfarm.z + 4.6 });
     this.obstacles.push({ x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 1, r: 1.2 }, { x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 4, r: 0.9 });
     this.smartfarmModel = sf;
+    this.scene.add(bedPlants(L.smartfarm)); // 온실 베드의 토마토 포기
     sf.traverse((o) => { if (o.isMesh && o.material.emissiveIntensity > 0) this.lampMaterials.push(o.material); });
     // 풍차
     const wm = this.place('windmill', L.windmill.x, L.windmill.z, 0.5, 1, { r: 0.9 });

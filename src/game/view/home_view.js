@@ -59,14 +59,16 @@ function sphereBottom(o) {
 }
 
 /** 박공 지붕 (앞뒤로 기운 판 두 장 + 마룻대) */
-function roof(w, d, y, rise, mat = MAT.roof) {
+export function roof(w, d, y, rise, mat = MAT.roof) {
   const g = new THREE.Group(), half = d / 2 + 0.25, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half);
   for (const s of [-1, 1]) { const p = box(w + 0.5, 0.16, slope, mat, 0, y + rise / 2, s * half / 2); p.rotation.x = s * ang; g.add(p); }
   g.add(box(w + 0.6, 0.18, 0.22, MAT.roofD, 0, y + rise + 0.02, 0));
-  // 박공벽 (앞뒤 세모)
-  const tri = new THREE.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, rise); tri.closePath();
+  // 처마 밑 틈을 메우는 띠 + 박공벽 (용마루가 좌우로 뻗으므로 세모는 양옆에. 앞뒤에 두면 지붕을 뚫고 나옴)
+  const eave = rise * 0.25 / half;
+  g.add(box(w, eave, d, MAT.wallB, 0, y + eave / 2, 0));
+  const tri = new THREE.Shape(); tri.moveTo(-d / 2, eave); tri.lineTo(d / 2, eave); tri.lineTo(0, rise); tri.closePath();
   const geo = new THREE.ShapeGeometry(tri);
-  for (const s of [-1, 1]) { const t = new THREE.Mesh(geo, MAT.wallB); t.position.set(0, y, s * (d / 2 + 0.005)); if (s < 0) t.rotation.y = Math.PI; g.add(t); }
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(geo, MAT.wallB); t.position.set(s * w / 2, y, 0); t.rotation.y = s * Math.PI / 2; g.add(t); }
   return g;
 }
 
