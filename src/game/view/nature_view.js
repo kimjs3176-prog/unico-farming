@@ -234,7 +234,7 @@ export class NatureView {
       if (b.night !== night && // 밤낮이 바뀐 뒤에만 (밤에도 나오는 장수풍뎅이가 다가가는 사이 사라지지 않게)
         Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
       b.phase += dt;
-      const fly = b.kind !== 'bug_ladybug' && b.kind !== 'bug_beetle' && !ITEMS[b.kind]?.ground;
+      const fly = !!bugModel(b.kind).wing && !ITEMS[b.kind]?.ground; // 날개 있는 모양만 떠다님
       const r = fly ? 1.6 : 0.3;
       const bx = b.home.x + Math.sin(b.phase * 0.7) * r + Math.sin(b.phase * 1.9) * 0.4, bz = b.home.z + Math.cos(b.phase * 0.5) * r;
       b.g.position.set(bx, heightAt(bx, bz) + (fly ? 0.7 + Math.sin(b.phase * 2.3) * 0.35 : 0.04), bz);

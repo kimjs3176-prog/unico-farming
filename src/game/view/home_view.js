@@ -58,6 +58,7 @@ function sphereBottom(o) {
   return _sph.center.y - _sph.radius;
 }
 
+const GLASS_DAY = 0x9fd3ea; // 낮 유리창 색
 /** 박공 지붕 (앞뒤로 기운 판 두 장 + 마룻대) */
 export function roof(w, d, y, rise, mat = MAT.roof) {
   const g = new THREE.Group(), half = d / 2 + 0.25, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half);
@@ -191,7 +192,7 @@ export class HomeView {
     this.inside = false;
     this.outPos = { x: LAYOUT.home.door.x, z: LAYOUT.home.door.z - 0.8 };
     this.outVec = new THREE.Vector3(this.outPos.x, 0, this.outPos.z);
-    this.roomGlass = new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: 0.2, emissive: 0x9fd3ea, emissiveIntensity: 0.3 });
+    this.roomGlass = new THREE.MeshStandardMaterial({ color: GLASS_DAY, roughness: 0.2, emissive: 0x9fd3ea, emissiveIntensity: 0.3 });
     this.roomLampMat = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffc46b, emissiveIntensity: 0.2 });
     this.roomLight = new THREE.PointLight(0xffd6a0, 0, 16, 1.4);
     this.roomLight.position.set(IO.x, IO.y + 2.7, IO.z);
@@ -430,7 +431,7 @@ export class HomeView {
     this.roomLight.intensity = 0.9 + night * 2.4;
     this.roomLampMat.emissiveIntensity = 0.3 + night * 1.8;
     this.roomGlass.emissive.setHex(night > 0.5 ? 0x1b2a55 : 0x9fd3ea);
-    this.roomGlass.color.setHex(night > 0.5 ? 0x24345e : (this._glassDay ??= this.roomGlass.color.getHex())); // 방 불빛을 받아 밤에도 하늘색으로 보이던 것
+    this.roomGlass.color.setHex(night > 0.5 ? 0x24345e : GLASS_DAY); // 방 불빛을 받아 밤에도 하늘색으로 보이던 것
     this.roomGlass.emissiveIntensity = night > 0.5 ? 0.6 : 0.5;
     if (this.room.fire) { const f = this.room.fire; f.scale.y = 1 + Math.sin(performance.now() / 90) * 0.12; f.material.emissiveIntensity = 1.4 + Math.sin(performance.now() / 70) * 0.3; }
     // 옷장 미리보기: 창이 닫히면 카메라를 원래대로

@@ -53,3 +53,15 @@ test('트랙터에 탄 유니코의 뿔 끝이 지붕(2.68m) 아래', () => {
   const s = RIDES.find((r) => r.id === 'tractor').seat, ROOF = 2.68, HORN = 2.0, SIT = 0.1;
   assert.ok(s.h + (HORN - SIT) * s.scale < ROOF);
 });
+
+test('방 창문: 밤에 처음 들어갔다가 아침이 되면 낮 유리색으로 돌아옴', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/game/view/home_view.js', import.meta.url), 'utf8');
+  const line = src.match(/this\.roomGlass\.color\.setHex\(.*?\);/)[0], DAY = 0x9fd3ea;
+  const run = new Function('night', 'GLASS_DAY', line);
+  let hex = DAY;
+  const self = { roomGlass: { color: { setHex: (h) => { hex = h; }, getHex: () => hex } } };
+  run.call(self, 1, DAY);
+  assert.notEqual(hex, DAY);
+  run.call(self, 0, DAY);
+  assert.equal(hex, DAY);
+});
