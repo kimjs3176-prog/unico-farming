@@ -227,3 +227,9 @@
 @media (max-width: 600px) { .herd-hud { white-space: nowrap; } }
 .rod-lock { color: #7a5b3a; white-space: nowrap; }
 @media (pointer: coarse) { .mg-close { min-width: 44px; min-height: 44px; } }
+/* 낮은 PC 창 + 큰 글자: 논 안내판을 게이지만 남겨 작게 (안내 풍선·점프 단추를 덮지 않게) */
+@media (min-width: 601px) and (min-height: 501px) and (max-height: 760px) {
+  .ui-big .rice-panel { width: 220px; padding: 8px 12px; }
+  .ui-big .rice-panel h3 { font-size: 15px; margin-bottom: 4px; }
+  .ui-big .rice-panel :is(.lbl-row, .opt) { display: none; }
+}

@@ -100,3 +100,7 @@ body.panel-open #ui > .event-banner { display: none; }
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   body.panel-open:not(.panel-see) #ui > .toasts > .toast:not(:last-child) { display: none; }
 }
+/* 낮은 PC 창 + 큰 글자: 미니맵 아래 자리가 좁아 알림이 운전 단추(전진·내리기)를 덮음 → 왼쪽 목표 칩 아래로 */
+@media (min-width: 601px) and (min-height: 501px) and (max-height: 760px) {
+  .ui-big #ui.driving > .toasts { right: auto; left: calc(12px + var(--sal, 0px)); top: calc(var(--hud-b, 52px) + 86px); align-items: flex-start; }
+}

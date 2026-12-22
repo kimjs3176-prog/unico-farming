@@ -166,3 +166,13 @@ test('미니게임 안내: 키보드 글(숫자 키·←→·WASD)은 터치 화
   }
   for (const f of ['smartfarm_view', 'herding_game']) assert.match(read(`src/game/view/${f}.js`), /controls: touchUI\(\) \? /, f);
 });
+
+test('운전 중 넓은 화면: 채팅은 회전 단추(높이 74 + 아래 18px) 위에 놓임', () => {
+  const PAD_TOP = 74 + 18;
+  for (const env of [DESK, DESK2, WIDE, TABLET]) assert.ok(parseFloat(value(env, '#ui.driving > .chat', 'bottom')) > PAD_TOP, `${env.w}`);
+});
+
+test('낮은 PC 창 + 글자 "크게": 운전 알림은 왼쪽, 논 안내판은 게이지만', () => {
+  assert.equal(value(DESK2, '.ui-big #ui.driving > .toasts', 'right'), 'auto');
+  assert.equal(value(DESK2, '.ui-big .rice-panel', 'width'), '220px');
+});
