@@ -171,7 +171,7 @@ export const MarketPanel = {
         const total = ownedValue();
         if (total > 0) {
           foot.style.display = '';
-          foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b>${total.toLocaleString()}🪙</b>`));
+          foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b style="white-space:nowrap">${total.toLocaleString()}🪙</b>`));
           const ab = h('button', 'gold', '🧺 모두 판매하기');
           const need = neededGoods(g); // 오늘 주문·부탁에 쓸 물건이 섞여 있으면 한 번 더 물음
           ab.onclick = () => {

@@ -169,6 +169,7 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .ui-big .build-panel .build-row { flex-wrap: wrap; justify-content: flex-end; }
   .ui-big .build-panel .build-row > .nm { flex: 1 1 calc(100% - 50px); }
   .ui-big .mk-tabs { gap: 3px; }
+  .ui-big .panel.market { height: calc(90vh / var(--ui-zoom, 1)); height: calc(90dvh / var(--ui-zoom, 1)); max-height: none; }
   .ui-big .mk-tabs button { font-size: 13px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.04em; }
   .ui-big .dlg-name .dlg-hearts em { display: none; }
 }
