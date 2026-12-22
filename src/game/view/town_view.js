@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAYOUT } from '../world.js';
+import { LAYOUT, radialTexture } from '../world.js';
 import { TownSim, BUILDINGS, TIERS, MAX_TIER, tierPrice, tierLevel } from '../sim/town.js';
 import { reward, BUY_SOUND } from '../reward.js';
 import { ITEMS } from '../sim/items.js';
@@ -21,11 +21,41 @@ const MAT = {
   leaf: M(0x6dbb4f), leafD: M(0x4f9a3a), metal: M(0x9aa3ab, { roughness: 0.4, metalness: 0.5 }), water: M(0x6fc3e8, { roughness: 0.2 }),
   dirt: M(0x9c7550, { roughness: 1 }), rope: M(0xe9d7a8), red: M(0xe35d5d), yellow: M(0xfac03e), orange: M(0xf28c28), green: M(0x7ac943),
 };
+/** 밤 불빛 (낮 0): 등·방앗간 창 / 온실 유리 / 바닥 빛 고임의 가장 밝을 때 세기 */
+const GLOW_MAX = 2, GLASS_GLOW = 0.45, POOL_MAX = 0.7;
+MAT.glow = M(0xfff0d0, { emissive: 0xff9a3c, emissiveIntensity: 0 });
+MAT.glassLit = MAT.glass.clone(); MAT.glassLit.emissive.setHex(0xffb060); MAT.glassLit.emissiveIntensity = 0;
+MAT.pool = new THREE.MeshBasicMaterial({ color: 0xff8f3c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+/** 불빛 고임을 두는 건물과 지름 (물탱크는 불이 없음) */
+export const TOWN_LIGHTS = { pavilion: 6, stand: 6, glasshouse: 6.5, mill: 5 };
+/** 건물 앞바닥의 불빛 고임 (정자는 한 단 높은 돌바닥에도). 불이 없는 건물이면 null */
+export function townPool(type) {
+  const d = TOWN_LIGHTS[type];
+  if (!d) return null;
+  const g = new THREE.Group(), add = (size, y, z) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), MAT.pool);
+    p.rotation.x = -Math.PI / 2; p.position.set(0, y, z); p.renderOrder = 1; g.add(p);
+  };
+  add(d, 0.03, 1);
+  if (type === 'pavilion') add(3.2, 0.315, 0);
+  return g;
+}
+let glowK = -1;
+/** 밤 정도(0~1)에 맞춰 지은 건물의 불을 켬. 재질을 함께 쓰므로 건물 수와 상관없이 한 번만 */
+export function townGlow(k) {
+  if (k === glowK) return;
+  glowK = k;
+  MAT.glow.emissiveIntensity = k * GLOW_MAX; MAT.glassLit.emissiveIntensity = k * GLASS_GLOW; MAT.pool.opacity = k * POOL_MAX;
+}
+export const townGlowNow = () => ({ lamp: MAT.glow.emissiveIntensity, glass: MAT.glassLit.emissiveIntensity, pool: MAT.pool.opacity });
 const KIND = { wood: 'wood', woodD: 'wood', roofR: 'roof', stone: 'stone', metal: 'metal', dirt: 'soil' };
 for (const [k, m] of Object.entries(MAT)) enhanceMaterial(m, KIND[k] || 'base'); // 눈·비·시야 구멍 (유리는 투명이라 저절로 빠짐)
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const cyl = (rt, rb, h, m, seg = 10, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o; };
 const ball = (r, m, x, y, z, sy = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m); o.position.set(x, y, z); o.scale.y = sy; return o; };
+
+/** 매달린 등: 줄 + 갓 + 전구 */
+const lantern = (g, x, y, z) => g.add(cyl(0.015, 0.015, 0.22, MAT.woodD, 5, x, y + 0.24, z), cyl(0.05, 0.15, 0.09, MAT.woodD, 8, x, y + 0.12, z), ball(0.11, MAT.glow, x, y, z, 1.15));
 
 /** 건물 모양 (원점 = 바닥 가운데, 앞 = +z) */
 const SHAPES = {
@@ -36,6 +66,7 @@ const SHAPES = {
     const roof = cyl(0.05, 2.45, 1.1, MAT.roofR, 6, 0, 2.95, 0); g.add(roof);
     g.add(cyl(2.5, 2.5, 0.12, MAT.woodD, 6, 0, 2.38, 0));
     g.add(ball(0.16, MAT.yellow, 0, 3.58, 0));
+    lantern(g, 0, 1.98, 0);
     g.add(box(1.8, 0.1, 0.45, MAT.wood, 0, 0.75, -0.6), box(0.12, 0.45, 0.4, MAT.woodD, -0.75, 0.5, -0.6), box(0.12, 0.45, 0.4, MAT.woodD, 0.75, 0.5, -0.6));
     return g;
   },
@@ -60,6 +91,7 @@ const SHAPES = {
     const veg = [[MAT.orange, -1.1], [MAT.red, -0.35], [MAT.green, 0.4], [MAT.yellow, 1.15]];
     for (const [m, x] of veg) { g.add(box(0.62, 0.22, 0.5, MAT.woodD, x, 1.07, 0.45)); for (let k = 0; k < 4; k++) g.add(ball(0.11, m, x - 0.15 + (k % 2) * 0.3, 1.24, 0.35 + Math.floor(k / 2) * 0.2)); }
     const sign = box(1.6, 0.42, 0.06, MAT.yellow, 0, 2.15, 1.0); g.add(sign);
+    lantern(g, -1.15, 2.0, 0.75); lantern(g, 1.15, 2.0, 0.75);
     return g;
   },
   glasshouse() { // 유리 온실: 흰 뼈대 + 유리 + 박공 지붕 + 안쪽 화분 줄
@@ -68,9 +100,10 @@ const SHAPES = {
     g.add(box(W + 0.2, 0.18, D + 0.2, MAT.stone, 0, 0.09, 0));
     for (const x of [-W / 2, -W / 6, W / 6, W / 2]) for (const z of [-D / 2, D / 2]) g.add(box(0.07, H, 0.07, MAT.white, x, 0.18 + H / 2, z));
     for (const z of [-D / 2, D / 2]) g.add(box(W, 0.07, 0.07, MAT.white, 0, 0.18 + H, z));
-    g.add(box(W, H, 0.04, MAT.glass, 0, 0.18 + H / 2, D / 2), box(W, H, 0.04, MAT.glass, 0, 0.18 + H / 2, -D / 2), box(0.04, H, D, MAT.glass, W / 2, 0.18 + H / 2, 0), box(0.04, H, D, MAT.glass, -W / 2, 0.18 + H / 2, 0));
-    for (const s of [-1, 1]) { const r = box(W + 0.1, 0.04, D * 0.58, MAT.glass, 0, 0.18 + H + 0.42, s * D * 0.25); r.rotation.x = s * 0.62; g.add(r); const e = box(W + 0.1, 0.06, 0.06, MAT.white, 0, 0.18 + H + 0.84, 0); g.add(e); }
+    g.add(box(W, H, 0.04, MAT.glassLit, 0, 0.18 + H / 2, D / 2), box(W, H, 0.04, MAT.glassLit, 0, 0.18 + H / 2, -D / 2), box(0.04, H, D, MAT.glassLit, W / 2, 0.18 + H / 2, 0), box(0.04, H, D, MAT.glassLit, -W / 2, 0.18 + H / 2, 0));
+    for (const s of [-1, 1]) { const r = box(W + 0.1, 0.04, D * 0.58, MAT.glassLit, 0, 0.18 + H + 0.42, s * D * 0.25); r.rotation.x = s * 0.62; g.add(r); const e = box(W + 0.1, 0.06, 0.06, MAT.white, 0, 0.18 + H + 0.84, 0); g.add(e); }
     for (const z of [-0.6, 0.6]) { g.add(box(W - 0.5, 0.4, 0.5, MAT.woodD, 0, 0.4, z)); for (let k = 0; k < 5; k++) g.add(ball(0.22, k % 2 ? MAT.leaf : MAT.leafD, -1.2 + k * 0.6, 0.78, z, 1.3)); }
+    lantern(g, -0.85, 1.75, 0); lantern(g, 0.85, 1.75, 0);
     return g;
   },
   mill() { // 풍차 방앗간: 돌 탑 + 원뿔 지붕 + 도는 날개 4장
@@ -78,7 +111,7 @@ const SHAPES = {
     g.add(cyl(1.0, 1.45, 3.6, MAT.stone, 12, 0, 1.8, 0));
     g.add(cyl(0.05, 1.3, 1.3, MAT.roofR, 12, 0, 4.25, 0));
     g.add(box(0.7, 1.1, 0.12, MAT.woodD, 0, 0.55, 1.36));
-    g.add(box(0.45, 0.45, 0.08, MAT.white, 0, 2.6, 1.18));
+    g.add(box(0.45, 0.45, 0.08, MAT.glow, 0, 2.0, 1.3), box(0.55, 0.07, 0.1, MAT.woodD, 0, 1.75, 1.33));
     const hub = new THREE.Group(); hub.position.set(0, 3.3, 1.35); hub.name = 'blades';
     const axle = cyl(0.16, 0.16, 0.3, MAT.woodD, 8, 0, 0, 0); axle.rotation.x = Math.PI / 2; hub.add(axle);
     for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; a.add(box(0.1, 2.0, 0.06, MAT.woodD, 0, 1.05, 0.05), box(0.5, 1.6, 0.03, MAT.white, 0.3, 1.2, 0.08)); a.children[1].name = 'panel'; hub.add(a); }
@@ -151,6 +184,7 @@ function scaffold() {
 export class TownView {
   constructor(game) {
     this.game = game;
+    MAT.pool.map = radialTexture();
     const L = LAYOUT.town;
     this.sim = new TownSim(L.sites.length);
     const A = game.assets, kk = A.has('k_building_scaffolding');
@@ -183,6 +217,9 @@ export class TownView {
       if (s.mesh) s.root.remove(s.mesh);
       s.mesh = st.type ? SHAPES[st.type]() : null;
       if (s.mesh) { s.mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); s.root.add(s.mesh); }
+      if (s.pool) { s.root.remove(s.pool); s.pool.traverse((o) => o.geometry?.dispose()); }
+      s.pool = townPool(st.type);
+      if (s.pool) s.root.add(s.pool);
       s.type = st.type;
     }
     const building = st.state === 'building';
@@ -206,6 +243,7 @@ export class TownView {
       s.tier = tier;
     }
     s.marker.visible = st.state !== 'done';
+    if (s.pool) s.pool.visible = st.state === 'done';
     s.obstacle.r = st.state === 'empty' ? 0 : 2.1;
   }
 
@@ -220,6 +258,7 @@ export class TownView {
   update(dt, pp) {
     const g = this.game;
     this.t += dt;
+    townGlow(g.world.nightK || 0);
     for (const i of this.sim.tick(dt)) this._finish(i);
     let best = null, bd = 3.2;
     for (const s of this.sites) {
