@@ -179,3 +179,13 @@ test('글자 "크게" + 세로 폰: 장터 탭은 두 줄로 접혀 글이 잘�
   assert.equal(value(PHONE, '.ui-big .mk-tabs button', 'white-space'), 'normal');
   assert.equal(value(PHONE, '.ui-big .tw-stars', 'white-space'), 'nowrap');
 });
+
+test('글자 "크게" + 폰: 안내 풍선은 단추 칸만 비우고 넓게, 대화 선택지 줄은 눌려 잘리지 않음', () => {
+  assert.equal(value(PHONE, '.ui-big #ui > .prompt', 'max-width'), 'calc(100vw / var(--ui-zoom, 1) - 78px)');
+  for (const env of [PHONE, LAND]) assert.equal(value(env, env === LAND ? '.dlg-choices' : '.dlg.ch-stack > .dlg-choices', 'grid-auto-rows'), 'max-content');
+});
+
+test('가로 폰: 운전 중 알림은 왼쪽 위로 비켜 전진·내리기 단추를 가리지 않음', () => {
+  assert.equal(value(LAND, '#ui.driving > .toasts', 'right'), 'auto');
+  assert.match(value(LAND, '#ui.driving > .toasts', 'left'), /^calc\(8px/);
+});

@@ -79,7 +79,7 @@ body.cine .dlg { bottom: calc(9vh + 14px); }
   .dlg-name b { font-size: 16px; padding: 3px 10px; }
   .dlg-text { font-size: 15px; line-height: 1.4; min-height: 0; }
   /* 선택지 세 칸 (잠긴 줄은 두 칸): 창이 화면 아래 절반 안에 들어가 얼굴이 보이게 */
-  .dlg-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; align-content: start; }
+  .dlg-choices { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; /* 자리가 모자라도 줄을 눌러 글을 자르지 않고 스크롤 */ gap: 4px; margin-top: 4px; align-content: start; }
   .dlg-choices button { padding: 3px 8px; font-size: 13px; min-height: 34px; gap: 4px 6px; }
   .dlg-choices button.locked { grid-column: span 2; }
   /* 창 오른쪽에 겹치던 위 오른쪽 단추·카메라 패드·채팅은 대화 중 아예 숨김 (흐리게는 겹침이 남음) */
@@ -125,9 +125,21 @@ body.talking:not(.cine) :is(.hud-top, .actionbar, .minimap, .objective, .chat, .
 @keyframes dlgch { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dlg-choices.in { animation: none; } }
 /* 세로 폰: 창 위 전체 너비, 두 칸 (설명 줄이 있는 줄은 한 줄 전체). 창 + 선택지가 화면 아래 54% 를 넘지 않게 (얼굴은 그 위) */
-.dlg.ch-stack > .dlg-choices { left: 0; right: 0; width: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+.dlg.ch-stack > .dlg-choices { left: 0; right: 0; width: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 6px;
   max-height: max(104px, calc(54vh / var(--ui-zoom, 1) - 100% - 84px - var(--sab, 0px))); max-height: max(104px, calc(54dvh / var(--ui-zoom, 1) - 100% - 84px - var(--sab, 0px))); }
 .dlg.ch-stack > .dlg-choices button { font-size: 14px; padding: 6px 10px; gap: 6px; }
+/* 글자를 키운 폰: 초상화·대사를 조금 줄이고 선택지 자리를 넓힘 (두 개만 보이던 것) */
+@media (max-width: 600px) {
+  .ui-big .dlg-portrait { width: 52px; height: 52px; border-radius: 14px; }
+  .ui-big .dlg-text { font-size: 15px; }
+  .ui-big .dlg-name { margin-left: -62px; }
+  .ui-big .dlg.ch-stack > .dlg-choices { max-height: max(104px, calc(72vh / var(--ui-zoom, 1) - 100% - 84px - var(--sab, 0px))); max-height: max(104px, calc(72dvh / var(--ui-zoom, 1) - 100% - 84px - var(--sab, 0px))); }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .ui-big .dlg-portrait { width: 48px; height: 48px; }
+  .ui-big .dlg-text { font-size: 14px; }
+  .ui-big .dlg-choices { grid-template-columns: 1fr 1fr; }
+}
 .dlg.ch-stack > .dlg-choices button.locked { grid-column: 1 / -1; }
 .dlg.ch-stack > .dlg-choices button.has-note { grid-column: 1 / -1; } /* :has() 없는 브라우저도 (dialogue.js choiceView 가 붙임) */
 /* 마지막 줄에 빈 칸이 남으면 마지막 선택지가 그 칸까지 (dialogue.js lastRowSpan, '안녕' 이 혼자 반 칸에 남지 않게) */

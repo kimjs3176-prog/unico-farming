@@ -194,6 +194,7 @@
 @media (max-width: 600px) and (min-height: 501px) {
   .rice-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; }
   .rice-panel h3 { grid-column: 1 / -1; max-width: 100%; font-size: 12px; }
+  .ui-big .rice-panel { grid-template-columns: minmax(0, 1fr); padding: 4px 8px 6px; }
   .rice-panel h3 + .gauge:not(:has(~ .gauge)) { grid-column: 1 / -1; }
 }
 

@@ -44,6 +44,10 @@
   #ui.bar-open > .prompt { bottom: calc(124px + var(--sab)); max-width: calc(100vw / var(--ui-zoom, 1) - 152px); }
   /* 트랙터 운전: 안내(쟁기 상태)는 운전 버튼 위로, 쟁기·내리기 글자가 두 줄로 쪼개지지 않게 */
   #ui.driving > .prompt { bottom: calc(156px + var(--sab)); }
+  /* 글자를 키우면 양쪽을 비울 폭이 없어 글이 한 자씩 꺾임 → 오른쪽 단추 칸만 비우고 그 왼쪽 가운데에 */
+  .ui-big #ui > .prompt { left: calc((100vw / var(--ui-zoom, 1) - 62px) / 2); max-width: calc(100vw / var(--ui-zoom, 1) - 78px); }
+  .ui-big .prompt .tapme { display: none; }
+  .ui-big #ui:has(> .rice-panel):not(.bar-open, .driving) > .prompt { bottom: calc(90px + var(--sab)); } /* 세 줄이 된 논 안내판 위로 */
 }
 /* 가로 폰 운전: 상태 문구를 양쪽 엄지 버튼 바깥에 둠. */
 @media (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
