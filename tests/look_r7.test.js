@@ -272,3 +272,8 @@ test('컷신·대화가 끝날 때: 카메라가 거의 돌아온 뒤에 이름�
   assert.equal(label.visible, true);
   assert.equal(c.hidden, null);
 });
+
+test('채팅: 가로 601~1340px 창에서 입력칸 너비가 가운데 안내 글 자리를 비움', () => {
+  const css = readFileSync(new URL('../src/ui/css/chat.css', import.meta.url), 'utf8');
+  assert.match(css, /max-width: 1340px\) \{ \.chat \{ bottom: 112px; width: clamp\(180px, calc\(50vw - 210px\), 320px\)/);
+});

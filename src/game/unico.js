@@ -2022,6 +2022,7 @@ export class Unico {
     if (this.bubble && this.t > this.bubbleUntil) { this.group.remove(this.bubble); this.bubble.userData.dispose(); this.bubble = null; }
     if (this.emote) {
       this.emote.position.y = this.emoteY + (this.label?.visible ? EMOTE_OVER : 0) + THREE.MathUtils.clamp((this.t - (this.emoteUntil - 2)) * 0.3, 0, 0.4);
+      if (this.bubble) this.emote.visible = false; // 말풍선과 겹치지 않게 (말이 우선)
       if (this.t > this.emoteUntil) { this.group.remove(this.emote); this.emote.userData.dispose(); this.emote = null; }
     }
 
