@@ -704,20 +704,6 @@ def grass_tuft():
     return root
 
 
-def cloud():
-    C.reset_scene()
-    root = empty("Cloud")
-    w = material("cloud", "#ffffff", roughness=1.0, emission=0.15)
-    c = organic("CloudMesh", [
-        sphere("a", w, loc=(0, 0, 0), radius=1.2, scale=(1.3, 1, 0.8), segments=14, rings=10),
-        sphere("b", w, loc=(1.3, 0.2, 0.2), radius=0.9, segments=12, rings=8),
-        sphere("c", w, loc=(-1.2, -0.1, 0.1), radius=0.85, segments=12, rings=8),
-        sphere("d", w, loc=(0.3, 0.1, 0.7), radius=0.8, segments=12, rings=8),
-        sphere("e", w, loc=(2.2, 0, -0.1), radius=0.6, segments=12, rings=8),
-    ], w, voxel=0.12, smooth_iters=4, decimate=0.5, parent=root)
-    return root
-
-
 def crate():
     C.reset_scene()
     root = empty("Crate")
@@ -977,7 +963,7 @@ ASSETS = {
     "koat_hq": koat_hq, "booth": booth,
     "crate": crate, "barrel": barrel, "lamp": lamp_post, "bench": bench, "mailbox": mailbox, "scarecrow": scarecrow,
     "thresher": thresher, "dock": dock, "planter": planter, "fruit_tree": fruit_tree,
-    "grass_tuft": grass_tuft, "cloud": cloud,
+    "grass_tuft": grass_tuft,
     "tree": tree_round, "pine": tree_pine, "bush": bush, "rock": rock, "flowers": flower_patch, "hay_bale": hay_bale,
     "fence": fence, "barn": barn, "silo": silo, "windmill": windmill, "smartfarm": greenhouse, "market": market_stall,
     "well": well, "sign": sign_post, "coop": coop, "trough": trough,

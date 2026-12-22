@@ -58,7 +58,7 @@ export class Scenery {
             if (abs(p.x) > 1.5 || p.y < -0.3 || p.y > 1.2) return vec2(0.0);
             float e = 0.035, a = smoothstep(0.62, 0.62 - e, length(p - vec2(0.05, 0.38)));
             a = max(a, smoothstep(0.44, 0.44 - e, length(p - vec2(0.72, 0.14 + 0.1 * r1))));
-            a = max(a, smoothstep(0.42, 0.42 - e, length(p - vec2(-0.78, 0.12))));
+            a = max(a, smoothstep(0.42, 0.42 - e, length(p - vec2(-0.7, 0.12))));
             a = max(a, smoothstep(0.46, 0.46 - e, length(p - vec2(-0.42, 0.4 + 0.12 * r2))));
             a = max(a, smoothstep(0.3, 0.3 - e, length(p - vec2(1.12, 0.03))));
             return vec2(a * smoothstep(-0.13, -0.06, p.y), clamp(p.y * 0.9 + 0.08, 0.0, 1.0));
