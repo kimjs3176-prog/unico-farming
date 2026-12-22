@@ -190,6 +190,12 @@
   .rice-panel .gauge.bad .pin { background: #ff8a7a; }
   .rice-panel .opt, .rice-panel .lbl-row { display: none; }
 }
+/* 세로 폰: 자리가 좁아 이름은 윗줄, 게이지는 아랫줄 (글이 '물… 0…' 로 잘리지 않게) */
+@media (max-width: 600px) and (min-height: 501px) {
+  .rice-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; }
+  .rice-panel h3 { grid-column: 1 / -1; max-width: 100%; font-size: 12px; }
+  .rice-panel h3 + .gauge:not(:has(~ .gauge)) { grid-column: 1 / -1; }
+}
 
 /* 드론 방제: 터치 화면의 뿌리기 단추는 캔버스 아래 (밭을 가리지 않게), 누르는 동안 청록 */
 .drone-wrap { grid-auto-flow: row; align-content: center; gap: 12px; }

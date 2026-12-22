@@ -441,9 +441,9 @@ export class Guide {
     const day = g.world?.day;
     if (this._day === undefined) this._day = day;
     else if (day !== this._day) { this._day = day; g.progressNewDay?.(day); }
-    // 마을 별 카드: 창·대화·컷신이 없을 때 (별 다섯은 마을 사람들 축하 컷신 뒤에)
+    // 마을 별 카드: 창·대화·컷신이 없고 탈것에서 내렸을 때 (별 다섯은 마을 사람들 축하 컷신 뒤에)
     const stars = g.flags.starCard;
-    if (stars?.length && !this._card && free && !g.ui.panel && !this._auto && !g.flags.chapterCard?.length && g.ui.openLetter) {
+    if (stars?.length && !this._card && free && !g.ride?.driving && !g.ui.panel && !this._auto && !g.flags.chapterCard?.length && g.ui.openLetter) {
       const n = Math.max(...stars);
       delete g.flags.starCard;
       g.saveTimer = Math.max(g.saveTimer || 0, 9);

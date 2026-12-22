@@ -38,8 +38,8 @@ export class RiceSim {
     if (p.state === 'growing') {
       const st = RICE_STAGES[p.stage];
       const acts = []; // 물부터: 물이 얕으면 잡초가 훨씬 빨리 자람
-      if (p.water < st.water[0]) acts.push({ type: 'water', label: `물 대기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
-      else if (p.water > st.water[1]) acts.push({ type: 'drain', label: `물 빼기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
+      if (p.water < st.water[0]) acts.push({ type: 'water', label: `물 대기 (적정 ${st.water[0]}~${st.water[1]}cm)` });
+      else if (p.water > st.water[1]) acts.push({ type: 'drain', label: `물 빼기 (적정 ${st.water[0]}~${st.water[1]}cm)` });
       if (p.weeds > 0) acts.push({ type: 'weed', label: `잡초 뽑기 (${p.weeds})` });
       if (!acts.length) acts.push({ type: 'check', label: `${st.name} · 물 ${p.water.toFixed(1)}cm 적정 · 품질 ${Math.round(p.quality)}` });
       return acts;
@@ -119,16 +119,16 @@ function fresh() { return { state: 'dry', stage: 0, progress: 0, water: 0, quali
 
 /** 논두렁 높이(m)와 가장자리에서 올라서는 거리 */
 export const BUND_H = 0.22, BUND_EASE = 0.2;
+/** 한 방향에서 논 밖으로 벗어난 거리 (안이면 0) */
+const outOf = (v, len) => (v < 0 ? -v : v > len ? v - len : 0);
+/** 한 칸 안에서 둑까지 거리 (둑 위면 0) */
+const toBund = (u, bund, per) => (u <= bund ? 0 : Math.min(u - bund, per - u));
 /** (x, z) 에서 논두렁을 밟는 높이. P = LAYOUT.paddy { cols, rows, size, bund, x0, z0 } */
 export function bundLift(P, x, z) {
-  const per = P.size + P.bund, off = (v, n) => { // 한 방향: 둑까지 거리(위면 0), 논 밖이면 바깥 둑까지
-    const len = n * per + P.bund;
-    if (v < 0) return [-v, -v];
-    if (v > len) return [v - len, v - len];
-    const u = v % per;
-    return [u <= P.bund ? 0 : Math.min(u - P.bund, per - u), 0];
-  };
-  const [dx, ox] = off(x - P.x0, P.cols), [dz, oz] = off(z - P.z0, P.rows);
+  const per = P.size + P.bund, vx = x - P.x0, vz = z - P.z0;
+  const ox = outOf(vx, P.cols * per + P.bund), oz = outOf(vz, P.rows * per + P.bund);
+  if (ox >= BUND_EASE || oz >= BUND_EASE) return 0; // 논 밖 (캐릭터마다 매 프레임 부르므로 먼저 걸러냄)
+  const dx = ox || toBund(vx % per, P.bund, per), dz = oz || toBund(vz % per, P.bund, per);
   const d = Math.min(Math.max(dx, oz), Math.max(dz, ox)); // 세로 둑 / 가로 둑 가운데 가까운 쪽
   if (d >= BUND_EASE) return 0;
   const t = 1 - d / BUND_EASE;

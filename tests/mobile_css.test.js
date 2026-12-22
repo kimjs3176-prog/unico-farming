@@ -161,3 +161,9 @@ test('소품 놓기: 넓은 화면은 동작 막대가 비켜 주고, 세로 폰
   assert.match(value(PHONE, '.decor-bar', 'left'), /^calc\(8px/);
   assert.match(value(PHONE, '.decor-bar', 'max-width'), /- 84px/);
 });
+
+test('세로 폰: 논 안내판은 이름이 윗줄 전체, 게이지가 아랫줄 (글이 잘리지 않게)', () => {
+  assert.equal(value(PHONE, '.rice-panel h3', 'grid-column'), '1 / -1');
+  assert.equal(value(PHONE, '.rice-panel', 'grid-template-columns'), 'minmax(0, 1fr) minmax(0, 1fr)');
+  assert.match(value(LAND, '.rice-panel', 'grid-template-columns'), /^auto/);
+});
