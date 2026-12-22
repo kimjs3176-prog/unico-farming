@@ -148,3 +148,10 @@ test('세로 폰: 스마트팜 제어판은 화면 아래에 붙고, 겹치는 �
   const rule = /#ui:has\(> \.smart-panel\) > :is\(([^)]*)\) \{ display: none/.exec(read('src/ui/css/minigame.css'))[1];
   for (const c of ['.touch-btn', '.jump-btn', '.cam-pad', '.prompt']) assert.ok(rule.includes(c), c);
 });
+
+test('소품 놓기: 넓은 화면은 동작 막대가 비켜 주고, 세로 폰은 막대가 오른쪽 확대·축소 단추를 덮지 않음', () => {
+  assert.equal(value(DESK, '#ui:has(> .decor-bar) > .actionbar', 'display'), 'none');
+  assert.equal(value(DESK, '#ui:has(> .decor-bar) > .decor-bar', 'bottom'), '76px');
+  assert.match(value(PHONE, '.decor-bar', 'left'), /^calc\(8px/);
+  assert.match(value(PHONE, '.decor-bar', 'max-width'), /- 84px/);
+});
