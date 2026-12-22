@@ -7,6 +7,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const RIPPLES = 16; // 동시에 퍼지는 파문 수
+const REFLECT_NEAR = 26; // 이보다 카메라가 물에 가까우면 반사를 자주 고침(m)
 const HILL_CLEAR = 46; // 언덕 자락이 넘지 않을 원점에서의 거리(m)
 const GRASS_CELL = 20; // 잔디 칸 크기(m): 칸마다 InstancedMesh 하나 → 화면 밖 칸은 그리지 않음 (맵 80m → 4×4)
 const GRASS_FADE = 8; // 풀 거리 제한(저사양)의 사라지는 폭(m)
@@ -482,7 +483,8 @@ export class Scenery {
       let last = -1;
       water.onBeforeRender = (r, sc, cam, ...rest) => {
         const f = this.world.frameNo || 0;
-        if (f === last || (f - last < 2 && last >= 0)) return;
+        const c = cam.position, near = this.world.waters.some((w) => (w.x - c.x) ** 2 + (w.z - c.z) ** 2 < REFLECT_NEAR ** 2);
+        if (f === last || (f - last < (near ? 2 : 4) && last >= 0)) return; // 물에서 멀면 네 프레임에 한 번 (멀어서 늦은 티가 안 남)
         last = f;
         const skip = [this.grass, this.flowers, this.motes].filter(Boolean);
         skip.forEach((o) => (o.userData._rv = o.visible, o.visible = false));

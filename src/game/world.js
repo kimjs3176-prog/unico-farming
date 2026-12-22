@@ -1312,13 +1312,9 @@ export class World {
     }
     for (const b of this.boxes) {
       if (next.x > b.x0 - r && next.x < b.x1 + r && next.z > b.z0 - r && next.z < b.z1 + r) {
-        const push = [
-          { d: next.x - (b.x0 - r), ax: 'x', v: b.x0 - r },
-          { d: (b.x1 + r) - next.x, ax: 'x', v: b.x1 + r },
-          { d: next.z - (b.z0 - r), ax: 'z', v: b.z0 - r },
-          { d: (b.z1 + r) - next.z, ax: 'z', v: b.z1 + r },
-        ].sort((a, c) => a.d - c.d)[0];
-        next[push.ax] = push.v;
+        // 가장 얕게 들어간 쪽으로 밀어냄 (매 프레임 동물마다 부르므로 객체를 만들지 않음)
+        const l = next.x - (b.x0 - r), h = (b.x1 + r) - next.x, u = next.z - (b.z0 - r), w = (b.z1 + r) - next.z, m = Math.min(l, h, u, w);
+        if (m === l) next.x = b.x0 - r; else if (m === h) next.x = b.x1 + r; else if (m === u) next.z = b.z0 - r; else next.z = b.z1 + r;
       }
     }
   }

@@ -312,7 +312,7 @@ class Game {
     this.assets.loadDeferred?.().then(() => this.warmDeferred()).catch(() => {});
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
-    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.home?.ensureRoom?.().catch(() => {}); loadLines().catch(() => {}); prefetchSocial().catch(() => {}); prefetchHerding().catch(() => {}); loadScenes().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사·상호작용·양 몰이도
+    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.uploadTextures?.(); this.home?.ensureRoom?.().then(() => this.warmHome?.()).catch(() => {}); loadLines().catch(() => {}); prefetchSocial().catch(() => {}); prefetchHerding().catch(() => {}); loadScenes().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사·상호작용·양 몰이도
     // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
     setTimeout(() => this.checkAttendance?.(), 2500);
     setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);

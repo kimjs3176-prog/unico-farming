@@ -111,6 +111,7 @@ function bundle(parts) {
 
 // ------------------------------------------------------------------ 한 덩어리 스킨 메시 (public/models/unico_body.bin)
 const SKINS = {}; // rig -> { geometry, slotWeights, byPalette: Map }
+const FOOT_SHADOW_M = 18; // 발 그림자를 그리는 거리(카메라에서 m)
 const SKIN_MAT = enhanceMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }), 'fur', { contact: true, rim: 0.32 });
 const OFFICIAL = { body: 0xffffff, snout: 0xf7e1ec, mane: 0x30b6aa, maneD: 0x249d92, hoof: 0x2aa79b };
 
@@ -2618,6 +2619,8 @@ export class Unico {
     else this.shadow.scale.set(0.95 * shs, 1.45 * shs, 1);
     this.shadow.material.opacity = 0.42 * shs;
     this.shadow.visible = !this.riding && !this.swimming;
+    // 멀리(FOOT_SHADOW_M 넘게) 있으면 발 그림자는 안 그림: 화면에서 점보다 작은데 캐릭터마다 그리기 2번이 듦
+    const wp = this.group.position, far = !!camera?.position && (camera.position.x - wp.x) ** 2 + (camera.position.z - wp.z) ** 2 > FOOT_SHADOW_M ** 2;
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i], f = this.footShadows[i];
       const a = leg.rotation.x;
@@ -2626,7 +2629,7 @@ export class Unico {
       const k = Math.max(0, 1 - Math.max(0, footY) * 6);
       f.material.opacity = 0.55 * k;
       f.scale.setScalar(0.2 * (0.7 + 0.3 * k));
-      f.visible = !this.riding && !this.swimming;
+      f.visible = !far && !this.riding && !this.swimming;
     }
   }
 

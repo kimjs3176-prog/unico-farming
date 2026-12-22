@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeSiblings } from '../assets.js';
 
 /**
  * 코드로 만든 마을 탈것 모델 (트랙터는 GLB, 자전거·농장 카트는 여기서)
@@ -41,6 +42,15 @@ function bikeWheel(name, z) {
   for (let i = 0; i < 4; i++) { const s = mesh(new THREE.BoxGeometry(0.012, 0.56, 0.012), mat(C.steel, { rough: 0.35, metal: 0.6 })); s.rotation.x = (i * Math.PI) / 4; s.castShadow = false; w.add(s); }
   w.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 10).rotateZ(Math.PI / 2), mat(C.steel, { metal: 0.5 })));
   return w;
+}
+
+/** 따로 움직이지 않는 부품끼리 한 덩어리로 (그리기 횟수를 줄임: 카트 39 → 7). 바퀴·조향·종은 따로 움직이므로 그 안에서만 묶음 */
+function joinParts(g) {
+  const groups = [g];
+  g.traverse((o) => { if (o !== g && !o.isMesh && o.children.length) groups.push(o); });
+  for (const o of groups) mergeSiblings(o, true);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
 }
 
 /** 민트색 마을 자전거 (앞 바구니에 당근·꽃) */
@@ -88,7 +98,7 @@ export function makeBike() {
   const fw = bikeWheel('WheelF', 0.1);
   steer.add(fw);
   g.add(steer);
-  return g;
+  return joinParts(g);
 }
 
 /** 자동차 바퀴 (축 = X) */
@@ -143,5 +153,5 @@ export function makeCart() {
     s.add(w);
     g.add(s, carWheel(`WheelB${n}`, x, -0.8));
   }
-  return g;
+  return joinParts(g);
 }
