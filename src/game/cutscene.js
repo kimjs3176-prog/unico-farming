@@ -295,6 +295,9 @@ export const HUD_PX = 80;
 export const hudFrac = (h = typeof innerHeight === 'number' ? innerHeight : 800) => HUD_PX / Math.max(1, h);
 export const guessBoxTop = (aspect) => (aspect < 1 ? 0.4 : 0.45);
 
+/** 연출이 끝나고 섞임이 이만큼 남으면(카메라가 거의 돌아옴) 이름표를 다시 켬 */
+const LABEL_BACK = 0.12;
+
 /**
  * 연출 카메라 + 컷신
  *  - 따라가기 카메라 위에 '연출 샷'을 섞어 씀(blend 0→1→0) → 대화·컷신 진입/종료가 부드럽게 이어짐
@@ -352,7 +355,14 @@ export class Cinematics {
   }
 
   /** 대화 중 이름표·표시 숨길 캐릭터 (머리 위 이름표가 대화 구도를 가리지 않게) */
-  hideLabelsOf(...unicos) { this.hidden = unicos.filter(Boolean); }
+  hideLabelsOf(...unicos) { this._showLabels(); this.hidden = unicos.filter(Boolean); this.labelsBack = false; }
+
+  /** 숨겼던 이름표를 다시 켬 */
+  _showLabels() {
+    for (const u of this.hidden || []) if (u.labelAlways && u.label) u.label.visible = true;
+    this.hidden = null;
+    this.labelsBack = false;
+  }
 
   /** 대화 동안 몸 방향 고정: u.faceLock 을 npcs.update 가 지킴 (플레이어 쪽으로 다시 돌리지 않음). release() 가 모두 풂 */
   faceLock(u, yaw) {
@@ -368,8 +378,8 @@ export class Cinematics {
     this.pivot = null;
     this.liftAuto = false;
     this.liftWant = 0;
-    for (const u of this.hidden || []) if (u.labelAlways && u.label) u.label.visible = true;
-    this.hidden = null;
+    // 카메라가 얼굴 앞에서 물러난 뒤에 켬 (크게 확대된 이름표가 화면을 스치지 않게)
+    if (this.blend > LABEL_BACK) this.labelsBack = true; else this._showLabels();
     for (const u of this.locks || []) u.faceLock = null;
     this.locks?.clear();
   }
@@ -413,6 +423,7 @@ export class Cinematics {
     const k = 1 - Math.exp(-dt * 5);
     this.blend += (this.want - this.blend) * k;
     if (this.want === 0 && this.blend < 0.002) this.blend = 0;
+    if (this.labelsBack && this.blend <= LABEL_BACK) this._showLabels();
     if (this.hidden) for (const u of this.hidden) { if (u.label) u.label.visible = false; }
     this._lens(dt);
     if (this.blend <= 0) return;

@@ -259,3 +259,16 @@ test('인트로·대화: 한 바퀴 도는 만세 대신 콩콩 뛰는 동작 (�
   assert.doesNotMatch(src('story_scenes.js'), /'cheer'/);
   assert.doesNotMatch(src('view/npcs.js'), /e\.u\.playAction\('cheer'/);
 });
+
+test('컷신·대화가 끝날 때: 카메라가 거의 돌아온 뒤에 이름표를 켬 (크게 확대된 이름표가 스치지 않게)', async () => {
+  const { Cinematics } = await import('../src/game/cutscene.js');
+  const { Vector3, PerspectiveCamera } = await import('three');
+  const label = { visible: false }, me = { labelAlways: true, label };
+  const c = Object.assign(Object.create(Cinematics.prototype), { blend: 1, want: 1, hidden: [me], t: 1, _lens() {}, pos: new Vector3(), look: new Vector3(), _fp: new Vector3(), _fl: new Vector3(), game: { camera: new PerspectiveCamera(), followCam: { smooth: new Vector3(0, 0, 1) } } });
+  c.release();
+  c.update(0.016);
+  assert.equal(label.visible, false);
+  c.blend = 0.0021; c.update(0.016);
+  assert.equal(label.visible, true);
+  assert.equal(c.hidden, null);
+});
