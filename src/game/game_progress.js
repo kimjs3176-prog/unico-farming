@@ -384,7 +384,8 @@ export const GameProgress = {
       // 멀리 있는 주민(6m 넘게)은 혼자 얼굴 구도 (둘을 담으면 화면이 너무 넓어짐)
       const a = e.u.group?.position || e.u.position, b = this.player.position;
       const near = a && b && Math.hypot(a.x - b.x, a.z - b.z) <= FINALE_WITH_M;
-      steps.push(near ? { face: e.u, with: this.player.unico, emote: 'cheer' } : { face: e.u, emote: 'cheer' }, { say: [{ speaker: e.u, name: e.name, color: '#6dbb4f', emote: 'cheer', text: t }] });
+      // 'cheer' 는 한 바퀴 도는 동작이라 말할 때 등이 보임 → 콩콩 뛰는 'glad'
+      steps.push(near ? { face: e.u, with: this.player.unico, emote: 'glad' } : { face: e.u, emote: 'glad' }, { say: [{ speaker: e.u, name: e.name, color: '#6dbb4f', emote: 'glad', text: t }] });
     }
     steps.push({ run: () => { this.player.unico?.playAction?.('cheer', 2); } });
     return this.cinema?.play ? this.cinema.play(steps) : Promise.resolve();

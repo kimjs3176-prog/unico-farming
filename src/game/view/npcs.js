@@ -56,6 +56,9 @@ const FX_NEAR = 15;
 const FIREFLY_N = 5;
 /** 같은 자리인가 (일과 자리는 좌표로 비교 — 밤 12시를 넘을 때 같은 벤치가 다른 칸이어도 움직이지 않게) */
 const sameSpot = (a, b) => a === b || (!!a && !!b && a.x === b.x && a.z === b.z);
+/** 낚시 가게 처마 밑 (가게를 볼 때): 우산을 펴면 간판을 뚫어서 안 폄 */
+export const underAwning = (id, p) => id === 'fisher' && Math.hypot(p.x - LAYOUT.npcs.fisher.x, p.z - LAYOUT.npcs.fisher.z) < 1;
+
 /** 비 올 때 우산 색 (두 색 줄무늬): 여우 주황, 강아지 노랑, 할머니 꽃분홍, 너구리 보라, 토끼 하늘, 고양이 파랑 */
 const UMB_COLORS = { merchant: [0xf28c28, 0xffe2b8], researcher: [0x8e7cc3, 0xe6defa], guide: [0xf6c63c, 0xfff3c4], granny: [0xe86a92, 0xfff0f4], kid: [0x6cc4ec, 0xffffff], fisher: [0x3170c9, 0xd6e6fb] };
 /** 가로 화면 대화 구도: 카메라 높이·시선 높이 상한 — 아래 대화창(선택지 6개면 화면 아래 약 64%)이 얼굴을 가리지 않게
@@ -190,7 +193,8 @@ export class NPCs {
       this._routine(e, dt, d, hour, rain, talking, cam, fest && (!festLow || FEST_LOW.includes(e.id)) ? fest : null);
       if (e.foodT > 0 && (e.foodT -= dt) <= 0 && u.holding === 'festfood') u.holding = null; // 건넨 축제 음식은 잠깐 들고 있다 내림
       // 비: 우산 (바뀔 때만)
-      if (!!e.umb !== rain) { e.umb = rain; u.setUmbrella(rain, UMB_COLORS[e.id]); }
+      const umb = rain && !underAwning(e.id, p);
+      if (!!e.umb !== umb) { e.umb = umb; u.setUmbrella(umb, UMB_COLORS[e.id]); }
       if (e.route) this._walkRoute(e, dt);
       // 꼬마는 들판을 돌아다님 (플레이어가 가까우면 멈춰서 바라봄, 비 오면 좁은 곳에서만)
       else if (e.n.wander && !e.cur?.at && d > 3 && !talking) this._wander(e, dt, rain);

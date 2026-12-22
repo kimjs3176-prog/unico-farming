@@ -6,13 +6,14 @@ import { makeLabel } from '../label.js';
 import { PetSim, TRICKS, TRICK_TIME } from '../sim/pet.js';
 import { CROPS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
-import { speakerShot, cheatYaw } from '../cutscene.js';
+import { speakerShot, cheatYaw, choiceColumn, ndcX } from '../cutscene.js';
 import { sanitizeName } from '../../ui/dialogue.js';
 
 /**
  * 돌보기 구도: 콩이 얼굴(0.45m)을 정면에서 60° 옆, 2.4m 떨어진 무릎 높이(0.9m)에서 (세로 폰은 3.4m 까지 물러남), 렌즈 올림으로 대화창 위에.
  * 옆으로 많이 돌아 내 몸은 화면 가장자리 밖으로 빠지고, 콩이는 카메라 쪽으로 50° 고개를 돌려 거의 정면 (올려다보는 강아지)
  */
+const BEHIND_COST = 1; // 돌보기 구도: 내가 콩이 앞(왼쪽)을 막는 쪽의 벌점 (나무·기둥에 가리는 것(2 이상)보다는 가볍게)
 const PET_SHOT = { theta: (60 * Math.PI) / 180, D: 2.4, maxD: 3.4, camY: 0.9, lookY: 0.45, lookMix: 0.15, faceS: 0.45, faceL: null };
 const PET_CHEAT = (50 * Math.PI) / 180, ME_CHEAT = (12 * Math.PI) / 180;
 /** 돌보기 구도 후보 각도: 60° 먼저 (지금 카메라 쪽 → 반대쪽), 그다음 75°·40°. 앞 2m 안 화면(3×3 칸)이나 카메라→콩이 선에 나무·기둥이 걸리면 다음 후보 */
@@ -177,7 +178,7 @@ export class Pet {
     const at = (s) => prev < s && tr.t >= s; // 이번 프레임에 s 초를 지났나
     if (tr.id === 'sit') { playClip(e, 'idle2', 0.2); }
     else if (tr.id === 'spin') { playClip(e, 'run', 0.15); e.m.rotation.y += dt * Math.PI * 2 / 1.1; }
-    else if (tr.id === 'jump') { playClip(e, 'jump', 0.1); this._hop = Math.max(0, Math.sin(Math.min(1, tr.t / 0.7) * Math.PI)) * 0.55; }
+    else if (tr.id === 'jump') { playClip(e, 'jump', 0.1); this._hop = Math.max(0, Math.sin(Math.min(1, tr.t / 0.7) * Math.PI)) * (g.cinema?.locked ? 0.2 : 0.55); } // 컷신에서는 낮게 (가까운 구도 밖으로 머리가 나가지 않게)
     else if (tr.id === 'paw') {
       // 주인 쪽을 보고 앉았다가 앞발을 톡 (_pose 가 듦), 주인은 손바닥을 내밀며 하트
       const pp = g.player.position; e.m.rotation.y = Math.atan2(pp.x - p.x, pp.z - p.z);
@@ -251,6 +252,8 @@ export class Pet {
     for (const theta of PET_THETA) for (const side of [here, -here]) {
       const s = speakerShot(pp, p, side, { ...PET_SHOT, theta, fov: cam.fov, aspect: cam.aspect });
       s.block = petShotBlock(s, p, pp, this.game.world, cam.fov, cam.aspect);
+      // 선택지가 화면 오른쪽 기둥으로 뜨면: 내 등이 화면을 채우고 콩이가 기둥에 가리지 않게, 나를 오른쪽(기둥 뒤)에 두는 쪽 먼저
+      if (choiceColumn(cam.aspect) != null && ndcX(s.pos, s.look, pp, 1, cam.fov, cam.aspect) < ndcX(s.pos, s.look, p, 0.45, cam.fov, cam.aspect)) s.block += BEHIND_COST;
       if (!s.block) return s;
       if (!best || s.block < best.block) best = s;
     }

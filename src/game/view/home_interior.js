@@ -249,8 +249,8 @@ export function buildRoom(level, mats, opts = {}) {
     g.add(box(0.96, 0.24, 0.07, FMAT.hill, bx, 1.72, -D / 2 + 0.06), ball(0.08, FMAT.sun, bx + 0.28, 2.03, -D / 2 + 0.08));
     furnAt.painting = { x: bx, y: 1.9, z: -D / 2 + 0.2 };
   }
-  if (own.has('clock')) { // 창문과 달력 사이 벽 (책상 위 벽은 트로피 선반)
-    const kx = (wx + 0.65 + cx - 0.3) / 2, ky = 1.85;
+  if (own.has('clock')) { // 달력 위 벽 (창문과 달력 사이는 좁아 커튼·달력에 반쯤 가렸음)
+    const kx = cx, ky = 2.55;
     const c = cyl(0.25, 0.25, 0.06, FMAT.frame, kx, ky, -D / 2 + 0.05, 20); c.rotation.x = Math.PI / 2; g.add(c);
     const f = cyl(0.2, 0.2, 0.07, MAT.white, kx, ky, -D / 2 + 0.06, 20); f.rotation.x = Math.PI / 2; g.add(f);
     g.add(box(0.03, 0.15, 0.02, MAT.dark, kx, ky + 0.06, -D / 2 + 0.1), box(0.11, 0.03, 0.02, MAT.dark, kx + 0.05, ky, -D / 2 + 0.1));

@@ -24,6 +24,10 @@ export function signTexture(text, sub, bg = '#ffffff', fg = '#231916', w = 1024,
   return t;
 }
 
+/** 간판은 빛을 안 받는 재질이라 밤에 저 혼자 하얗게 빛나 번짐 → 어두울수록 낮춤 (글자는 여전히 읽힘) */
+const SIGNS = [], SIGN_NIGHT = 0.55;
+export const signLight = (daylight) => SIGN_NIGHT + (1 - SIGN_NIGHT) * Math.min(1, Math.max(0, daylight ?? 1));
+
 /** 모델 안 SignBoard 박스 앞면에 글자 판을 붙임 (GLB 에 UV 가 없어 별도 평면) */
 export function attachSign(model, tex, aspect) {
   const sb = model.getObjectByName('SignBoard');
@@ -32,7 +36,9 @@ export function attachSign(model, tex, aspect) {
   const box = new THREE.Box3().setFromObject(sb);
   const size = box.getSize(new THREE.Vector3());
   const wid = Math.max(size.x, size.z), hgt = size.y;
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.97, hgt * 0.9), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  SIGNS.push(mat);
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.97, hgt * 0.9), mat);
   const c = box.getCenter(new THREE.Vector3());
   const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
   plane.position.copy(c).addScaledVector(fwd, (size.x > size.z ? size.z : size.x) / 2 + 0.012);
@@ -117,6 +123,8 @@ export class KoatView {
 
   update(dt, playerPos) {
     this.t += dt;
+    const sl = signLight(this.game.world?.daylight);
+    if (Math.abs(sl - (this._sl ?? 1)) > 0.01) { this._sl = sl; for (const m of SIGNS) m.color.setScalar(sl); }
     const cam = this.game.followCam.camera;
     let best = null;
     for (const b of this.booths) {

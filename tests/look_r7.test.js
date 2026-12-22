@@ -65,3 +65,45 @@ test('방 창문: 밤에 처음 들어갔다가 아침이 되면 낮 유리색�
   run.call(self, 0, DAY);
   assert.equal(hex, DAY);
 });
+
+test('반려견 돌보기 구도: 선택지가 오른쪽 기둥으로 뜨는 화면에서는 어느 쪽에서 불러도 내가 콩이 오른쪽에', async () => {
+  const { Pet } = await import('../src/game/view/pet.js');
+  const { ndcX } = await import('../src/game/cutscene.js');
+  const W = 1280, H = 720, old = [globalThis.innerWidth, globalThis.innerHeight];
+  globalThis.innerWidth = W; globalThis.innerHeight = H;
+  try {
+    const cam = { fov: 45, aspect: W / H }, v = Object.create(Pet.prototype);
+    v.game = { camera: cam, world: { obstacles: [], boxes: [] } };
+    const me = { x: 0, z: 0 }, dog = { x: 1.4, z: 0 };
+    for (const here of [1, -1]) {
+      const s = v._careShot(me, dog, here), x = (p, y) => ndcX(s.pos, s.look, p, y, cam.fov, cam.aspect);
+      assert.ok(x(me, 1) > x(dog, 0.45), `${here} 쪽`);
+    }
+  } finally { [globalThis.innerWidth, globalThis.innerHeight] = old; }
+});
+
+test('마을 완성 컷신: 말하는 동안 한 바퀴 도는 동작을 쓰지 않음 (등이 보이지 않게)', async () => {
+  const { GameProgress } = await import('../src/game/game_progress.js').then((m) => ({ GameProgress: Object.values(m).find((x) => x?.townFinale || x?.prototype?.townFinale) }));
+  const fn = GameProgress.townFinale || GameProgress.prototype.townFinale;
+  let steps = null;
+  const at = { position: { x: 0, y: 0, z: 0 } };
+  fn.call({ npcs: { list: [{ id: 'guide', name: '강아지', u: { group: at } }] }, player: { position: at.position, unico: {} }, cinema: { play: (s) => { steps = s; } } });
+  const emotes = steps.flatMap((s) => [s.face && s.emote, ...(s.say || []).map((l) => l.emote)]).filter(Boolean);
+  assert.ok(emotes.length >= 2);
+  assert.ok(!emotes.includes('cheer'));
+});
+
+test('낚시꾼 고양이: 가게 처마 밑에서는 우산을 펴지 않고, 다른 곳에서는 폄', async () => {
+  const { underAwning } = await import('../src/game/view/npcs.js');
+  const F = LAYOUT.npcs.fisher;
+  assert.ok(underAwning('fisher', F));
+  assert.ok(!underAwning('fisher', { x: F.x + 5, z: F.z }));
+  assert.ok(!underAwning('granny', F));
+});
+
+test('간판: 밤에는 덜 빛나고(번지지 않게) 낮에는 그대로', async () => {
+  const { signLight } = await import('../src/game/view/koat_view.js');
+  assert.equal(signLight(1), 1);
+  assert.ok(signLight(0) < 0.7 && signLight(0) > 0.4);
+  assert.equal(signLight(undefined), 1);
+});

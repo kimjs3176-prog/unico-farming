@@ -114,7 +114,7 @@ body.talking:not(.cine) :is(.hud-top, .actionbar, .minimap, .objective, .chat, .
 /* float: PC 오른쪽 기둥 · stack: 세로 폰, 창 위 전체 너비 · inbox: 가로로 눕힌 폰·이름 카드는 창 안 (dialogue.js choicesMode) */
 .dlg.ch-float > .dlg-choices, .dlg.ch-stack > .dlg-choices { position: absolute; bottom: calc(100% + 14px); margin: 0; padding: 2px 4px 6px; gap: 8px;
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; }
-.dlg.ch-float > .dlg-choices { right: 12px; width: min(300px, 60%); gap: 6px; max-height: min(270px, calc(100vh / var(--ui-zoom, 1) - 100% - 200px)); max-height: min(270px, calc(100dvh / var(--ui-zoom, 1) - 100% - 200px)); }
+.dlg.ch-float > .dlg-choices { right: 12px; width: min(300px, 60%); gap: 6px; max-height: min(330px, calc(100vh / var(--ui-zoom, 1) - 100% - 170px)); max-height: min(330px, calc(100dvh / var(--ui-zoom, 1) - 100% - 170px)); }
 /* 다섯 줄 넘으면 스크롤 + 아래 끝을 흐리게 (더 있다는 표시, 끝까지 내리면 없앰) */
 .dlg.ch-float > .dlg-choices.more:not(.at-end) { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
 .dlg.ch-float > .dlg-choices button, .dlg.ch-stack > .dlg-choices button { min-height: 44px; border-radius: 22px; padding: 8px 14px 8px 10px; flex: 0 0 auto;
@@ -140,3 +140,9 @@ body.talking:not(.cine) :is(.hud-top, .actionbar, .minimap, .objective, .chat, .
 @media (min-width: 601px) and (min-height: 501px) { body.talking:not(.cine) .dlg { bottom: calc(24px + var(--sab, 0px)); } }
 /* 대화 중에는 점프 단추도 흐리게 (선택지를 누르다 뛰지 않게) */
 body.talking:not(.cine) .jump-btn { opacity: 0.35; pointer-events: none; transition: opacity 0.3s; }
+
+/* 컴퓨터: 대화 중 알림은 선택지 기둥(오른쪽)에 가리지 않게 왼쪽 목표 카드 아래로, 논·스마트팜 판은 잠깐 숨김 */
+@media (min-width: 601px) and (pointer: fine) {
+  body.talking:not(.cine) #ui > .toasts { right: auto; left: calc(12px + var(--sal, 0px)); top: calc(var(--hud-b, 52px) + 86px); align-items: flex-start; }
+  body.talking:not(.cine) :is(.rice-panel, .smart-panel) { opacity: 0; pointer-events: none; }
+}
