@@ -387,7 +387,18 @@ export const GameProgress = {
       // 'cheer' 는 한 바퀴 도는 동작이라 말할 때 등이 보임 → 콩콩 뛰는 'glad'
       steps.push(near ? { face: e.u, with: this.player.unico, emote: 'glad' } : { face: e.u, emote: 'glad' }, { say: [{ speaker: e.u, name: e.name, color: '#6dbb4f', emote: 'glad', text: t }] });
     }
-    steps.push({ run: () => { this.player.unico?.playAction?.('cheer', 2); } });
+    // 마지막: 내 유니코 앞에서 올려다보며 폭죽 + 만세 (싱겁게 끝나지 않게)
+    const p = this.player.position, y = this.player.unico?.group?.position.y ?? p.y ?? 0;
+    steps.push(
+      { run: () => { if (this.player.unico) this.player.unico.facing = 0; } },
+      { cam: [[p.x + 1.6, y + 1.1, p.z + 6.4], [p.x, y + 2.3, p.z], 1.2] },
+      { run: () => {
+        this.player.unico?.playAction?.('lift', 2.6);
+        this.audio?.play?.('levelup');
+        this.fx?.fireworks?.(p.x, p.z - 3, this.quality?.level);
+      } },
+      { wait: 3.4 },
+    );
     return this.cinema?.play ? this.cinema.play(steps) : Promise.resolve();
   },
 

@@ -92,6 +92,12 @@ test('마을 완성 컷신: 말하는 동안 한 바퀴 도는 동작을 쓰지 
   const emotes = steps.flatMap((s) => [s.face && s.emote, ...(s.say || []).map((l) => l.emote)]).filter(Boolean);
   assert.ok(emotes.length >= 2);
   assert.ok(!emotes.includes('cheer'));
+  assert.equal(steps.at(-1).wait > 0 && typeof steps.at(-2).run, 'function', '끝은 폭죽을 볼 시간을 둠');
+  let fired = 0;
+  steps.at(-2).run.call({});
+  fn.call({ npcs: { list: [] }, fx: { fireworks: () => fired++ }, player: { position: at.position, unico: { group: at } }, cinema: { play: (s) => { steps = s; } } });
+  for (const s of steps) s.run?.();
+  assert.equal(fired, 1);
 });
 
 test('낚시꾼 고양이: 가게 처마 밑에서는 우산을 펴지 않고, 다른 곳에서는 폄', async () => {

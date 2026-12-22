@@ -189,6 +189,9 @@ function segDist(px, pz, ax, az, bx, bz) {
 /** 두 사람 구도에서 듣는 쪽이 화면 가로에서 차지해도 되는 최대 비율 (어깨·등 가장자리만) */
 export const LISTENER_MAX = 0.22;
 
+/** 얼굴 구도가 1m 물러날 때마다의 감점: 작은 소품 하나(0.5) 피하자고 두 사람을 멀리서 찍지 않게 */
+const FAR_COST = 0.6;
+
 /**
  * 말하는 쪽 얼굴 구도 { face } 스텝 → { pos, look, lift, yaw, key, share } (그 순간 위치로)
  *  - with: 함께 담을 상대 (보통 나) → 두 사람 구도, 말하는 쪽 얼굴이 3/4 앞. 상대는 화면 가장자리에 어깨만 (LISTENER_MAX 이하, 1.6m 이상 떨어짐)
@@ -240,7 +243,7 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
       for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, L0 - 0.8); if (soft(cx + ux * t, cz + uz * t)) n += 0.5; } // 카메라→얼굴 선 (얼굴 앞 0.8m 까지)
       for (const t of [0.8, 1.6, 2.6]) if (soft(S.x + ux * t, S.z + uz * t)) n += 0.4; // 얼굴 바로 뒤 배경 (가로등 기둥이 머리에서 솟지 않게)
     }
-    if (soft && step.profile && W) { // 두 사람이 다 주인공인 옆모습: 받는 쪽 앞의 가로등 기둥도 비킴
+    if (soft && faceL != null) { // 듣는 쪽 앞의 가로등 기둥도 비킴 (기둥이 두 사람 사이 화면을 가르지 않게)
       for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, 1 - 0.5 / (Math.hypot(W.x - cx, W.z - cz) || 1)); if (soft(cx + (W.x - cx) * t, cz + (W.z - cz) * t)) n += 0.5; }
     }
     if (A && Math.abs(ndcX(sh.pos, sh.look, A, faceY(step.avoid), fov, aspect)) < 1.1) n += 5;
@@ -271,7 +274,7 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   search: for (const LL of Ls) for (const sd of [side, -side]) for (const D of Ds) for (const dt of dts) {
     const th = opts.theta + dt * DEG;
     if (th < 5 * DEG) continue;
-    const c = speakerShot(LL, S, sd, { ...opts, D, maxD: Math.max(opts.maxD, D), theta: th, fov, aspect, dodge: null }), n = score(c); // 컷신 얼굴 구도는 선택지 기둥 비킴 없음
+    const c = speakerShot(LL, S, sd, { ...opts, D, maxD: Math.max(opts.maxD, D), theta: th, fov, aspect, dodge: null }), n = score(c) + (D - opts.D) * FAR_COST; // 컷신 얼굴 구도는 선택지 기둥 비킴 없음
     if (n < best - 1e-6) { best = n; sh = c; sh.L = LL; }
     if (n === 0) break search;
   }
