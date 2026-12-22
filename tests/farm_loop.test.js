@@ -410,3 +410,27 @@ test('심기·물주기: 새싹과 젖은 흙은 손동작이 닿을 때 나타�
   assert.equal(F.tiles[1].crop.visible, true);
   assert.ok(soil(1) < dry);
 });
+
+test('씨앗 없는 빈 칸에 서 있어도 손 닿는 곳에 익은 작물이 있으면 수확을 먼저 안내', () => {
+  const { g } = fakeGame({ seeds: {} });
+  const F = new FarmView(g);
+  let j = -1;
+  for (let i = 1; i < F.tiles.length && j < 0; i++) if (Math.hypot(F.tiles[i].x - F.tiles[0].x, F.tiles[i].z - F.tiles[0].z) < 3) j = i;
+  assert.ok(j > 0, '이웃 칸이 있음');
+  F.sim.till(0);
+  const mix = (a, b) => a + (b - a) * 0.3; // 빈 칸 쪽에 더 가깝게
+  g.player.position.set(mix(F.tiles[0].x, F.tiles[j].x), 0, mix(F.tiles[0].z, F.tiles[j].z));
+  assert.equal(F.update(0, g.player.position).key, 'need_seed');
+  Object.assign(F.sim.plots[j], { state: 'ready', crop: 'carrot', progress: 1 });
+  assert.equal(F.update(0, g.player.position).key, 'harvest');
+});
+
+test('자라는 중(기다리기) 안내에는 누를 동작이 없음', () => {
+  const { g } = fakeGame({ seeds: {} });
+  const F = new FarmView(g);
+  Object.assign(F.sim.plots[0], { state: 'growing', crop: 'carrot', progress: 0.3, water: 99 });
+  g.player.position.set(F.tiles[0].x, 0, F.tiles[0].z);
+  const p = F.update(0, g.player.position);
+  assert.equal(p.key, 'wait');
+  assert.equal(p.onInteract, undefined);
+});

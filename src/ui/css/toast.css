@@ -85,3 +85,8 @@ body.panel-open #ui > .event-banner { display: none; }
 @media (max-width: 600px) {
   body.panel-open:not(.panel-see) #ui > .toasts { top: calc(4px + var(--sat, 0px)) !important; z-index: 11; }
 }
+/* 가로로 눕힌 폰: 확대·축소 단추 왼쪽에, 창이 떠 있으면 창 위 맨 윗줄에 */
+@media (max-height: 500px) and (min-width: 601px) and (pointer: coarse) {
+  .toasts { right: calc(70px + var(--sar)); }
+  body.panel-open:not(.panel-see) #ui > .toasts { top: calc(4px + var(--sat, 0px)); right: auto; left: calc(6px + var(--sal)); align-items: flex-start; z-index: 11; } /* 닫기(✕)를 가리지 않게 왼쪽 */
+}

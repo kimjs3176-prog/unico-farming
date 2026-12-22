@@ -1201,13 +1201,13 @@ export class World {
       geo.setIndex(idx);
       geo.computeVertexNormals(); // 주변광 차폐(GTAO) 패스가 법선을 읽으므로 필요
       const mat = new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze } },
+        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
         vertexShader: 'attribute float hgt; varying float vH; varying float vY; void main(){ vH = hgt; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform vec3 color, horizon; uniform float haze; varying float vH; varying float vY;
+        fragmentShader: `uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx; varying float vH; varying float vY;
           void main(){ float lift = smoothstep(-4.0, 40.0, vY);
             vec3 c = color * (0.85 + 0.25 * lift);
             float fogk = haze + (1.0 - haze) * (1.0 - smoothstep(-6.0, 24.0, vY)) * 0.55; // 산 아랫자락은 안개에 묻힘
-            gl_FragColor = vec4(mix(c, horizon, clamp(fogk, 0.0, 0.95)), 1.0); }`,
+            gl_FragColor = vec4(mix(mix(c * lit, horizon, clamp(fogk, 0.0, 0.95)), linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
         side: THREE.DoubleSide, fog: false, depthWrite: true,
       });
       const m = new THREE.Mesh(geo, mat);

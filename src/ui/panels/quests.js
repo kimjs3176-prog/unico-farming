@@ -283,7 +283,7 @@ export const QuestsPanel = {
         b.onclick = () => {
           if (q.kind === 'weekly') { tabs.querySelector('[data-tab="season"]').click(); tabs.querySelector('[data-tab="season"]').focus(); }
           else if (q.kind === 'star') this.openQuests('town');
-          else this.closePanel();
+          else { this.closePanel(); g.guide?.whereTo?.(); } // 멀면 데려다주고, 가까우면 어디인지 반짝
         };
         focusCard.append(b);
       }

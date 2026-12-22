@@ -640,8 +640,8 @@ export class NPCs {
     if (r.gained) g.ui.toast(`💕 ${e.name}${josa(e.name, '와/과')} 오늘 첫 인사! 우정 +${r.gained}`);
     this.applyRewards(e, r);
     const id = e.id, color = NPC_COLOR[id] || '#30b6aa';
-    // 우정 하트: 이름표 옆 작은 글씨(sub)로 ♥/♡ (hearts/heartsMax 도 함께 넘김)
-    const who = () => { const h = g.villagers.hearts(id); return { speaker: e.u, name: `${ROLE_ICON[id] || ''} ${e.name}`, color, sub: `${'♥'.repeat(h)}${'♡'.repeat(5 - h)}`, hearts: h, heartsMax: 5 }; };
+    // 우정 하트: 이름표 옆 그림 하트 (hearts/heartsMax)
+    const who = () => { const h = g.villagers.hearts(id); return { speaker: e.u, name: `${ROLE_ICON[id] || ''} ${e.name}`, color, hearts: h, heartsMax: 5 }; };
     // 오늘 할 말: 계절·날씨·밤·하트·축제·한 일에 맞는 줄 (그날 첫 대화는 지금 상황에 맞는 줄 먼저), 이 대화에서 한 말은 다시 안 함
     const said = [];
     const next = (prefer = false) => {

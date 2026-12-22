@@ -53,3 +53,13 @@ export function nightFactor(daylight) {
 export function nightKeep(tod) {
   return Math.max(0, Math.min(1, (1 - tod.sat) / 0.2));
 }
+
+/** 먼 산 밝기·안개: { lit: 낮 1 ~ 밤 0.14, wx: 안개색에 묻히는 양 0~0.95 } (같은 객체를 다시 채움) */
+const RIDGE = { lit: 1, wx: 0 };
+export function ridgeLook(daylight, weather, out = RIDGE) {
+  const k = Math.min(1, Math.max(0, daylight / 0.6));
+  out.lit = 0.14 + 0.86 * smooth(k);
+  const f = 1 - Math.min(1, Math.max(0, weather?.fog || 0));
+  out.wx = Math.min(0.95, 1 - f * f * f); // 비(0.4)에도 가까운 언덕(안개 끝 거리)만큼은 묻히게
+  return out;
+}

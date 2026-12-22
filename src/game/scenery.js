@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYOUT, cellKey } from './world.js';
 import { heightAt, shoreR, shoreDist, sandWidth } from './terrain.js';
 import { SURF, enhanceMaterial } from './surface.js';
-import { nightFactor } from './sim/tod.js';
+import { nightFactor, ridgeLook } from './sim/tod.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -594,7 +594,15 @@ export class Scenery {
       if (flash > 0) lit.addScalar(flash * 0.6);
     }
     if (this.nightU) this.nightU.value = nightFactor(daylight);
-    for (const m of this.ridges || []) m.uniforms.horizon.value.copy(u.horizon.value).lerp(u.glow.value, u.dusk.value * 0.25);
+    // 먼 산: 밤엔 남색으로 어둡게, 안개·비에는 가까운 언덕처럼 안개색에 묻힘
+    const rk = ridgeLook(daylight, weather);
+    for (const m of this.ridges || []) {
+      const U = m.uniforms;
+      U.horizon.value.copy(u.horizon.value).lerp(u.glow.value, u.dusk.value * 0.25);
+      U.lit.value.setRGB(rk.lit * 0.92, rk.lit * 0.96, Math.min(1, rk.lit * 1.12));
+      if (this.world.scene?.fog) U.fogCol.value.copy(this.world.scene.fog.color);
+      U.wx.value = rk.wx;
+    }
     // 구름: 노을이면 아랫면이 물듦
     const tint = (this._tint ||= new THREE.Color()).setHex(0xffffff).lerp(u.glow.value, u.dusk.value * 0.55);
     this.sky.position.copy(this.world.cameraPos || this.sky.position);

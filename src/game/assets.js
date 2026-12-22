@@ -261,6 +261,7 @@ function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     if (!o.isSkinnedMesh) dequantize(o.geometry);
+    if (o.material?.name === 'soil' && /^WheelbarrowMesh/.test(o.name)) o.geometry.translate(0, 0.02, 0); // 수레 흙: 통 윗면과 같은 높이라 깜박이던 것
     const m = o.material;
     if (m) {
       // 캐주얼 플랫 룩: 거칠기 높게, 금속성 제거

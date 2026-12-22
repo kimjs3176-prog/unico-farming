@@ -339,7 +339,7 @@ class Game {
     if (!touchUI()) return;
     try { if (localStorage.getItem(CAM_KEY + '.hint')) return; } catch { return; }
     const tick = () => {
-      if (this.cinema?.locked || this.dialogue?.active || this.ui?.panel) return setTimeout(tick, 1500);
+      if (this._introPending || !this.flags.intro || this.cinema?.locked || this.dialogue?.active || this.ui?.panel) return setTimeout(tick, 1500);
       this.ui.toast('🎥 오른쪽 화면을 밀면 시점이 돌아가요 · ＋/－ 버튼으로 가까이/멀리 · ⤴ 버튼으로 점프');
       try { localStorage.setItem(CAM_KEY + '.hint', '1'); } catch { /* 무시 */ }
     };

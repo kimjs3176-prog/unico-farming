@@ -74,6 +74,8 @@ export const ActionbarUI = {
     this.autoBtn = mk('auto', '자동', () => game.autoplay.toggle(), 'auto');
     this.autoBtn.title = '오토플레이 (P)';
     // ☰ 메뉴(휴대폰)에만: 도움말 (넓은 화면은 오른쪽 위 버튼). 환경설정은 폰에서도 미니맵 아래 ⚙ 가 늘 보여 메뉴에 두지 않음 (12-17)
+    this.menuQuest = mk('quest', '퀘스트', () => this.openQuests());
+    this.menuQuest.classList.add('mob-only'); // 폰은 오른쪽 위 퀘스트 단추가 없어 여기로
     mk('help', '도움말', () => this.openHelp()).classList.add('mob-only');
     if (canFullscreen()) {
       this.fsBtn = secondary(mk('fullscreen', '전체 화면', () => toggleFullscreen()));
@@ -260,6 +262,7 @@ export const ActionbarUI = {
     const open = this.root.classList.contains('bar-open');
     const pending = this._pendingBounce || [];
     this.barToggle?.classList.toggle('dot', !open && (pending.length > 0 || !!this.hasClaimable?.()));
+    this.menuQuest?.classList?.toggle('dot', !!this.hasClaimable?.());
     const moreNew = open && !this.bar.classList.contains('more-page') && !this.bar.classList.contains('one-page') && pending.some((b) => b.classList.contains('ab-secondary'));
     this.barMore?.classList?.toggle('dot', moreNew);
   },

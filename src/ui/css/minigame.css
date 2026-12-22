@@ -37,6 +37,10 @@
 .thresh-panel .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), #e48e00); transition: width 0.08s; }
 .thresh-panel .t { font-weight: 800; margin: 6px 0; }
 .thresh-panel .mash { width: 100%; font-size: 22px; padding: 14px; touch-action: none; }
+/* PC: 탈곡 창은 화면 아래쪽 (캐릭터와 탈곡기를 가리지 않게) */
+@media (min-width: 601px) and (min-height: 501px) { .thresh-panel { top: auto; bottom: 120px; } }
+/* 탈곡·양 몰이 중에는 목표 칩을 숨김 (좁은 창에서 겹쳐 단추와 숫자를 가림) */
+@media (max-width: 1100px) { #ui:has(> .herd-hud:not(.hidden), > .thresh-panel) > .objective { display: none !important; } }
 @media (max-width: 600px) { .rice-panel { top: calc(var(--map-b, 150px) + 12px); } }
 
 /* 미니게임 캔버스 창 */

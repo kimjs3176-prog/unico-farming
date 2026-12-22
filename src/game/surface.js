@@ -58,12 +58,13 @@ export function seeFade(p, cam, tgt, r = SURF.seeR.value) {
   return (1 - ss(sR * SEE_SHAPE.edge, sR, sr)) * (1 - ss(L - 0.9, L - 0.4, st));
 }
 
-/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 가을·겨울에 시듦 */
-export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7 };
+/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 가을·겨울에 시듦. plain = 버드나무·자작나무: 활엽수처럼 물들지만 봄 꽃송이는 없음 */
+export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7, plain: 8 };
 /** 모델 이름 → 계절 잎 역할 (재질 이름이 아니라 모델로: 소나무와 활엽수가 'leaf' 재질을 같이 씀) */
 export function seasonRole(model = '') {
   if (/^fruit_tree$/.test(model)) return LEAF_ROLE.orchard;
-  if (/^(tree(_\d)?|birch_\d|willow_\d)$/.test(model)) return LEAF_ROLE.canopy;
+  if (/^tree(_\d)?$/.test(model)) return LEAF_ROLE.canopy;
+  if (/^(birch|willow)_\d$/.test(model)) return LEAF_ROLE.plain;
   if (/^autumn_\d$/.test(model)) return LEAF_ROLE.autumnal;
   if (/^pine(_\d)?$/.test(model)) return LEAF_ROLE.conifer;
   if (/^(bush(_\d)?|berrybush_\d)$/.test(model)) return LEAF_ROLE.shrub;
@@ -138,8 +139,8 @@ export function kindOf(name = '') {
 const BLOOM_SCALE = '4.6';
 const LEAF_SEASON = `
   float lr = vLeaf.x, tid = vLeaf.y;
-  float isOrc = step(4.5, lr) * step(lr, 5.5), isPet = step(6.5, lr), isHrb = step(5.5, lr);
-  float isCan = step(0.5, lr) * step(lr, 1.5) + isOrc;
+  float isOrc = step(4.5, lr) * step(lr, 5.5), isPet = step(6.5, lr) * step(lr, 7.5), isHrb = step(5.5, lr) * step(lr, 7.5), isPla = step(7.5, lr);
+  float isCan = step(0.5, lr) * step(lr, 1.5) + isOrc + isPla;
   float isAut = step(1.5, lr) * step(lr, 2.5), isCon = step(2.5, lr) * step(lr, 3.5), isShr = step(3.5, lr) * step(lr, 4.5);
   float lamt = dot(uLeafAmt, vec4(isCan, isAut, isCon, isShr));
   if (lamt > 0.001) {
@@ -162,7 +163,7 @@ const LEAF_SEASON = `
       if (d2 < bd) { bd = d2; bh = h2; }
     }
     float bt = mix(0.5, 0.9, isOrc); // 송이가 핀 칸의 비율: 과수원은 가득, 활엽수는 듬성
-    float bl = uBlossom * max(isOrc, isCan * step(tid, 0.3)) * step(fract(bh * 7.13), bt) * (1.0 - smoothstep(0.34, 0.46, bd + (f - 0.5) * 0.25)) * smoothstep(-0.45, 0.2, vSN.y);
+    float bl = uBlossom * max(isOrc, isCan * (1.0 - isPla) * step(tid, 0.3)) * step(fract(bh * 7.13), bt) * (1.0 - smoothstep(0.34, 0.46, bd + (f - 0.5) * 0.25)) * smoothstep(-0.45, 0.2, vSN.y);
     vec3 bc = mix(uBloomA, uBloomB, bh) * mix(1.12, 0.9, smoothstep(0.0, 0.4, bd)); // 송이마다 한 색, 가운데가 밝음
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bl);
     totalEmissiveRadiance += bc * 0.08 * bl; // 안개·흐림에 잿빛이 되지 않게 살짝 스스로 밝게

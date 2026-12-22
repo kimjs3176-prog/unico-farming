@@ -2350,10 +2350,10 @@ export class Unico {
           break;
         }
         case 'net': { // 곤충채 휘두르기: 뒤에서 앞으로 크게 한 번
-          const k = Math.min(1, a / 0.42), e = k < 0.45 ? k / 0.45 : 1;
+          const k = Math.min(1, a / 0.42), e = k < 0.45 ? Math.sqrt(k / 0.45) : 1; // 처음에 얼른 들어 올림 (채가 땅에 묻힌 채 나타나지 않게)
           const sw = k < 0.45 ? 0 : (k - 0.45) / 0.55;
           const scoop = sstep(a, 0.46, 0.66); // 휘두른 뒤 채를 들어 올려 안을 들여다봄
-          const ax = -2.5 * e + 2.2 * sw - 0.85 * scoop;
+          const ax = -2.5 * e + 1.3 * sw - 0.3 * scoop; // 팔이 앞으로 뻗은 데서 멈춤 (더 내리면 채가 땅속으로 들어감)
           headYaw = 0.35 - sw * 0.6; bodyPitch = sw * 0.2 - scoop * 0.12; headPitch = sw * 0.25 - scoop * 0.05;
           if (bp) { AR.rotation.set(ax, 0, 0.5 - sw * 0.4); AL.rotation.set(-0.4, 0, -0.3); legs[0].rotation.x = 0.3 * sw; }
           if (k >= 0.8 && this._hitCyc !== -2) { this._hitCyc = -2; this.onHit?.('net'); }

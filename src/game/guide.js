@@ -35,6 +35,18 @@ export function fmtEta(s) {
 }
 
 /** 퀘스트별 목표 위치 (없으면 안내만) */
+/** 체험관 안(입구 14m 안)에 들어왔으면 아직 스탬프가 없는 가장 가까운 부스, 밖이면 null (입구로 안내) */
+export function nearestBooth(booths, stamps, p, gate, inside = 14) {
+  if (!p || Math.hypot(p.x - gate.x, p.z - gate.z) > inside) return null;
+  let best = null, bd = Infinity;
+  for (const b of booths || []) {
+    if (stamps?.[b.d.id]) continue;
+    const d = Math.hypot(b.x - p.x, b.z - p.z);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
 function targetOf(id, g) {
   const L = LAYOUT;
   const nearestBug = () => {
@@ -87,7 +99,10 @@ function targetOf(id, g) {
     case 'egg30': return at(L.coop);
     case 'herd6': return at(L.herd.sign);
     case 'friend2': return npcAt('granny');
-    case 'koat1': case 'koat6': return new THREE.Vector3(L.koat.gate.x, 0, L.koat.gate.z - 4);
+    case 'koat1': case 'koat6': {
+      const gate = { x: L.koat.gate.x, z: L.koat.gate.z - 4 }, b = nearestBooth(g.koat?.booths, g.koat?.book?.stamps, g.player.position, gate);
+      return b ? new THREE.Vector3(b.x, 0, b.z) : new THREE.Vector3(gate.x, 0, gate.z);
+    }
     case 'petfeed3': { const p = g.pet?.e?.m?.position; return p ? new THREE.Vector3(p.x, 0, p.z) : null; }
     default: return null;
   }
@@ -490,7 +505,7 @@ export class Guide {
       dist = Math.hypot(tgt.x - pp.x, tgt.z - pp.z);
       this.marker.visible = true;
       this.square.visible = tile;
-      this.square.material.depthTest = dist > 8;
+      this.square.material.depthTest = dist > 8 || cur?.id === 'till1'; // 자란 작물에 가릴 때만 앞에 그림 (빈 땅은 몸을 가로지르지 않게)
       if (this.firstPlotOutline.visible) {
         this.firstPlotOutline.material.depthTest = this.square.material.depthTest;
         this.square.material.opacity = 1;

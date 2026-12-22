@@ -641,6 +641,8 @@ export class FarmView {
     // 가장 가까운 플롯
     let best = -1, bd = 2.2;
     this.tiles.forEach((t, i) => { const d = Math.hypot(t.x - playerPos.x, t.z - playerPos.z); if (d < bd) { bd = d; best = i; } });
+    best = this._preferReady(best, playerPos);
+    if (best >= 0) bd = Math.hypot(this.tiles[best].x - playerPos.x, this.tiles[best].z - playerPos.z);
     this.nearD = bd;
     if (best !== this.near) {
       if (this.near >= 0) this.tiles[this.near].ring.visible = false;
@@ -653,9 +655,25 @@ export class FarmView {
       const act = this.sim.actionFor(best, hasSeed, eco.count('compost') > 0);
       if (!act) return null;
       const label = act.type === 'plant' ? this.plantLabel() : act.label;
-      return { d: bd, label, key: act.type, targetKey: `plot:${best}:${this.tiles[best].badge}`, onInteract: () => this.interact(best, act.type) };
+      return { d: bd, label, key: act.type, targetKey: `plot:${best}:${this.tiles[best].badge}`, onInteract: act.type === 'wait' ? undefined : () => this.interact(best, act.type) };
     }
     return null;
+  }
+
+  /** 가장 가까운 칸에서 할 일이 없으면(씨앗 없음·기다리기) 손 닿는 곳의 다 익은 칸으로 */
+  _preferReady(best, p, reach = 2.2) {
+    if (best < 0) return best;
+    const S = this.sim, st = S.plots[best].state;
+    if (st === 'ready') return best;
+    const eco = this.game.economy, act = S.actionFor(best, Object.values(eco.inventory.seeds).some((n) => n > 0), eco.count('compost') > 0);
+    if (act && act.type !== 'need_seed' && act.type !== 'wait') return best;
+    let r = -1, rd = reach;
+    for (let i = 0; i < this.tiles.length; i++) {
+      if (S.plots[i].state !== 'ready') continue;
+      const d = Math.hypot(this.tiles[i].x - p.x, this.tiles[i].z - p.z);
+      if (d < rd) { rd = d; r = i; }
+    }
+    return r >= 0 ? r : best;
   }
 
   _landWater(i) { const t = this.tiles[i]; t.wetHold = 0; this.refresh(i); if (t.crop) t.pop = 0.45; }
@@ -710,7 +728,10 @@ export class FarmView {
         g.onEvent('fert');
       }
     }
-    else if (type === 'need_seed') g.ui.toast('씨앗이 없어요. 장터에서 씨앗을 구매하세요 🛒', { sfx: 'deny' });
+    else if (type === 'need_seed') {
+      if (g.ui.openMarket && g.flags?.hud?.includes?.('market')) g.ui.openMarket('buy'); // 장터 단추가 열린 뒤에는 바로 사기 탭으로
+      else g.ui.toast('씨앗이 없어요. 장터 여우에게 가면 살 수 있어요 🛒', { sfx: 'deny' });
+    }
     else if (type === 'water') {
       t.wetHold = LAND_WAIT;
       this.sim.water(i); g.onEvent('water'); this.face(i);

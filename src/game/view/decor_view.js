@@ -32,7 +32,7 @@ function tintedMat(model, tint, m) {
     col.getHSL(_hsl);
     const leafy = col.g > col.r && col.g > col.b; // 잎·풀빛
     const pick = tint.mode === 'mats' ? tint.mats.includes(m.name) : tint.mode === 'green' ? leafy : _hsl.l > 0.12; // 'all': 아주 어두운 철·그림자 재질은 그대로
-    if (pick) { c = m.clone(); c.color.lerp(new THREE.Color(tint.color), tint.mode === 'mats' ? 0.85 : 0.72); c.name = `${m.name || 'mat'}_tint`; }
+    if (pick) { c = m.clone(); c.color.lerp(new THREE.Color(tint.color), tint.mode === 'mats' ? 0.85 : tint.mode === 'green' ? 0.88 : 0.72); c.name = `${m.name || 'mat'}_tint`; }
   }
   cache.set(m.uuid, c);
   return c;

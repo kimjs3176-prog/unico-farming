@@ -70,9 +70,9 @@ export class KoatView {
       roof?.traverse((o) => { if (o.isMesh) { o.material = cloneMaterial(o.material); o.material.color.setHex(d.color); } });
       attachSign(m, signTexture(`${d.emoji} ${d.name}`, d.game.title, '#ffffff', '#231916'));
       const fwd = new THREE.Vector3(Math.sin(b.rot), 0, Math.cos(b.rot));
-      // 부스 담당 유니코 (네 발, 본부 색 갈기)
+      // 부스 담당 유니코 (네 발, 본부 색 갈기). 이름표는 없음: 바로 뒤 간판과 같은 말이고 글자를 가림
       PALETTES[`koat_${d.id}`] = { body: 0xffffff, snout: 0xf7e1ec, mane: d.color, maneD: new THREE.Color(d.color).multiplyScalar(0.8).getHex(), hoof: new THREE.Color(d.color).multiplyScalar(0.75).getHex() };
-      const npc = new Unico(game.assets, { name: `${d.emoji} ${d.name.replace('본부', '')} 담당`, labelColor: '#231916', labelBg: 'rgba(255,255,255,0.92)', palette: `koat_${d.id}`, outfit: OUTFIT[d.id] || {} });
+      const npc = new Unico(game.assets, { palette: `koat_${d.id}`, outfit: OUTFIT[d.id] || {} });
       npc.group.position.set(b.x - fwd.x * 0.3, 0.16, b.z - fwd.z * 0.3);
       npc.facing = npc.yaw = b.rot;
       W.scene.add(npc.group);

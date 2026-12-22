@@ -43,10 +43,10 @@ export function touchLabel(label) {
   return String(label ?? '').replace(/\s*\((?:E|E\s*\/\s*탭|탭)\)\s*/g, ' ').replace(/E\s*를\s*/g, '').replace(/\s{2,}/g, ' ').trim();
 }
 
-/** 말풍선 글에 이미 동사가 들어 있나 ('!' 는 빼고 비교) → 동사 알약을 또 붙이지 않음 */
+/** 말풍선 글에 이미 동사가 들어 있나 ('!'·띄어쓰기는 빼고 비교) → 동사 알약을 또 붙이지 않음 */
 export function verbInLabel(verb, label) {
-  const v = String(verb ?? '').replace(/!/g, '').trim();
-  return !!v && String(label ?? '').includes(v);
+  const v = String(verb ?? '').replace(/[!\s]/g, '');
+  return !!v && String(label ?? '').replace(/\s/g, '').includes(v);
 }
 
 const IDLE = { mode: 'idle', icon: '✋', verb: '' };

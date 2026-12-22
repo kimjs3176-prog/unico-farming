@@ -672,7 +672,7 @@ def wheelbarrow():
     root = empty("Wheelbarrow")
     m = join("WheelbarrowMesh", [
         box("tub", material("tractor_green"), loc=(0, 0, 0.45), size=(0.8, 1.0, 0.4)),
-        box("tub_in", material("soil"), loc=(0, 0, 0.6), size=(0.7, 0.9, 0.1)),
+        box("tub_in", material("soil"), loc=(0, 0, 0.625), size=(0.7, 0.9, 0.1)),  # 통 윗면보다 조금 높게 (같은 높이면 깜박임)
         cylinder("wheel", material("tire"), loc=(0, F * 0.6, 0.25), radius=0.25, depth=0.1, rot=(0, 90, 0), segments=12),
         box("handleL", material("wood"), loc=(-0.3, 0.6, 0.5), size=(0.05, 0.9, 0.05)),
         box("handleR", material("wood"), loc=(0.3, 0.6, 0.5), size=(0.05, 0.9, 0.05)),

@@ -34,7 +34,8 @@ export const MarketPanel = {
     const g = this.game, eco = g.economy;
     const p = this.openPanel('🛒 농산물 장터');
     p.classList.add('market');
-    this.marketTab = tab || this.marketTab || 'buy';
+    const firstSale = !g.quests?.claimed?.sell3; // 첫 판매를 배우는 중: 팔 것이 있으면 팔기 탭부터, 주문·부탁 확인은 아직 안 함
+    this.marketTab = tab || (firstSale && Object.values(eco.inventory.crops).some((n) => n > 0) ? 'sell' : this.marketTab) || 'buy';
     const top = h('div', 'mk-top');
     p.append(top);
     const body = h('div', 'mk-body');
@@ -179,7 +180,7 @@ export const MarketPanel = {
           foot.style.display = '';
           foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b style="white-space:nowrap">${total.toLocaleString()}🪙</b>`));
           const ab = h('button', 'gold', '🧺 모두 판매하기');
-          const need = neededGoods(g); // 오늘 주문·부탁에 쓸 물건이 섞여 있으면 한 번 더 물음
+          const need = firstSale ? [] : neededGoods(g); // 오늘 주문·부탁에 쓸 물건이 섞여 있으면 한 번 더 물음
           ab.onclick = () => {
             if (need.length && !ab.dataset.sure) {
               ab.dataset.sure = '1';
