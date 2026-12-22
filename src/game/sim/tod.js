@@ -72,8 +72,9 @@ export function horizonMix(daylight, out = HORIZON) {
   return out;
 }
 
-/** 하늘·먼 산 색을 출력 색으로 바꾸는 양: 밤·노을 1, 한낮 0 (낮 하늘빛은 지금 그대로) */
-export const skyConvert = (daylight) => 1 - smooth(Math.min(1, Math.max(0, (daylight - 0.5) / 0.4)));
+/** 하늘·먼 산 색을 출력 색으로 바꾸는 양: 밤·노을·흐린 날 1, 맑은 한낮 0 (맑은 낮 하늘빛은 지금 그대로) */
+const band = (v, from, to) => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
+export const skyConvert = (daylight, cloud = 0) => Math.max(1 - band(daylight, 0.5, 0.9), band(cloud, 0.4, 0.75));
 
 /** 별·달이 뜬 정도: 해가 막 졌을 때 0 → 캄캄할 때 1 */
 const STARS_FROM = 0.2;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYOUT, cellKey } from './world.js';
 import { heightAt, shoreR, shoreDist, sandWidth } from './terrain.js';
 import { SURF, enhanceMaterial } from './surface.js';
-import { nightFactor, ridgeLook, skyConvert, starRise } from './sim/tod.js';
+import { horizonMix, nightFactor, ridgeLook, skyConvert, starRise } from './sim/tod.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -45,7 +45,8 @@ export class Scenery {
         fog: false,
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         // 그라데이션 + 해 원반·번짐 + 해 쪽 지평선 노을 띠 + 밤에는 별·달
-        fragmentShader: `uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, cloudy, time; varying vec3 vDir;
+        fragmentShader: `#define CLEAR_BLUE 0.6
+          uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, cloudy, time; varying vec3 vDir;
           float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           void main(){
             vec3 d = normalize(vDir); float h = d.y;
@@ -65,12 +66,15 @@ export class Scenery {
               vec2 cell = floor(g); vec2 f = fract(g) - 0.5;
               float r = h21(cell);
               float star = step(0.985, r) * smoothstep(0.32, 0.0, length(f)) * (0.6 + 0.4 * sin(time * (2.0 + r * 5.0) + r * 40.0));
-              c += vec3(0.9, 0.95, 1.0) * star * night * smoothstep(0.0, 0.25, h) * (1.0 - cloudy);
+              c += vec3(0.9, 0.95, 1.0) * star * night * smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.25, 0.7, cloudy));
               // 달 (해 반대쪽)
               float m = max(dot(d, normalize(-sd + vec3(0.0, 0.35, 0.0))), 0.0);
               c += (vec3(0.95, 0.93, 0.85) * smoothstep(0.9990, 0.9994, m) * 1.3 + vec3(0.55, 0.68, 1.0) * (pow(m, 220.0) * 0.07 + pow(m, 40.0) * 0.022)) * night * (1.0 - cloudy * 0.8);
             }
             // conv: 화면에 바로 그리는 품질(낮음·보통)에서 밤·노을 색이 검게 죽지 않게 출력 색으로 변환 (높음은 후처리가 하므로 그대로)
+            c = max(c, 0.0);
+            // 높음(후처리로 감): 맑은 낮 하늘이 회색으로 바래지 않게 보통 품질의 파란 하늘 쪽으로
+            if (linearToOutputTexel(vec4(0.5)).r < 0.6) c = mix(c, sRGBTransferEOTF(vec4(min(c, 1.0), 1.0)).rgb + max(c - 1.0, 0.0), (1.0 - conv) * CLEAR_BLUE);
             gl_FragColor = vec4(mix(c, linearToOutputTexel(vec4(max(c, 0.0), 1.0)).rgb, conv), 1.0);
           }`,
       }),
@@ -564,8 +568,9 @@ export class Scenery {
     }
     const u = this.skyUniforms;
     const dayTop = DAY_TOP, dayHz = DAY_HZ, duskTop = DUSK_TOP, duskHz = DUSK_HZ, nightTop = NIGHT_TOP, nightHz = NIGHT_HZ;
-    if (daylight > 0.6) { const k = (daylight - 0.6) / 0.4; u.top.value.copy(duskTop).lerp(dayTop, k); u.horizon.value.copy(duskHz).lerp(dayHz, k); }
-    else { const k = daylight / 0.6; u.top.value.copy(nightTop).lerp(duskTop, k); u.horizon.value.copy(nightHz).lerp(duskHz, k); }
+    const mix = horizonMix(this.world.clearDay ?? daylight); // 해 높이만 봄 (구름에 어두워진 낮이 노을빛이 되지 않게)
+    if (mix.day > 0) { u.top.value.copy(duskTop).lerp(dayTop, mix.day); u.horizon.value.copy(duskHz).lerp(dayHz, mix.day); }
+    else { u.top.value.copy(nightTop).lerp(duskTop, mix.dusk); u.horizon.value.copy(nightHz).lerp(duskHz, mix.dusk); }
     const grey = (this._grey ||= new THREE.Color()).setHex(0x8d98a3).multiplyScalar(0.4 + daylight * 0.6);
     u.top.value.lerp(grey, weather.cloud * 0.75);
     u.horizon.value.lerp(grey, weather.cloud * 0.6);
@@ -577,7 +582,7 @@ export class Scenery {
     const nightK = nightFactor(daylight);
     u.dusk.value = lowSun * (1 - nightK); // 깊은 밤엔 노을 분홍이 남지 않게
     u.night.value = nightK * starRise(daylight); // 별·달은 어두워진 뒤 서서히
-    u.conv.value = skyConvert(daylight);
+    u.conv.value = skyConvert(daylight, weather.cloud);
     u.cloudy.value = weather.cloud;
     u.time.value = this.t;
     u.glow.value.setHex(elev > 0 ? 0xff9a55 : 0xd9607a); // 해 질 녘 주황 → 땅거미 분홍

@@ -6,14 +6,14 @@ import { horizonMix, skyConvert, starRise } from '../src/game/sim/tod.js';
 
 const DAY = 1, SUNSET = 0.6, NIGHT = 0;
 /** 하늘 색만 계산하는 가벼운 Scenery (장면을 만들지 않음). 그림자용 해는 밤에도 지평선 바로 아래에 머묾 */
-function skyAt(daylight) {
+function skyAt(daylight, world = {}, cloud = 0) {
   const V = (x) => ({ value: x }), C = () => V(new THREE.Color());
   const s = Object.assign(Object.create(Scenery.prototype), {
     windUniform: V(0), windStrength: V(0), waterUniform: V(0),
-    t: 0, world: {}, clouds: [], cloudMats: [], sky: new THREE.Object3D(),
+    t: 0, world, clouds: [], cloudMats: [], sky: new THREE.Object3D(),
     skyUniforms: { top: C(), horizon: C(), bottom: C(), sunDir: V(new THREE.Vector3()), sunColor: C(), glow: C(), dusk: V(0), night: V(0), conv: V(0), cloudy: V(0), time: V(0) },
   });
-  s.update(0.016, daylight, new THREE.Vector3(40, daylight > 0.6 ? 70 : -4, 35), { cloud: 0, precip: 0, fog: 0, wind: 0 });
+  s.update(0.016, daylight, new THREE.Vector3(40, daylight > 0.6 ? 70 : -4, 35), { cloud, precip: 0, fog: 0, wind: 0 });
   return s.skyUniforms;
 }
 
@@ -38,4 +38,13 @@ test('안개와 하늘의 지평선 섞기: 밤 0 → 해 질 녘 노을 1 → �
   assert.equal(starRise(SUNSET), 0);
   assert.ok(starRise(0.1) > 0 && starRise(0.1) < 0.5);
   assert.ok(skyConvert(SUNSET) > 0.5);
+  assert.equal(skyConvert(DAY, 0.2), 0, '구름 조금인 낮은 그대로');
+  assert.equal(skyConvert(DAY, 0.9), 1, '비 오는 낮은 회색 하늘');
+});
+
+test('구름 낀 한낮: 밝기가 낮아져도 하늘이 노을빛으로 물들지 않음', () => {
+  const OVERCAST_DAY = 0.65;
+  const u = skyAt(OVERCAST_DAY, { clearDay: DAY }, 0.9);
+  assert.ok(u.horizon.value.b >= u.horizon.value.r, '지평선이 주황이 아님');
+  assert.ok(u.top.value.b > u.top.value.r);
 });

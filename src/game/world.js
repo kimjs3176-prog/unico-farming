@@ -1388,7 +1388,7 @@ export class World {
     const wetL = SURF.wet.value * 0.25;
     if (wetL > 0.001) { this.hemi.color.lerp(RAIN_COOL, wetL); this.hemi.groundColor.lerp(RAIN_COOL_GROUND, wetL); this.ambient.color.lerp(RAIN_COOL, wetL); }
     const sky = (this._sky ||= new THREE.Color());
-    const mix = horizonMix(THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1)); // 하늘 돔의 지평선과 같은 식 → 땅 끝이 하늘로 이어짐
+    const mix = horizonMix(this.clearDay = THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1)); // 하늘 돔의 지평선과 같은 식 → 땅 끝이 하늘로 이어짐
     if (mix.day > 0) sky.copy(DUSK_SKY).lerp(DAY_SKY, mix.day); else sky.copy(NIGHT_SKY).lerp(DUSK_SKY, mix.dusk);
     sky.lerp((this._grey ||= new THREE.Color()).copy(GREY).multiplyScalar(0.55 + daylight * 0.45), overcast * 0.6);
     this.scene.background.copy(sky);
