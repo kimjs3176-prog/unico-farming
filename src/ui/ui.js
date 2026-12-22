@@ -143,7 +143,7 @@ export const LAZY_PANELS = {
   market: { load: () => import('./panels/market.js').then((m) => m.MarketPanel), names: ['openMarket'] },
   quests: { load: () => import('./panels/quests.js').then((m) => m.QuestsPanel), names: ['openQuests', 'openAttendance'] },
   bag: { load: () => import('./panels/bag.js').then((m) => m.BagPanel), names: ['openBook', 'refreshBook', 'bookRewardCard', 'openInventory', 'openSeedPicker'] },
-  villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openVillager', 'openGiftPicker'] },
+  villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openGiftPicker'] },
   settings: { load: () => import('./panels/settings.js').then((m) => m.SettingsPanel), names: ['openSettings', 'farmMoveSection', 'openKeepTip', 'openHelp'] },
   koat: { load: () => import('./koat_ui.js').then((m) => { const F = function () {}; m.installKoatUI(F); return F.prototype; }), names: ['openKoatBooth', 'startKoatGame', 'koatResult', 'koatRun', 'koatMatch', 'koatStages', 'koatSort', 'koatSmart', 'koatInspect', 'koatCarbon', 'openKoatDesk', 'openTechBook'] },
 };

@@ -384,10 +384,12 @@ export class TownView {
   }
 
   /** 새 날: 방앗간 임대 수입·정자 선물 */
+  /** 새 날: 받은 것은 글 목록으로 돌려줌 (아침 알림 한 장에 모음) */
   newDay() {
-    const g = this.game, r = this.sim.newDay();
-    if (r.coins) { g.economy.earn(r.coins); g.ui.toast(`🌬️ 풍차 방앗간 임대 수입 +${r.coins}🪙`); }
-    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.discover?.(id); g.ui.toast(`⛩️ 쉼터 정자에 주민 선물: ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ×${n}`); }
+    const g = this.game, r = this.sim.newDay(), out = [];
+    if (r.coins) { g.economy.earn(r.coins); out.push(`🌬️ 풍차 임대 ${r.coins}🪙`); }
+    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.discover?.(id); out.push(`⛩️ 정자 ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ${n}개`); }
+    return out;
   }
 
   toJSON() { return this.sim.toJSON(); }

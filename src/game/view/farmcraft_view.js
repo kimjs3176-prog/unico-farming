@@ -114,7 +114,7 @@ export class FarmCraftView {
     const unlock = Object.entries(RECIPES).filter(([, r]) => r.level === lv).map(([k]) => `${ITEMS[k].emoji} ${ITEMS[k].name}`);
     reward(g, 2, { sound: null });
     // 리본이 같은 말을 하므로 알림은 리본이 없을 때만 (두 번 겹쳐 보이지 않게)
-    if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🌾 밭농사 Lv.${lv}!`, unlock);
+    if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🌾 밭농사 Lv.${lv}!`, unlock, '작물 품질이 더 좋아져요');
     else { g.audio.play('win'); g.ui.toast(`🌾 밭농사 숙련도 Lv.${lv}! 작물 품질이 더 좋아져요${unlock.length ? ` · 새 가공: ${unlock.join(', ')}` : ''}`, { type: 'reward', key: 'farmlv' }); }
     g.onEvent('farmlv', lv);
   }
@@ -298,6 +298,41 @@ export function processorPanel(g, o) {
     if (sign() !== drawn) return render();
     p.querySelectorAll('[data-slot]').forEach((e) => { const s = P.slots[e.dataset.slot]; if (s && !P.isDone(+e.dataset.slot)) e.textContent = slotText(s, P.recipes[s.id]); });
   };
+  // 꺼내기 (여러 칸이어도 소리·알림은 한 번, 경험치·퀘스트는 하나마다)
+  const take = (list) => {
+    const got = {};
+    for (const i of list) {
+      const id = P.collect(i);
+      if (!id) continue;
+      got[id] = (got[id] || 0) + 1;
+      eco.addItem(id, 1);
+      o.addXp(15);
+      const at = o.anchor?.(i); if (at) g.fx.pop(at.x, at.z, ITEMS[id].emoji, { to: 'bag' });
+      g.onEvent(o.event);
+    }
+    const ids = Object.keys(got);
+    if (!ids.length) return render();
+    g.audio.play('harvest'); g.player.unico.playAction('pull', 0.7);
+    g.ui.toast(ids.length === 1 && got[ids[0]] === 1 ? `${ITEMS[ids[0]].emoji} ${ITEMS[ids[0]].name} 완성! 장터에서 ${eco.sellPrice(ids[0])}🪙에 팔거나 주문에 납품할 수 있어요`
+      : `✨ ${ids.map((id) => `${ITEMS[id].emoji} ${ITEMS[id].name} ${got[id]}개`).join(' · ')} 완성!`);
+    render();
+  };
+  // 담그기: 빈 자리에 n 개까지
+  const put = (id, n) => {
+    const R = P.recipes[id], it = ITEMS[id];
+    let first = -1, made = 0;
+    for (; made < n; made++) {
+      const sl = P.freeSlot();
+      if (sl < 0 || !P.canMake(id, (k) => eco.count(k))) break;
+      for (const [k, m] of Object.entries(R.input)) eco.take(k, m);
+      P.start(sl, id);
+      if (first < 0) first = sl;
+    }
+    if (!made) return;
+    g.audio.play('plant'); g.player.unico.playAction('plant', 1.0);
+    g.ui.toast(made > 1 ? `${it.emoji} ${it.name} ${made}개를 한꺼번에 담갔어요 (${R.time}초)` : `${it.emoji} ${o.unit} ${first + 1}에 ${it.name}${josa(it.name, '을/를')} 담갔어요 (${R.time}초)`);
+    render();
+  };
   const render = () => {
     drawn = sign();
     p.querySelectorAll('.body').forEach((e) => e.remove());
@@ -311,19 +346,16 @@ export function processorPanel(g, o) {
       const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name}<br><small data-slot="${i}">${done ? '다 됐어요!' : slotText(s, R)}</small></span>`);
       if (done) {
         const b = h('button', 'gold', '꺼내기');
-        b.onclick = () => {
-          const id = P.collect(i);
-          eco.addItem(id, 1);
-          o.addXp(15);
-          g.audio.play('harvest'); g.player.unico.playAction('pull', 0.7);
-          const at = o.anchor?.(i); if (at) g.fx.pop(at.x, at.z, ITEMS[id].emoji, { to: 'bag' });
-          g.ui.toast(`${ITEMS[id].emoji} ${ITEMS[id].name} 완성! 장터에서 ${eco.sellPrice(id)}🪙에 팔거나 주문에 납품할 수 있어요`);
-          g.onEvent(o.event);
-          render();
-        };
+        b.onclick = () => take([i]);
         r.append(b);
       }
       slots.append(r);
+    }
+    const done = Array.from({ length: P.jars }, (_, i) => i).filter((i) => P.isDone(i));
+    if (done.length > 1) {
+      const all = h('button', 'gold proc-all', `✨ 모두 꺼내기 (${done.length}개)`);
+      all.onclick = () => take(done);
+      body.append(all);
     }
     body.append(slots);
     body.append(h('h3', '', '📜 만들 수 있는 것 (재료 → 가공품, 값은 오늘 장터 시세)'));
@@ -335,16 +367,15 @@ export function processorPanel(g, o) {
       const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name} <span class="qty">${out}🪙 (재료값 ${raw})</span>${out < raw ? ' <small class="proc-warn">오늘은 재료로 파는 게 나아요</small>' : ''}<br><small>${need} · ${R.time}초</small></span>`);
       const b = h('button', '', locked ? `숙련 Lv.${R.level}` : '담그기');
       b.disabled = locked || P.freeSlot() < 0 || !P.canMake(id, (k) => eco.count(k));
-      b.onclick = () => {
-        const sl = P.freeSlot();
-        if (sl < 0 || !P.canMake(id, (k) => eco.count(k))) return;
-        for (const [k, n] of Object.entries(R.input)) eco.take(k, n);
-        P.start(sl, id);
-        g.audio.play('plant'); g.player.unico.playAction('plant', 1.0);
-        g.ui.toast(`${it.emoji} ${o.unit} ${sl + 1}에 ${it.name}${josa(it.name, '을/를')} 담갔어요 (${R.time}초)`);
-        render();
-      };
+      b.onclick = () => put(id, 1);
       r.append(b);
+      const max = locked ? 0 : P.fillable(id, (k) => eco.count(k));
+      if (max > 1) {
+        const f = h('button', 'ghost', `×${max}`);
+        f.setAttribute('aria-label', `${it.name} ${max}개 한 번에 담그기`); f.title = '빈 자리를 한 번에 채우기';
+        f.onclick = () => put(id, max);
+        r.append(f);
+      }
       rows.append(r);
     }
     body.append(rows);

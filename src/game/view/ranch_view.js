@@ -2,7 +2,7 @@ import { cloneMaterial } from '../surface.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RanchSim, ANIMAL_PRICES, BARN, TROUGH_MAX, RANCH_LEVELS } from '../sim/ranch.js';
+import { RanchSim, ANIMAL_PRICES, BARN, TROUGH_MAX, RANCH_LEVELS, CARE_ALL_LV } from '../sim/ranch.js';
 import { Processor, RANCH_RECIPES, WORKSHOP_PRICES } from '../sim/farmcraft.js';
 import { ITEMS } from '../sim/items.js';
 import { processorPanel } from './farmcraft_view.js';
@@ -514,13 +514,36 @@ export class RanchView {
     this._levelCheck();
   }
 
+  /** 모두 돌보기 (목장 Lv.5): 오늘 안 한 빗질·쓰다듬기를 한 번에. 알림은 한 장, 퀘스트·경험치는 하나마다 */
+  careAll() {
+    const g = this.game, day = g.world.day;
+    if (this.sleeping || this.sim.level < CARE_ALL_LV) return 0;
+    let n = 0;
+    const up = new Set();
+    for (const e of this.ents) {
+      if (!e.a) continue;
+      for (const r of [this.sim.brush(e.a, day), this.sim.pet(e.a, day)]) {
+        if (!r) continue;
+        n++;
+        if (r.heartUp) up.add(e.a.name);
+        g.onEvent('animalcare');
+      }
+    }
+    if (!n) return 0;
+    g.audio.play(up.size ? 'win' : 'pop', 0.8);
+    g.ui.toast(`🪮 동물 친구들을 모두 돌봤어요 (${n}번)${up.size ? ` · 💖 ${[...up].slice(0, 3).join('·')}${up.size > 3 ? ` 등 ${up.size}마리` : ''} 하트가 올랐어요` : ''}`);
+    if (up.size) g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
+    this._levelCheck();
+    return n;
+  }
+
   _levelCheck() {
     const lv = this.sim.level;
     if (this._lv && lv > this._lv) {
       const g = this.game;
       const unlock = Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => ITEMS[k].name);
       // 리본이 같은 말을 하므로 알림은 리본이 없을 때만
-      if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🐄 목장 Lv.${lv}!`, Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => `${ITEMS[k].emoji} ${ITEMS[k].name}`));
+      if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🐄 목장 Lv.${lv}!`, Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => `${ITEMS[k].emoji} ${ITEMS[k].name}`), lv === CARE_ALL_LV ? '이제 축사에서 모두 돌볼 수 있어요' : undefined);
       else { g.audio.play('win'); g.ui.toast(`🐄 목장 숙련도 Lv.${lv}!${unlock.length ? ` 목장 가공소에서 ${unlock.join(', ')}${josa(unlock.join(', '), '을/를')} 만들 수 있어요` : ''}`); }
     }
     this._lv = lv;
@@ -573,6 +596,11 @@ export class RanchView {
       const nx = RANCH_LEVELS[S.level];
       body.append(h('div', 'chip', `🪙 ${eco.money.toLocaleString()} · 목장 숙련도 Lv.${S.level}${nx ? ` (${S.xp}/${nx})` : ''} · 여물통 ${S.trough}/${TROUGH_MAX}`));
       body.append(h('p', 'map-tip', '매일 사료·빗질·쓰다듬기로 돌봐 주면 하트가 올라요. ♥3: 생산물 2개 · ♥4~5: 가끔 황금 달걀·특급 우유·고급 양털'));
+      const need = S.careNeed(g.world.day), open = S.level >= CARE_ALL_LV;
+      const all = h('button', open && need && !this.sleeping ? 'gold barn-all' : 'ghost barn-all', !open ? `🔒 모두 돌보기 · 목장 Lv.${CARE_ALL_LV}에 열려요` : this.sleeping ? '💤 동물들이 자고 있어요' : need ? `🪮 모두 돌보기 (빗질·쓰다듬기 ${need}번)` : '✅ 오늘은 모두 돌봐 줬어요');
+      all.disabled = !open || !need || this.sleeping;
+      all.onclick = () => { this.careAll(); render(); };
+      if (S.animals.length) body.append(all);
       const rows = h('div', 'rows barn-rows');
       // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로, 상태는 그림+글 칩으로 (색만으로 알리지 않음)
       const info = S.animals.map(look).sort((x, y) => x.ord - y.ord);

@@ -2,7 +2,7 @@ import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { Unico } from '../unico.js';
 import { LAYOUT } from '../world.js';
-import { VILLAGERS } from '../sim/villagers.js';
+import { VILLAGERS, likesText } from '../sim/villagers.js';
 import { CROPS } from '../sim/crops.js';
 import { VILLAGER_SPECIES, villagerName } from '../species.js';
 import { talkShot, speakerShot, cheatYaw, liftFor, hudFrac } from '../cutscene.js';
@@ -673,7 +673,7 @@ export class NPCs {
       const have = req.done ? 0 : g.economy.count(req.item);
       // 아직 모자란 부탁: 잠긴 줄(locked)로 보여 주고, 누르면 몇 개 더 필요한지 알려 줌
       if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} · 보유 ${have}/${req.n}`, value: 'req' });
-      choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : '', value: 'gift', disabled: v.lastGift === g.world.day });
+      choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : `좋아하는 것: ${likesText(id, seasonOf(g.world.day ?? 1).id)}`, value: 'gift', disabled: v.lastGift === g.world.day });
       if (id === 'merchant') choices.push({ label: '🛒 장터 열기', value: 'market' });
       if (fest && g.festival?.open) choices.push({ label: `${fest.icon} 축제 마당 보기`, value: 'festival' });
       if (id === 'guide') {

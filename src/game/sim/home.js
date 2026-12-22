@@ -7,6 +7,8 @@
  */
 export const SLEEP_FROM = 18 / 24;  // 저녁 6시부터
 export const SLEEP_UNTIL = 6 / 24;  // 새벽 6시까지
+export const NIGHT_RATE = 0.5, NIGHT_MAX = 90; // 자는 동안 농장이 자라는 몫: 건너뛴 초의 절반, 많아야 90초
+export const nightSeconds = (skipped) => Math.max(0, Math.min(NIGHT_MAX, (Number(skipped) || 0) * NIGHT_RATE));
 export const WAKE_AT = 6.5 / 24;    // 아침 6시 30분에 일어남
 export const RESTED_SPEED = 1.15;
 

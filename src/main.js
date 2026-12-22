@@ -62,6 +62,7 @@ import { DIVISIONS } from './game/sim/koat.js';
 import { pushBackGuard } from './boot.js';
 import { patchShadowChunk } from './game/shadow_soft.js';
 import { GameGfx } from './game/game_gfx.js';
+import { earnedSince, markMorning, overnightText } from './game/sim/morning.js';
 import { GameSave } from './game/game_save.js';
 import { GameStory } from './game/game_story.js';
 import { loadScenes } from './game/game_story.js'; // 컷신 내용은 쉬는 동안 미리
@@ -164,17 +165,20 @@ class Game {
     this.guide = new Guide(this);
     this.fx.onPop = (t, p) => this.ui.flyToBag(t, p); // 가방행은 pop 의 { to: 'bag' } 로만 (HUD 가 첫 프레임에 onCoin 도 연결)
     this.world.onNewDay = (day) => {
+      const made = earnedSince(this.economy.stats, this.flags); // 어제 번 돈 (아침 선물을 받기 전에)
       const ev = this.economy.newDay(day);
       this.ranch.sim.newDay(day);
-      this.town.newDay();
-      this.home.newDay();
+      const gifts = overnightText([...this.home.newDay(), ...this.town.newDay()]);
       this.social.newDay(day);
+      markMorning(this.economy.stats, this.flags);
       // 아침 알림은 한 장으로 (시세·사건·내일 축제), 오늘 축제는 따로
       const morning = [`🌅 ${day}일차 아침! 장터 시세가 바뀌었어요`];
+      if (made > 0) morning.push(`어제 번 돈 +${made.toLocaleString()}🪙`);
       if (ev) morning.push('📈 ' + ev.name);
       const eve = !this.economy.festival && festivalTomorrow(day);
       if (eve) morning.push(`🎪 내일은 ${eve.name}! 작물과 목장 생산물을 모아 두면 더 비싸게 팔고, 장터 앞 축제 마당에서 놀 수 있어요`);
       this.ui.toast(morning.join(' · '), { type: 'info', key: 'day' });
+      if (gifts) this.ui.toast(gifts, { type: 'reward', key: 'morning' });
       if (this.economy.festival) { this.ui.toast(this.economy.festival.name + ' (장터에서 팔면 이득!)'); this.audio.play('fest'); this.onEvent('festival'); }
     };
     this.saveTimer = 0;

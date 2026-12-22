@@ -1,6 +1,7 @@
 // 가방·도감·씨앗 고르기 창
 import { h } from '../dom.js';
 import { wantedGoods, needText } from '../needs.js';
+import { cropFacts } from '../crop_facts.js';
 import { josa } from '../../game/sim/josa.js';
 import { CROPS, PRODUCTS } from '../../game/sim/crops.js';
 import { ITEMS, CATEGORY_NAMES, inSeason, seasonOnly } from '../../game/sim/items.js';
@@ -194,7 +195,7 @@ export const BagPanel = {
       const sellable = !key.startsWith('seed:') && key !== 'feed' && key !== 'paddy' && ITEMS[key]?.cat !== 'seed';
       const price = sellable ? eco.sellPrice(key) : 0;
       detail.innerHTML = `<span class="bd-ic">${this.itemIcon(key, { size: 44 })}</span><span class="bd-tx"><b>${nameOf(key)} <span class="qty">×${n.toLocaleString()}</span></b>`
-        + `<small>${sellable ? `💰 오늘 ${price.toLocaleString()}🪙에 팔려요` : useText(key)}</small>${need ? `<small>📋 오늘 ${need} 필요해요</small>` : ''}<small>📍 ${sourceOf(key)}</small></span>`;
+        + `<small>${sellable ? `💰 오늘 ${price.toLocaleString()}🪙에 팔려요` : useText(key, g)}</small>${need ? `<small>📋 오늘 ${need} 필요해요</small>` : ''}<small>📍 ${sourceOf(key)}</small></span>`;
       detail.classList.add('show');
     };
     if (!all.length) {
@@ -241,11 +242,13 @@ export const BagPanel = {
     }
     const grid = h('div', 'seed-grid');
     grid.dataset.icoSet = '';
+    const want = wantedGoods(g);
+    if ((g.season?.cur?.growth ?? 1) < 1) p.append(h('p', 'map-tip', '❄️ 겨울이라 바깥 밭은 느리게 자라요. 적힌 시간은 지금 계절에 물을 준 밭 기준이에요'));
     const keys = Object.keys(CROPS).filter((k) => eco.inventory.seeds[k] > 0);
     const baked = this.itemIconsBaked(keys);
     for (const k of keys) {
-      const c = CROPS[k], n = eco.inventory.seeds[k];
-      const b = h('button', 'seed-pick', `<span class="packet">${this.itemIcon(k, { size: 28, baked })}</span> ${c.name}<span class="q">${n}개 · ${c.growTime}초 · ${c.basePrice}🪙</span>`);
+      const c = CROPS[k], n = eco.inventory.seeds[k], F = cropFacts(g, k), need = needText(want.get(k));
+      const b = h('button', 'seed-pick', `<span class="packet">${this.itemIcon(k, { size: 28, baked })}</span> ${c.name}<span class="q">${n}개 · ${F.sec}초${F.slow ? ' ❄️' : ''} · 오늘 ${F.price}🪙${F.arrow}</span>${need ? `<span class="need-tag">📋 ${need}</span>` : ''}`);
       b.onclick = () => { this.closePanel(); onPick(k, useFert); };
       grid.append(b);
     }
@@ -254,10 +257,10 @@ export const BagPanel = {
 };
 
 /** 팔지 않는 물건의 쓰임 (가방 설명 카드): 씨앗은 자라는 시간·장터 값 */
-export function useText(key) {
+export function useText(key, g = null) {
   if (key.startsWith('seed:')) {
     const c = CROPS[key.slice(5)];
-    return c ? `🌱 심으면 ${c.growTime}초 뒤 수확 · 장터 씨앗 ${c.seedPrice}🪙` : '🌱 밭에 심어요';
+    return c ? `🌱 심으면 ${g ? cropFacts(g, key.slice(5)).sec : c.growTime}초 뒤 수확 · 장터 씨앗 ${c.seedPrice}🪙` : '🌱 밭에 심어요';
   }
   const USE = {
     feed: '🐄 배고픈 목장 동물에게 줘요', paddy: '🌾 논 옆 탈곡기에서 탈곡하면 쌀', rice_seed: '🌱 논에 모내기 · 볍씨', bait: '🎣 낚시할 때 저절로 써요',

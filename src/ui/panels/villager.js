@@ -1,10 +1,10 @@
-// 주민 대화·선물 고르기·농장 방 창
+// 주민 선물 고르기·농장 방 창
 import { h, esc } from '../dom.js';
 import { joinQrBox } from '../join_qr.js';
 import { CROPS, PRODUCTS } from '../../game/sim/crops.js';
-import { ITEMS, inSeason } from '../../game/sim/items.js';
+import { ITEMS } from '../../game/sim/items.js';
 import { seasonOf } from '../../game/sim/season.js';
-import { VILLAGERS } from '../../game/sim/villagers.js';
+import { VILLAGERS, giftPoints, likesText, rewardText } from '../../game/sim/villagers.js';
 import { REACT } from '../../game/sim/villager_lines.js';
 
 const anyItem = (k) => CROPS[k] || PRODUCTS[k] || ITEMS[k];
@@ -40,61 +40,26 @@ export const VillagerPanel = {
     }
   },
 
-  openVillager(e, line) {
-    const g = this.game, v = g.villagers, id = e.id, info = VILLAGERS[id];
-    const p = this.openPanel(`${e.u.species?.emoji ?? '🦄'} ${e.name ?? e.n.name}`);
-    const render = () => {
-      p.querySelectorAll('.body').forEach((x) => x.remove());
-      const body = h('div', 'body');
-      const hearts = v.hearts(id);
-      body.append(h('div', 'villager-line', `“${esc(line)}”`));
-      body.append(h('div', 'row', `<span class="nm">우정 ${'❤️'.repeat(hearts)}${'🤍'.repeat(5 - hearts)}</span><span class="qty">${v.state[id].friendship}/100 · 성격 ${info.personality}</span>`));
-      const req = v.requestFor(id, g.world.day, g.npcs.requestPool());
-      const acts = h('div', 'room-list');
-      if (!req.done) {
-        const have = g.economy.count(req.item);
-        const b = h('button', have >= req.n ? 'cur' : '', `📝 부탁: ${v.describeRequest(req, id)}<small>보유 ${have}/${req.n}</small>`);
-        b.disabled = have < req.n;
-        b.onclick = () => {
-          if (!g.economy.take(req.item, req.n)) return;
-          const r = v.fulfill(id);
-          g.onEvent('vreq'); // 부탁 들어주기 경험치
-          g.economy.earn(r.reward);
-          g.audio.play('coin');
-          this.toast(`🙏 ${e.name ?? e.n.name}: ${REACT[id]?.thanks ?? '고마워!'} +${r.reward}🪙, 우정 +${r.gained}`);
-          g.npcs.applyRewards(e, r);
-          render();
-        };
-        acts.append(b);
-      } else acts.append(h('button', '', `✅ 오늘 부탁 완료<small>내일 또 놀러 와!</small>`));
-      const gift = h('button', '', `🎁 선물하기<small>좋아하는 것: ${((s) => { const now = info.likes.filter((k) => inSeason(k, s)); return now.length ? now : info.likes; })(seasonOf(this.game.world.day ?? 1).id).map((k) => anyItem(k)?.emoji || '').join(' ')}</small>`);
-      gift.disabled = v.state[id].lastGift === g.world.day;
-      gift.onclick = () => this.openGiftPicker(e);
-      acts.append(gift);
-      if (id === 'merchant') { const m = h('button', '', '🛒 장터 열기<small>사고 팔기</small>'); m.onclick = () => this.openMarket(); acts.append(m); }
-      if (id === 'guide') { const q = h('button', '', '📜 퀘스트<small>할 일 보기</small>'); q.onclick = () => this.openQuests(); acts.append(q); }
-      body.append(acts);
-      p.append(body);
-    };
-    render();
-  },
-
   openGiftPicker(e) {
     const g = this.game, eco = g.economy;
     const p = this.openPanel(`🎁 ${e.name ?? e.n.name}에게 무엇을 줄까요?`);
+    const v = g.villagers, H = v.hearts(e.id), nx = v.nextHeart(e.id), up = nx && rewardText(nx.reward);
+    p.append(h('div', 'chip', `${'♥'.repeat(H)}${'♡'.repeat(5 - H)} ${nx ? `다음 하트까지 우정 ${nx.need}${up ? ` · 🎁 ${esc(up)}` : ''}` : '가장 친한 사이예요!'}`));
+    p.append(h('p', 'map-tip', `좋아하는 것: ${esc(likesText(e.id, seasonOf(g.world.day ?? 1).id))}`));
+    const likes = VILLAGERS[e.id].likes, mult = g.costume?.mult('friend') ?? 1;
     const grid = h('div', 'seed-grid gift-grid');
     grid.dataset.icoSet = '';
     const all = { ...eco.inventory.crops, ...eco.inventory.products, ...eco.inventory.items };
     const keys = Object.entries(all).filter(([k, n]) => n && ITEMS[k]?.cat !== 'seed').map(([k]) => k);
     const baked = this.itemIconsBaked?.(keys) ?? false;
     let any = false;
-    for (const [k, n] of Object.entries(all)) {
+    for (const [k, n] of Object.entries(all).sort((x, y) => likes.includes(y[0]) - likes.includes(x[0]))) { // 좋아하는 것 먼저
       if (!n || ITEMS[k]?.cat === 'seed') continue;
       any = true;
       const it = anyItem(k);
-      const liked = VILLAGERS[e.id].likes.includes(k);
+      const liked = likes.includes(k), plus = giftPoints(liked, mult);
       const ic = this.itemIcon ? this.itemIcon(k, { size: 24, baked }) : it.emoji;
-      const b = h('button', '', `${ic} ${it.name}${liked ? ' 💕' : ''}<span class="q">${n}개</span>`);
+      const b = h('button', '', `${ic} ${it.name}<span class="q">${liked ? '💕 ' : ''}우정 +${plus} · ${n}개</span>`);
       b.onclick = () => {
         if (!eco.take(k, 1)) return;
         const r = g.villagers.gift(e.id, k, g.world.day, g.costume?.mult('friend') ?? 1);

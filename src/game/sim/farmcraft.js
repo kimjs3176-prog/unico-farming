@@ -73,6 +73,21 @@ export class Processor {
     this.slots.forEach((s, i) => { if (s && s.t < this.recipes[s.id].time) { s.t += dt; if (s.t >= this.recipes[s.id].time) done.push(i); } });
     return done;
   }
+  /** 밤잠: sec 초만큼 익음 (다 되기 직전까지). → 익은 칸 수 */
+  night(sec) {
+    let n = 0;
+    for (const s of this.slots) {
+      const cap = s && this.recipes[s.id].time - 0.01;
+      if (s && s.t < cap && sec > 0) { s.t = Math.min(cap, s.t + sec); n++; }
+    }
+    return n;
+  }
+  /** 지금 재료·빈 칸으로 몇 개까지 담글 수 있나 */
+  fillable(id, count) {
+    let free = 0;
+    for (let i = 0; i < this.jars; i++) if (!this.slots[i]) free++;
+    return Math.min(free, ...Object.entries(this.recipes[id].input).map(([k, n]) => Math.floor(count(k) / n)));
+  }
   isDone(i) { const s = this.slots[i]; return !!s && s.t >= this.recipes[s.id].time; }
   /** 다 된 가공품 꺼내기 → 아이템 id */
   collect(i) { if (!this.isDone(i)) return null; const id = this.slots[i].id; this.slots[i] = null; return id; }
@@ -131,5 +146,5 @@ export class Orders {
     return { reward: o.reward, xp: o.xp, allBonus };
   }
   toJSON() { return { day: this.day, done: this.done, bonus: this.bonus, count: this.count, lv: this.lv }; }
-  load(d) { if (d) Object.assign(this, { lv: Array.isArray(d.lv) && d.lv.length === 2 && d.lv.every(Number.isFinite) ? d.lv : null, day: d.day | 0, done: d.done || [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
+  load(d) { if (d) Object.assign(this, { lv: Array.isArray(d.lv) && d.lv.length === 2 && d.lv.every(Number.isFinite) ? d.lv : null, day: d.day | 0, done: Array.isArray(d.done) && d.done.length === 3 ? d.done.map(Boolean) : [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
 }

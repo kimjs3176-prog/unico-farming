@@ -2,6 +2,7 @@ import { CROPS, harvestYield } from './crops.js';
 
 export const WATER_DURATION = 45; // 물 효과 지속(초)
 /** 밭농사 숙련도: 레벨별 누적 경험치 */
+export const NIGHT_CAP = 0.999; // 밤잠으로는 익기 직전까지만
 export const FARM_LEVELS = [0, 40, 120, 260, 480, 800, 1250, 1850];
 export const GIANT_CHANCE = 0.04; // 다 익을 때 대왕 작물이 될 확률 (퇴비 주면 +0.04)
 export const FERT_SPEED = 1.3;    // 퇴비 준 밭 성장 배수
@@ -199,6 +200,19 @@ export class FarmSim {
         this.emit('ready', i, p.crop);
       }
     });
+  }
+
+  /** 밤잠: sec 초만큼 한꺼번에 자람 (물이 남은 동안만 제 속도, 익기 직전까지). → 자란 칸 수 */
+  night(sec) {
+    let n = 0;
+    this.plots.forEach((p, i) => {
+      if (p.state !== 'growing' || p.progress >= NIGHT_CAP || !(sec > 0)) return;
+      const wet = Math.floor(i / this.cols) < this.sprinklerRows ? sec : Math.min(sec, p.water);
+      p.progress = Math.min(NIGHT_CAP, p.progress + (this.rateOf(p, true) * wet + this.rateOf(p, false) * (sec - wet)) / CROPS[p.crop].growTime);
+      p.water = Math.max(0, p.water - wet);
+      n++;
+    });
+    return n;
   }
 
   toJSON() { return { plots: this.plots, xp: this.xp, sprinklerRows: this.sprinklerRows }; }

@@ -6,6 +6,7 @@
  *  - mgTick: 남은 시간 5초부터 째깍 소리 + 빨간 깜빡임
  */
 import { reward, minigameTier } from '../game/reward.js';
+import { MG_DAILY } from '../game/sim/quests.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
@@ -95,6 +96,12 @@ export function mgTick(g, left, ref) {
  * @param o { id, icon, title, score, unit, th, lines: [html...], prevBest?, onRetry?, onClose? }
  * @returns 별 개수
  */
+/** 오늘 별 경험치를 몇 판 받았나 (하루 MG_DAILY 판까지, game_progress 가 flags.mgXp 에 셈) */
+export function mgXpText(m, day, id) {
+  const n = m && m.day === (day || 0) ? m.n?.[id] || 0 : 0;
+  return !n ? '' : n >= MG_DAILY ? `✨ 오늘 별 경험치 ${MG_DAILY}판을 다 받았어요 · 내일 또 받아요` : `✨ 오늘 별 경험치 ${n}/${MG_DAILY}판`;
+}
+
 export function mgResult(g, o) {
   const ui = g.ui;
   const prev = o.prevBest ?? bestOf(o.id);
@@ -114,6 +121,8 @@ export function mgResult(g, o) {
   p.append(grade);
   if (o.lines?.length) p.append(h('div', 'rows', o.lines.map((t) => `<div class="row">${t}</div>`).join('')));
   p.append(h('div', 'mg-best', `최고 기록 ${Math.max(prev, o.score)}${o.unit}`));
+  const xpLine = mgXpText(g.flags?.mgXp, g.world?.day, o.id);
+  if (xpLine) p.append(h('div', 'mg-best', xpLine));
   const btns = h('div', 'mg-btns');
   if (o.onRetry) { const r = h('button', 'ghost', '🔁 다시 하기'); r.onclick = () => { ui.closePanel(); o.onRetry(); }; btns.append(r); }
   const ok = h('button', 'gold', '확인');

@@ -175,3 +175,4 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 }
 /* 글자를 키운 가로 폰: 카메라 단추를 가로 한 줄로 (세로로 쌓으면 미니맵 밑에 깔림) */
 @media (pointer: coarse) and (max-height: 500px) { .ui-big .cam-pad { flex-direction: row; } }
+.panel :is(.proc-all, .barn-all) { display: block; width: 100%; margin: 8px 0 12px; }

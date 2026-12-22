@@ -346,9 +346,9 @@ export const HudUI = {
   },
 
   /** 밭·목장·논 숙련도 레벨업: 작은 청록 리본에 새 가공품을 함께 (카드 없음) */
-  skillLevelUp(title, recipes = []) {
+  skillLevelUp(title, recipes = [], note = '솜씨가 늘었어요') {
     const g = this.game;
-    showRibbon(this.root, { title, sub: recipes.length ? `새 가공: ${recipes.join(' · ')}` : '솜씨가 늘었어요', skill: true });
+    showRibbon(this.root, { title, sub: recipes.length ? `새 가공: ${recipes.join(' · ')}` : note, skill: true });
     g.audio?.play('win');
   },
 

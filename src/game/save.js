@@ -91,7 +91,7 @@ const MIGRATIONS = {
 export function migrate(data) {
   if (!data) return null;
   let d = data;
-  for (let v = d.v || 1; v < SAVE_VERSION; v++) d = MIGRATIONS[v + 1] ? MIGRATIONS[v + 1](d) : { ...d, v: v + 1 };
+  for (let v = Math.max(1, Math.floor(Number(d.v)) || 1); v < SAVE_VERSION; v++) d = MIGRATIONS[v + 1] ? MIGRATIONS[v + 1](d) : { ...d, v: v + 1 };
   return d;
 }
 

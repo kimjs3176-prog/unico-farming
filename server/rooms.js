@@ -112,7 +112,6 @@ export class Rooms {
     if (wantRoom && this.rooms.has(wantRoom) && !this.rooms.get(wantRoom).full) return this.rooms.get(wantRoom);
     for (let i = 1; i <= this.maxRooms; i++) {
       const name = this.roomName(i);
-      if (wantRoom && wantRoom !== name && this.rooms.has(wantRoom)) continue;
       let r = this.rooms.get(name);
       if (!r) { r = new Room(name, this.maxPlayers); this.rooms.set(name, r); }
       if (!r.full) return r;

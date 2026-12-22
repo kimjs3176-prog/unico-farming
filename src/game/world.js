@@ -151,7 +151,7 @@ export function pathNear(x, z, pad = 0) {
   return false;
 }
 
-const DAY_LENGTH = 360; // 실제 초 = 게임 하루
+export const DAY_LENGTH = 360; // 실제 초 = 게임 하루
 // 애니메이션·상호작용이 있어 병합하면 안 되는 모델
 const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fruit_tree', 'thresher', 'tractor', 'hen', 'cloud']);
 const GREY = new THREE.Color(0x9aa4ae);

@@ -147,7 +147,7 @@ export const HomePanels = {
     // 잠자기
     const can = S.canSleep(w.time);
     const sr = document.createElement('div'); sr.className = 'row mk-row';
-    sr.innerHTML = `<span class="ic">🛏️</span><span class="nm">잠자기<br><small>${can ? '자고 나면 아침 6시 30분 · 하루 동안 걷는 속도 +15%' : `저녁 6시부터 잘 수 있어요 (지금 ${w.clockText ? w.clockText().split(' ')[1] : ''})`}</small></span>`;
+    sr.innerHTML = `<span class="ic">🛏️</span><span class="nm">잠자기<br><small>${can ? '자고 나면 아침 6시 30분 · 걷는 속도 +15% · 밤사이 작물과 가공품도 자라요' : `저녁 6시부터 잘 수 있어요 (지금 ${w.clockText ? w.clockText().split(' ')[1] : ''})`}</small></span>`;
     const sb = document.createElement('button'); sb.className = can ? 'gold' : ''; sb.textContent = can ? '잠자기 💤' : '아직 일러요'; sb.disabled = !can;
     sb.onclick = () => this.sleep();
     sr.append(sb); rows.append(sr);

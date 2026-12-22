@@ -1,4 +1,4 @@
-import { ITEMS } from './items.js';
+import { ITEMS, inSeason } from './items.js';
 import { CROPS, PRODUCTS } from './crops.js';
 
 /**
@@ -72,6 +72,24 @@ export const VILLAGER_HEART_REWARDS = {
 /** id 주민의 하트 n 보상 (주민별 → 없으면 공통) */
 export const heartReward = (id, n) => VILLAGER_HEART_REWARDS[id]?.[n - 1] ?? HEART_REWARDS[n - 1];
 
+/** 선물 하나의 우정 (mult: 코스튬 배율) */
+export const giftPoints = (liked, mult = 1) => Math.round((liked ? 12 : 5) * mult);
+
+/** 지금 계절에 구할 수 있는 좋아하는 물건 (하나도 없으면 전부) */
+export function likesNow(id, season) {
+  const all = VILLAGERS[id]?.likes || [], now = all.filter((k) => inSeason(k, season));
+  return now.length ? now : all;
+}
+/** '🍎 사과 · 🍅 토마토' */
+export const likesText = (id, season) => likesNow(id, season).map((k) => `${(CROPS[k] || PRODUCTS[k] || ITEMS[k])?.emoji || ''} ${nameOf(k)}`).join(' · ');
+
+/** 하트 선물 짧은 글: '300🪙 · 토마토 씨앗 3개 · 칭호 장터의 단골' */
+export function rewardText(r) {
+  if (!r) return '';
+  const list = (o, f) => Object.entries(o || {}).map(([k, n]) => f(k, n));
+  return [r.money && `${r.money}🪙`, ...list(r.seeds, (k, n) => `${nameOf(k)} 씨앗 ${n}개`), ...list(r.item, (k, n) => `${nameOf(k)} ${n}개`), typeof r.title === 'string' && `칭호 ${r.title}`].filter(Boolean).join(' · ');
+}
+
 const nameOf = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
 
 export class Villagers {
@@ -82,6 +100,12 @@ export class Villagers {
   }
 
   hearts(id) { return Math.min(5, Math.floor(this.state[id].friendship / 20)); }
+
+  /** 다음 하트까지: { need: 남은 우정, reward: 그때 받는 것 } (♥5 면 null) */
+  nextHeart(id) {
+    const h = this.hearts(id);
+    return h >= 5 ? null : { need: (h + 1) * 20 - this.state[id].friendship, reward: heartReward(id, h + 1) };
+  }
 
   /** 하루 첫 대화 +3 */
   talk(id, day) {
@@ -98,7 +122,7 @@ export class Villagers {
     if (s.lastGift === day) return { ok: false, reason: 'today' };
     s.lastGift = day;
     const liked = VILLAGERS[id].likes.includes(item);
-    return { ok: true, liked, ...this.addFriend(id, Math.round((liked ? 12 : 5) * mult)) };
+    return { ok: true, liked, ...this.addFriend(id, giftPoints(liked, mult)) };
   }
 
   addFriend(id, n) {

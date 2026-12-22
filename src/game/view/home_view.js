@@ -1,8 +1,8 @@
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LAYOUT } from '../world.js';
-import { HomeSim, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
+import { LAYOUT, DAY_LENGTH } from '../world.js';
+import { HomeSim, nightSeconds, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
 import { COSTUMES, COSTUME, COSTUME_VARIANTS } from '../sim/costume.js';
 import { IO } from './home_io.js';
 // 실내 방 코드는 처음 들어갈 때(또는 쉬는 동안 미리) 받음 — 첫 화면 내려받기에서 뺌
@@ -500,6 +500,7 @@ export class HomeView {
     const r = this.sim.sleep(w.time, w.day);
     if (!r) return;
     this._sleeping = true;
+    const slept = ((r.newDay ? 1 : 0) + r.time - w.time) * DAY_LENGTH; // 건너뛰는 시간(초)
     g.ui.closePanel();
     g.player.frozen = true;
     const fade = document.createElement('div');
@@ -517,7 +518,8 @@ export class HomeView {
         if (this.inside) { const b = this.room?.spots.find((x) => x.key === 'bed'); if (b) g.player.position.set(IO.x + b.x, IO.y, IO.z + b.z); }
         reward(g, 1, { sound: null }); // 개운한 기지개 대신 콩콩
         g.audio.play('morning');
-        g.ui.toast(`☀️ ${w.day}일차 아침! 푹 자서 개운해요 · 오늘 하루 걷는 속도 +15%`);
+        const grown = this._overnight(slept);
+        g.ui.toast(`☀️ ${w.day}일차 아침! 푹 자서 개운해요 · 오늘 하루 걷는 속도 +15%${grown ? ` · 🌙 밤사이 ${grown}` : ''}`);
         g.onEvent('sleep');
         saveGame(g);
       } finally {
@@ -528,13 +530,22 @@ export class HomeView {
     }, 1300);
   }
 
-  /** 새 날 아침 우편함 */
+  /** 자는 동안 밭 작물·장독·가공소가 조금 자람 (익기 직전까지만: 마무리는 깨어 있을 때). → '작물 6칸·가공품 2개가 더 자랐어요' */
+  _overnight(slept) {
+    const g = this.game, sec = nightSeconds(slept);
+    const crops = g.farm?.sim?.night?.(sec) || 0;
+    const jars = (g.farmcraft?.proc?.night?.(sec) || 0) + (g.ranch?.work?.night?.(sec) || 0);
+    if (!crops && !jars) return '';
+    return `${[crops && `작물 ${crops}칸`, jars && `가공품 ${jars}개`].filter(Boolean).join('·')}${jars ? '가' : '이'} 더 자랐어요`;
+  }
+
+  /** 새 날 아침 우편함: 받은 것은 글 목록으로 돌려줌 (아침 알림 한 장에 모음) */
   newDay() {
     const g = this.game, m = this.sim.mail();
-    if (!m) return;
+    if (!m) return [];
     g.economy.earn(m.coins);
     for (const [id, n] of m.items) g.economy.addItem(id, n);
-    g.ui.toast(`📬 우편함 선물: ${m.coins}🪙${m.items.length ? ` + ${m.items.map(([id, n]) => `${ITEMS[id]?.name || id} ${n}개`).join(', ')}` : ''}`);
+    return [`📬 우편함 ${m.coins}🪙${m.items.map(([id, n]) => `, ${ITEMS[id]?.name || id} ${n}개`).join('')}`];
   }
 
   toJSON() { return this.sim.toJSON(); }

@@ -10,6 +10,7 @@ import { PRODUCTS } from './crops.js';
  */
 export const GROW_TIME = 240;          // 새끼 → 어른 (초)
 export const RANCH_LEVELS = [0, 40, 120, 260, 480, 800, 1250];
+export const CARE_ALL_LV = 5; // 이 숙련도부터 '모두 돌보기'
 /** 특별한 생산물 (ITEMS) */
 export const GOLD_OF = { egg: 'egg_gold', milk: 'milk_gold', wool: 'wool_gold' };
 /** 가축 상점: 새끼 가격 */
@@ -100,6 +101,9 @@ export class RanchSim {
     this.xp += 3;
     return { heartUp: this._gain(a, 8), hearts: this.hearts(a) };
   }
+
+  /** 오늘 아직 안 한 빗질·쓰다듬기 수 (새끼는 쓰다듬기만) */
+  careNeed(day = 0) { return this.animals.reduce((n, a) => n + (a.lastPet !== day ? 1 : 0) + (a.lastBrush !== day && !this.isBaby(a) ? 1 : 0), 0); }
 
   /** (호환) 생산물 이름만 꺼내기 */
   collect(a) { const r = this.harvest(a); return r ? r.product : null; }

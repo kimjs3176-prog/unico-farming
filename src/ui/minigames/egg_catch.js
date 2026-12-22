@@ -34,6 +34,8 @@ export function playEggCatch(game, skin = null) {
     const kd = (e) => { if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { st.keys.add(e.code); st.started = true; st.target = null; e.preventDefault(); } if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); } if (!st.started && !st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) { if (!e.repeat) st.started = true; e.preventDefault(); return; } if (st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) finish(); };
     const ku = (e) => st.keys.delete(e.code);
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
+    const off = () => st.keys.clear(); // 창을 바꾸면 누르던 키를 놓은 것으로 (바구니가 벽에 붙지 않게)
+    window.addEventListener('blur', off);
     wrap.querySelector('.mg-close').onclick = () => finish();
 
     function layEgg() {
@@ -249,7 +251,7 @@ export function playEggCatch(game, skin = null) {
     function finish() {
       if (st.closed) return; st.closed = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true);
+      window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); window.removeEventListener('blur', off);
       wrap.remove();
       game.player.frozen = false;
       const res = { score: st.score, eggs: st.over ? Math.floor(st.score / 5) : 0, coins: st.over ? st.score * 2 : 0, best: Math.max(best, st.score), prev: best, over: st.over, maxCombo: st.maxCombo };

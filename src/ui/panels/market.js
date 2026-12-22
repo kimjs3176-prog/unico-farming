@@ -1,6 +1,7 @@
 // 장터 창: 사기·팔기·의상·시설 탭
 import { h, esc } from '../dom.js';
 import { wantedGoods, neededGoods, needText } from '../needs.js';
+import { cropFacts } from '../crop_facts.js';
 import { josa } from '../../game/sim/josa.js';
 import { COSTUMES } from '../../game/sim/costume.js';
 import { CROPS, PRODUCTS, FEED_PRICE } from '../../game/sim/crops.js';
@@ -119,10 +120,12 @@ export const MarketPanel = {
         baked = this.itemIconsBaked?.([...Object.keys(CROPS).map((k) => `seed:${k}`), 'feed', 'compost', 'rice_seed', 'pet_treat']) ?? false;
         body.append(h('h3', '', '🌱 씨앗 (레벨이 오르면 해금)'));
         const seeds = h('div', 'rows');
+        const want = wantedGoods(g);
         for (const [k, c] of Object.entries(CROPS)) {
           const locked = g.quests.level < c.unlockLevel ? `Lv.${c.unlockLevel} 해금` : '';
-          const segs = [g.season?.cur?.crops.includes(k) ? `${g.season.cur.icon} 제철` : '', `${c.growTime}초`, `판매 ${c.basePrice}🪙`, c.regrow ? `${c.regrow}번 더 열림${c.regrowYield != null && c.regrowYield !== c.yield ? `(${c.regrowYield}개씩)` : ''}` : ''];
-          seeds.append(buyRow(`seed:${k}`, c.emoji, `${c.name} 씨앗`, eco.inventory.seeds[k] || 0, c.seedPrice, [[1, (n) => eco.buySeed(k, n)], [5, (n) => eco.buySeed(k, n)]], segs, locked));
+          const F = cropFacts(g, k), need = needText(want.get(k)); // 지금 계절에 걸리는 시간 · 오늘 값
+          const segs = [F.inSeason ? `${g.season.cur.icon} 제철` : '', `${F.sec}초`, F.slow ? '❄️ 겨울이라 느려요' : '', `오늘 ${F.price}🪙${F.arrow}`, !c.regrow && F.total > 1 ? `${F.total}개 열림` : '', c.regrow ? `${c.regrow}번 더 열림${c.regrowYield != null && c.regrowYield !== c.yield ? `(${c.regrowYield}개씩)` : ''}` : ''];
+          seeds.append(buyRow(`seed:${k}`, c.emoji, `${c.name} 씨앗${need ? ` <span class="need-tag">📋 ${need}</span>` : ''}`, eco.inventory.seeds[k] || 0, c.seedPrice, [[1, (n) => eco.buySeed(k, n)], [5, (n) => eco.buySeed(k, n)]], segs, locked));
         }
         body.append(seeds);
         body.append(h('h3', '', '🧺 농장 용품'));
@@ -156,12 +159,15 @@ export const MarketPanel = {
           const trend = tr > 0 ? '<span class="trend-up">▲</span>' : tr < 0 ? '<span class="trend-down">▼</span>' : '<span class="trend-flat">–</span>';
           const ev = eco.event?.item === k ? ' 🔥' : '';
           const r = row(have ? '' : 'none', `sell:${k}`, have, icon(k), `${c.name}${ev} <span class="qty">보유 ${have}</span>${need ? ` <span class="need-tag">📋 ${need}</span>` : ''}`, `${eco.sellPrice(k)}🪙 ${trend}`);
-          if (have > 1) { const b1 = h('button', '', '1개'); b1.onclick = () => { const got = eco.sell(k, 1); g.onEvent('sell', 1); if (got > 0) ship([[k, 1]]); sold(got, b1); saveSoon(); render(); }; btnsOf(r).append(b1); }
+          if (have > 1) { const b1 = h('button', '', '1개'); b1.onclick = () => { const got = eco.sell(k, 1); if (!(got > 0)) return; g.onEvent('sell', 1); ship([[k, 1]]); sold(got, b1); saveSoon(); render(); }; btnsOf(r).append(b1); }
           const b = h('button', 'gold', have > 1 ? `전부 ${(eco.sellPrice(k) * have).toLocaleString()}` : '판매');
           b.disabled = have <= 0;
           b.onclick = () => {
-            const got = eco.sell(k, have); g.onEvent('sell', have); if (got > 0) ship([[k, have]]); sold(got, b); saveSoon();
-            if (!all && got > 0) soldOut([r]); else render();
+            const got = eco.sell(k, have);
+            if (!(got > 0)) return; // 줄이 사라지는 동안 Enter 를 또 눌러도 두 번 세지 않게
+            b.disabled = true;
+            g.onEvent('sell', have); ship([[k, have]]); sold(got, b); saveSoon();
+            if (!all) soldOut([r]); else render();
           };
           btnsOf(r).append(b);
           rows.append(r);

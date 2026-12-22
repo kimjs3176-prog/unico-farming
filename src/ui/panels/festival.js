@@ -50,6 +50,7 @@ export function openFestival(g, view) {
       b.disabled = tokens < d.tokens || !sim;
       if (tokens < d.tokens) b.setAttribute('aria-label', `${d.name} 바꾸기 (엽전 ${d.tokens - tokens}개 모자라요)`);
       b.onclick = () => {
+        if (sim.isFull?.(d.id)) { ui.toast('보관함이 가득 찼어요. 농장에 놓은 뒤 바꿔 주세요', { sfx: 'deny' }); return; }
         if (!eco.useItem('fest_token', d.tokens)) { ui.toast(`엽전이 ${d.tokens - eco.count('fest_token')}개 모자라요`, { sfx: 'deny' }); return; }
         store(sim, d.id);
         g.audio.play('sale');

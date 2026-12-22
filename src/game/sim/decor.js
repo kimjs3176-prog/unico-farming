@@ -90,6 +90,7 @@ export function registerDecor(def) {
 
 const ROTS = 8; // 45도씩 돌림
 
+export const STORE_MAX = 99; // 보관함: 한 가지에 이만큼까지
 export class DecorSim {
   constructor() {
     this.placed = [];   // { id, x, z, rot(0~7) }
@@ -99,8 +100,10 @@ export class DecorSim {
 
   get count() { return this.placed.length; }
   storedOf(id) { return this.stored[id] || 0; }
+  /** 보관함이 가득 찼나 */
+  isFull(id) { return this.storedOf(id) >= STORE_MAX; }
   /** 보관함에 넣기 (레벨 선물·별 보상·축제 경품). 없는 id 면 false */
-  store(id, n = 1) { if (!DECOR_BY_ID[id] || n <= 0) return false; this.stored[id] = Math.min(99, this.storedOf(id) + n); return true; }
+  store(id, n = 1) { if (!DECOR_BY_ID[id] || n <= 0) return false; this.stored[id] = Math.min(STORE_MAX, this.storedOf(id) + n); return true; }
   give(id, n = 1) { return this.store(id, n); }
 
   /** 놓을 수 없는 이유 (돈·레벨·개수, 자리 검사는 화면 쪽) */
