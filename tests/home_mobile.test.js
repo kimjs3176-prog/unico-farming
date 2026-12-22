@@ -103,8 +103,12 @@ test('옷장 (세로 폰): 창을 닫으면 다음 프레임에 카메라가 원
   g.ui.openPanel = () => p; g.ui.panel = p;
   await h.openWardrobe(); // 옷장 창 코드는 처음 열 때 받음 (약속)
   assert.equal(cam.lookOffsetY, -1.25);
+  const label = g.player.unico.label = { visible: true };
+  h._updateInside(0.016, g.player.position);
+  assert.equal(label.visible, false, '옷을 가리지 않게 내 이름표를 숨김');
   g.ui.panel = null; // 창 닫음
   h._updateInside(0.016, g.player.position);
+  assert.equal(label.visible, true);
   assert.equal(cam.lookOffsetY, 0);
   assert.equal(cam.distance, 9.5);
   assert.equal(h._wdCam, null);

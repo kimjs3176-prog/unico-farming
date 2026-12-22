@@ -1,4 +1,5 @@
 // 눈에 보이던 결함: 납작한 곤충 · 논두렁에 묻히는 발 · 재주 자세 · 동상 자리 · 데크·상자·물고기·지붕
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as RICE from '../src/game/sim/rice.js';
@@ -226,4 +227,8 @@ test('주민 답인사: 곁에서 감정표현을 하면 그 주민이 몸을 �
   assert.equal(e.turnTo, -Math.PI / 2);
   assert.equal(run({ dozing: true }).replyAct, undefined);
   assert.equal(run({}, 'nope').replyAct, undefined);
+});
+
+test('옷장이 열리면 목표 카드가 내 유니코와 이름표를 가리지 않음', () => {
+  assert.match(readFileSync(new URL('../src/ui/theme/panels.css', import.meta.url), 'utf8'), /#ui:has\(> \.wardrobe\) > \.objective \{ visibility: hidden/);
 });

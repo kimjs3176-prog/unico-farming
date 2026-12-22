@@ -409,8 +409,11 @@ export class HomeView {
     return next;
   }
 
+  _wdLabel(show) { const l = this.game.player.unico.label; if (l) l.visible = show; }
+
   /** 옷장 창이 화면 가운데까지 오면(가로 폰·태블릿) 화면을 옆으로 밀어 유니코를 창 왼쪽 빈자리 가운데에 보여 줌 */
   _wdFrame(on) {
+    if (!on) this._wdLabel(true); // 옷장을 닫으면 내 이름표를 다시 켬 (열린 동안은 크게 확대돼 옷을 가리므로 숨김 — 칭호 탭만 보임)
     const cam = this.game.camera;
     if (!cam) return;
     const r = on && this._wdPanel?.getBoundingClientRect?.();
@@ -439,7 +442,7 @@ export class HomeView {
     // 옷장 미리보기: 창이 닫히면 카메라를 원래대로
     if (this._wdCam && g.ui.panel !== this._wdPanel) { Object.assign(cam, this._wdCam); this._wdCam = null; this._wdPanel = null; this._wdFrame(false); }
     if (this._wdCam && this._wdShift !== innerWidth) { this._wdShift = innerWidth; this._wdFrame(true); } // 창을 연 때와 화면을 돌린 때만
-    if (this._wdCam) { cam.yaw = THREE.MathUtils.clamp(cam.yaw, -0.9, 0.9); return { d: 99, label: '👗 옷장', key: 'inside' }; }
+    if (this._wdCam) { this._wdLabel(this._wdTab === 'title'); cam.yaw = THREE.MathUtils.clamp(cam.yaw, -0.9, 0.9); return { d: 99, label: '👗 옷장', key: 'inside' }; }
     // 카메라는 앞쪽에서만 (옆으로 너무 돌리면 벽 뒤가 보임)
     cam.yaw = THREE.MathUtils.clamp(((cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, -0.55, 0.55);
     cam.pitch = THREE.MathUtils.clamp(cam.pitch, 0.62, 1.2);
