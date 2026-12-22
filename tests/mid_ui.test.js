@@ -54,3 +54,16 @@ test('편지함에서 연 편지를 닫으면 편지함으로 돌아가고, 다�
   assert.match(read('src/ui/letters.js'), /if \(o\.back\) this\.openQuests/);
   assert.match(read('src/ui/panels/quests.js'), /got > 0 && tabNow === 'story'/);
 });
+
+test('세로 폰에서 달걀 받기 규칙 글이 읽을 만한 크기로 커지고, PC 에서는 그대로', async () => {
+  const { cardScale } = await import('../src/ui/minigames/egg_catch.js');
+  const PHONE_W = 364, BOARD_W = 720, TEXT = 19, READABLE = 13.5;
+  assert.ok(TEXT * cardScale(PHONE_W / BOARD_W) * (PHONE_W / BOARD_W) >= READABLE);
+  assert.equal(cardScale(1), 1);
+  assert.ok(460 * cardScale(0.1) <= BOARD_W, '판을 넘지 않음');
+});
+
+test('노트북 높이 창에서 큰 지도는 지도 옆에 장소 단추를 놓아 스크롤 없이 다 보임', () => {
+  assert.equal(value({ w: 1366, h: 768, coarse: false }, '.map-panel', 'display'), 'grid');
+  assert.notEqual(value(PHONE, '.map-panel', 'display'), 'grid');
+});

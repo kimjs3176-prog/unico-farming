@@ -9,6 +9,9 @@ import { josa } from '../../game/sim/josa.js';
  *  흰·갈색 달걀 +1, 황금 달걀 +5(반짝), 썩은 달걀 -3(콤보 끊김). 10연속부터 콤보 ×2, 20연속 ×3.
  *  45초 동안 점점 빨라짐. 결과: 달걀(점수/5) + 코인(점수×2), 최고 기록 저장.
  */
+/** 규칙 카드 확대: 작은 폰에서 글(19px 그림 글자)이 화면에서 14px 쯤 되게, 판을 넘지 않는 1.5배까지 (s = 화면 폭 / 그림 폭) */
+export const cardScale = (s) => Math.min(1.5, Math.max(1, 14 / (19 * (s > 0 ? s : 1))));
+
 export function playEggCatch(game, skin = null) {
   return new Promise((resolve) => {
     const W = 720, H = 460, DUR = 45, S = skin;
@@ -244,10 +247,13 @@ export function playEggCatch(game, skin = null) {
     }
     function panel(title, lines, foot) {
       c.fillStyle = 'rgba(35,25,22,0.45)'; c.fillRect(0, 0, W, H);
+      const k = cardScale(cv.clientWidth / W), ch = 106 + lines.length * 30;
+      c.save(); c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-W / 2, k > 1 ? -(90 + ch / 2) : -H / 2);
       c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(W / 2 - 230, 90, 460, 106 + lines.length * 30, 24); c.fill();
       c.textAlign = 'center'; c.fillStyle = '#299d93'; c.font = "30px 'Unico Coin', Jua, sans-serif"; c.fillText(title, W / 2, 135);
       c.fillStyle = '#6b4a2e'; c.font = "19px 'Unico Coin', Jua, sans-serif"; lines.forEach((l, i) => c.fillText(l, W / 2, 172 + i * 30));
       c.fillStyle = '#a07e5c'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.fillText(foot, W / 2, 172 + lines.length * 30 + 4);
+      c.restore();
     }
     function finish() {
       if (st.closed) return; st.closed = true;

@@ -210,3 +210,4 @@
 }
 @media (max-width: 600px) { .herd-hud { white-space: nowrap; } }
 .rod-lock { color: #7a5b3a; white-space: nowrap; }
+@media (pointer: coarse) { .mg-close { min-width: 44px; min-height: 44px; } }
