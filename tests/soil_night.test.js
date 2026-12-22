@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { soilGlow, enhanceMaterial, SURF } from '../src/game/surface.js';
+import { soilGlow, enhanceMaterial, SURF, WOOD_NIGHT } from '../src/game/surface.js';
 import { SOIL_NIGHT } from '../src/game/world.js';
 
 const compile = (m) => {
@@ -26,7 +26,9 @@ test('밤 흙 밝기: 보이되 낮처럼 밝지는 않음', () => {
   assert.ok(SOIL_NIGHT >= READABLE && SOIL_NIGHT < DAYLIKE);
 });
 
-test('흙이 아닌 재질(나무)은 밤에 밝히지 않음', () => {
-  const sh = compile(enhanceMaterial(new THREE.MeshStandardMaterial({ name: 'wood' }), 'wood'));
-  assert.doesNotMatch(sh.fragmentShader, /uSoilNight/);
+test('밤의 나무(통나무·상자)는 흙보다 약하게 밝히고, 돌·칠한 벽은 밝히지 않음', () => {
+  assert.ok(WOOD_NIGHT > 0 && WOOD_NIGHT < 1);
+  const wood = compile(enhanceMaterial(new THREE.MeshStandardMaterial({ name: 'wood' }), 'wood'));
+  assert.ok(wood.fragmentShader.includes(`uSoilNight * ${WOOD_NIGHT.toFixed(2)}`));
+  for (const kind of ['stone', 'paint']) assert.doesNotMatch(compile(enhanceMaterial(new THREE.MeshStandardMaterial({ name: kind }), kind)).fragmentShader, /uSoilNight/, kind);
 });

@@ -197,15 +197,17 @@ export function cloneMaterial(m) {
   return c;
 }
 
-const SOIL_GLOW = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSoilNight;';
-const addSoilGlow = (sh) => {
+/** 나무(통나무·상자·울타리)는 흙보다 약하게 */
+export const WOOD_NIGHT = 0.6;
+const soilGlowGlsl = (k) => `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSoilNight${k === 1 ? '' : ` * ${k.toFixed(2)}`};`;
+const addSoilGlow = (sh, k = 1) => {
   sh.uniforms.uSoilNight = SURF.soilNight;
-  sh.fragmentShader = 'uniform float uSoilNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', SOIL_GLOW);
+  sh.fragmentShader = 'uniform float uSoilNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', soilGlowGlsl(k));
 };
 /** 디테일 없이 그리는 밭 흙(이랑·큰 밭 칸)에 밤 밝기만 더함 (칸마다 다른 색을 그대로 밝힘) */
-export function soilGlow(m) {
-  m.onBeforeCompile = addSoilGlow;
-  m.customProgramCacheKey = () => 'soil-glow';
+export function soilGlow(m, k = 1) {
+  m.onBeforeCompile = (sh) => addSoilGlow(sh, k);
+  m.customProgramCacheKey = () => `soil-glow-${k}`;
   return m;
 }
 
@@ -326,8 +328,8 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       diffuseColor.rgb *= k;`);
     if (kind !== 'fur') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor *= 1.0 - 0.4 * wetW;`);
-    if (kind === 'soil') { // 밤: 푸른 달빛이 갈색을 거의 비추지 못해 밭이 까맣던 것
-      addSoilGlow(sh);
+    if (kind === 'soil' || kind === 'wood') { // 밤: 푸른 달빛이 갈색을 거의 비추지 못해 밭·통나무가 까맣던 것
+      addSoilGlow(sh, kind === 'wood' ? WOOD_NIGHT : 1);
     }
     if (kind === 'fur' || rim > 0) { // 테두리 빛: 털(동물)만 셰이더에 넣고 세기는 유니폼 (재질마다 셰이더를 나누지 않음)
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

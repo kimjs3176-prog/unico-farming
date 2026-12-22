@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { soilGlow } from '../surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
 import { touchUI } from '../input.js';
@@ -10,6 +11,9 @@ import { setLift } from '../terrain.js';
 import { LAYOUT } from '../world.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
+
+/** 논흙은 바탕이 밝아 밤에 밭흙보다 덜 밝힘 */
+const PADDY_NIGHT = 0.4;
 
 const CLUMPS = 7; // 한 논에 7x7 포기
 
@@ -97,7 +101,7 @@ export class RiceView {
     for (let r = 0; r < P.rows; r++) {
       for (let c = 0; c < P.cols; c++) {
         const x = P.x0 + P.bund + c * (P.size + P.bund) + P.size / 2, z = P.z0 + P.bund + r * (P.size + P.bund) + P.size / 2;
-        const soil = new THREE.Mesh(new THREE.PlaneGeometry(P.size, P.size), new THREE.MeshStandardMaterial({ color: soilMat.dry, roughness: 1 }));
+        const soil = new THREE.Mesh(new THREE.PlaneGeometry(P.size, P.size), soilGlow(new THREE.MeshStandardMaterial({ color: soilMat.dry, roughness: 1 }), PADDY_NIGHT));
         soil.rotation.x = -Math.PI / 2;
         soil.position.set(x, 0.015, z);
         soil.receiveShadow = true;
