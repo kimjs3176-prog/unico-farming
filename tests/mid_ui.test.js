@@ -108,3 +108,15 @@ test('세로 폰의 긴 행동 안내는 오른쪽 카메라 단추를 덮지 �
   const cut = +/- (\d+)px/.exec(value(PHONE, '.prompt', 'max-width'))[1];
   assert.ok(cut / 2 >= CAM, `${cut / 2} >= ${CAM}`);
 });
+
+test('폰의 아래 붙은 창은 오답으로 흔들릴 때 제자리에서만 흔들림 (가운데 맞춤 transform 을 덮어쓰지 않음)', () => {
+  const css = read('src/ui/css/koat.css');
+  const shake = /@keyframes panelshake \{.*\}/.exec(css)[0];
+  assert.doesNotMatch(shake, /transform/);
+});
+
+test('씨앗 단추는 나타나자마자 제자리에 있음 (심기 단추 위를 미끄러지지 않음)', () => {
+  const rules = [...read('src/ui/css/seed_chip.css').matchAll(/button\.seed-chip \{([^}]*)\}/g)].map((m) => m[1]).join(';');
+  const tr = [...rules.matchAll(/transition:\s*([^;]+)/g)].at(-1)?.[1] ?? 'transform (단추 공통 규칙)';
+  assert.doesNotMatch(tr, /transform/);
+});
