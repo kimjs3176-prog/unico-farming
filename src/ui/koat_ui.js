@@ -1,6 +1,6 @@
 import { starsHtml, starsFor, mgCountdown, confetti } from './minigame_frame.js';
 import {
-  DIVISIONS, PASS_SCORE, TOUR_REWARD, makeMatchRound, scoreMatch, makeStagesRound, SEED_KINDS,
+  DIVISIONS, PASS_SCORE, KOAT_STARS, TOUR_REWARD, makeMatchRound, scoreMatch, makeStagesRound, SEED_KINDS,
   makeInspectRound, makeCarbonRound, scoreRun, scoreConveyor, makeConveyor,
 } from '../game/sim/koat.js';
 import { touchUI } from '../game/input.js';
@@ -74,7 +74,7 @@ export function installKoatUI(UI) {
     if (prev !== undefined && score > prev) p.append(h('div', 'mg-ribbon', '🏆 새 최고 점수!'));
     const sc = h('div', `koat-score ${r.passed ? 'pass' : 'fail'}`, `<b>0</b><small>점</small>`);
     p.append(sc);
-    const stars = starsFor(score, [PASS_SCORE, 85, 100]);
+    const stars = starsFor(score, KOAT_STARS);
     if (stars > 0) g.onEvent?.('mgstars', stars, 'koat'); // 별 경험치 (체험관은 한 게임으로 하루 3판)
     const st = h('div', 'mg-starrow koat-stars', starsHtml(stars, false));
     p.append(st);

@@ -91,6 +91,7 @@ export class Pet {
     if (d > 22) { // 순간이동(체험관 이동 등) 따라가기
       p.set(playerPos.x - 1.2, 0, playerPos.z + 1.2);
       this.vel = 0;
+      this.digging = null; // 멀리 두고 온 땅파기로 되돌아가려다 계속 순간이동하지 않게
     }
     // 키우기: 배고픔·애정, 행복하면 가끔 땅을 팜 (돌보기 대화 중에는 자리를 지킴)
     if (this.sim.tick(dt) === 'dig' && !this.digging && !this.trick && !this.caring && !this.game.cinema?.locked) { // 컷신 중엔 자리를 지킴

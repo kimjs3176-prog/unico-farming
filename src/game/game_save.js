@@ -175,7 +175,7 @@ export const GameSave = {
     step('social', () => this.social.load(s.social));
     step('decor', () => this.decor.load(s.decor));
     step('look', () => this.applyLook(false));
-    step('pet', () => { if (this.pet.ok) this.pet.load(s.pet); });
+    step('pet', () => { this._petRaw = s.pet; if (this.pet.ok) this.pet.load(s.pet); }); // 모델을 못 받은 날에도 이름·애정은 그대로 다시 저장
     // 칭호: 가진 것 목록(flags.titles)·지금 칭호(flags.title). KOAT 투어 칭호는 스탬프북에서 다시 채움
     step('title', () => {
       const own = Array.isArray(this.flags.titles) ? this.flags.titles.filter((t) => typeof t === 'string') : [];

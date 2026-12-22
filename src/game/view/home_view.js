@@ -315,6 +315,7 @@ export class HomeView {
   enter() {
     const g = this.game, cam = g.followCam;
     if (this.inside || this._fadeT || this._sleeping || g.ride.driving) return; // 페이드 중 E 를 또 눌러도 한 번만
+    if (g.herding?.active) { g.ui?.toast?.('🐑 양몰이가 끝나면 들어갈 수 있어요'); return; } // 놀이 카메라가 집 안에서 풀려 엉키지 않게
     if (!this.room) { // 실내 코드를 아직 안 받음: 받은 뒤 다시 (보통은 쉬는 동안 미리 받아 둠)
       if (this._roomLoading) return;
       this._roomLoading = true;

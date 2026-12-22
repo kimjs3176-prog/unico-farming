@@ -6,6 +6,8 @@
  */
 
 export const PASS_SCORE = 60;
+/** 별 1·2·3 기준: 다 맞히고 보통 빠르기면 별 셋 (빠르기 15점은 0.2초 안에 답해야 만점이라 100 은 닿을 수 없었음) */
+export const KOAT_STARS = [PASS_SCORE, 85, 93];
 
 export const DIVISIONS = [
   {

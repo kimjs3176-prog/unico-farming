@@ -56,7 +56,7 @@ export function saveGame(game, opt = {}) {
       decor: game.decor?.toJSON(),
       weekly: game.weekly?.toJSON(),
       attend: game.attend?.toJSON(),
-      pet: game.pet?.ok ? game.pet.toJSON() : undefined,
+      pet: game.pet?.ok ? game.pet.toJSON() : game._petRaw,
     };
     if (!sane(data)) { lastError = 'state'; warnOnce('위치·코인 값이 숫자가 아니어서 건너뜀'); return false; }
     const json = JSON.stringify(data);
