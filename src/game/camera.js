@@ -93,6 +93,7 @@ export class FollowCamera {
     this._prev = new THREE.Vector3();
     this.first = true;
     this.lockTarget = null;
+    this.room = null;   // 방 안에 있을 때 { x, z, k: 방 가운데로 당기는 정도 0~1 }
     this.lookOffsetY = 0; // 바라보는 높이 보정 (세로 폰 옷장: 유니코가 아래 창 위로 보이게 낮춤)
   }
 
@@ -122,6 +123,9 @@ export class FollowCamera {
     this.curDist = this.curDist === undefined ? want : this.curDist + (want - this.curDist) * Math.min(1, dt * 8);
     off.setLength(this.curDist);
     this.look.copy(this.base).add(this.lead);
+    // 방 안: 방 가운데 쪽으로 (문가에 서면 화면 절반이 방 밖 어둠이 됨)
+    const R = this.room;
+    if (R) { this.look.x += (R.x - this.base.x) * R.k; this.look.z += (R.z - this.base.z) * R.k; }
     this.smooth.copy(input ? this.base : this.look);
     this.camera.position.copy(this.look).add(off);
     this.camera.lookAt(this.look);

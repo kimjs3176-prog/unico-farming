@@ -146,7 +146,7 @@ const LEAF_SEASON = `
     float llum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     float redT = step(0.7, tid) * isCan * (1.0 - isOrc);
     vec3 lt = mix(mix(uLeafA, uLeafB, step(0.5, tid)), mix(uLeafR, uLeafR2, step(0.85, tid)), redT);
-    lt *= clamp(llum / max(dot(lt, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.8, 1.5);
+    lt *= mix(clamp(llum / max(dot(lt, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.8, 1.5), 1.1, uSurfSnow); // 눈 쌓인 잎은 원래 밝기 대신 눈처럼 밝게
     diffuseColor.rgb = mix(diffuseColor.rgb, lt, lamt);
   }
   if (uBlossom > 0.001) {

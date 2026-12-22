@@ -10,7 +10,7 @@ import { LAYOUT } from '../world.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
 
-const CLUMPS = 5; // 한 논에 5x5 포기
+const CLUMPS = 7; // 한 논에 7x7 포기
 
 /** 벼 한 단 (손에 든 모양): 가는 짚대 다발 + 묶은 끈 + 고개 숙인 금빛 이삭.
  * 짚대·끈(짚 재질 하나로 칠함)과 이삭을 처음 한 번 각각 하나로 합쳐 둠 → 한 단에 그리기 2번. 지오메트리·재질은 함께 씀 (해제하지 않음) */
@@ -156,6 +156,8 @@ export class RiceView {
       }
     });
     for (const m of [this.riceMesh, this.panicleMesh, this.weedMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    // 화면 밖 판정 공: 자리를 놓기 전(원점)에 굳은 값이면 논을 볼 때 벼가 통째로 사라짐 → 첫 배치 뒤 한 번 다시 (자리는 안 바뀜, 자란 포기 크기만큼 넉넉히)
+    if (!this._culled) { this._culled = true; for (const m of [this.riceMesh, this.panicleMesh, this.weedMesh]) { m.computeBoundingSphere(); m.boundingSphere.radius += 1; } }
   }
 
   update(dt, playerPos) {

@@ -72,6 +72,7 @@ export function fallScale(p, cam, head) {
 }
 
 const LAWN_LIGHT_MAX = 0.34;
+const RIDGE_TINT = [0.9, 0.5, 0.25]; // 먼 산이 계절 색을 띠는 정도 (가까운 능선부터)
 
 export class SeasonView {
   constructor(game) {
@@ -173,6 +174,13 @@ export class SeasonView {
   /** 계절 잔디색 (풀잎보다 밝아지지 않게 LAWN_LIGHT_MAX 까지): 원래 색 × 땅 배율을 풀 색(HSL) 쪽으로, 눈이 쌓이면 눈 색으로 */
   tintLawns(L) {
     const tmp = new THREE.Color(), snow = new THREE.Color(0.86, 0.9, 0.95);
+    // 먼 산: 가까운 능선일수록 계절 색이 많이 (여름은 거의 그대로, 겨울은 눈 덮인 산)
+    (this.game.world.ridges || this.game.world.scenery?.ridges || []).forEach((m, i) => {
+      const u = m.uniforms.color.value, k = RIDGE_TINT[i] ?? 0, [h, sa, l] = L.grass;
+      m.userData.baseColor ||= u.clone();
+      u.copy(m.userData.baseColor).lerp(tmp.setHSL(h, sa * 0.7, Math.min(LAWN_LIGHT_MAX, l)), k * 0.6);
+      if (L.snow > 0) u.lerp(snow, L.snow * k);
+    });
     this.game.world.scene.traverse((o) => {
       if (!o.isMesh) return;
       for (const m of [].concat(o.material)) {

@@ -37,10 +37,10 @@ export class RiceSim {
     if (p.state === 'ripe') return [{ type: 'harvest', label: '벼 베기 (수확)' }];
     if (p.state === 'growing') {
       const st = RICE_STAGES[p.stage];
-      const acts = [];
-      if (p.weeds > 0) acts.push({ type: 'weed', label: `잡초 뽑기 (${p.weeds})` });
+      const acts = []; // 물부터: 물이 얕으면 잡초가 훨씬 빨리 자람
       if (p.water < st.water[0]) acts.push({ type: 'water', label: `물 대기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
       else if (p.water > st.water[1]) acts.push({ type: 'drain', label: `물 빼기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
+      if (p.weeds > 0) acts.push({ type: 'weed', label: `잡초 뽑기 (${p.weeds})` });
       if (!acts.length) acts.push({ type: 'check', label: `${st.name} · 물 ${p.water.toFixed(1)}cm 적정 · 품질 ${Math.round(p.quality)}` });
       return acts;
     }

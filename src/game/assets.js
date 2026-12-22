@@ -248,6 +248,15 @@ export function skinSpheres(scene, pad = SKIN_SPHERE_PAD) {
   });
 }
 
+/** KayKit 소품의 붉은 나무·흙을 게임의 따뜻한 갈색으로 (한 장짜리 색 그림이라 셰이더에서 붉은 쪽만 옮김) */
+function warmWood(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float redW = smoothstep(1.6, 2.6, diffuseColor.r / max(diffuseColor.g, 1e-3));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.2, 0.095) * clamp(diffuseColor.r / 0.34, 0.45, 1.2), redW); }`);
+  };
+}
+
 function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -260,7 +269,7 @@ function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
       if (m.transparent) m.depthWrite = false;
       const glows = m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01;
       if (glows) m.toneMapped = false;
-      else enhanceMaterial(m, fur ? 'fur' : undefined, fur ? { contact: false, rim: soft ? 0.3 : 0.18, spots: m.name === spots ? 2.6 : 0 } : undefined);
+      else { const kay = m.name === 'hexagons_medieval' && !m.userData.enhanced; if (kay) warmWood(m); enhanceMaterial(m, fur ? 'fur' : undefined, fur ? { contact: false, rim: soft ? 0.3 : 0.18, spots: m.name === spots ? 2.6 : 0 } : undefined); if (kay) { const key = m.customProgramCacheKey; m.customProgramCacheKey = () => `${key()}-warm`; } }
     }
     o.castShadow = true;
     o.receiveShadow = true;

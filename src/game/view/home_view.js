@@ -27,6 +27,8 @@ import { touchUI } from '../input.js';
  *    침대(잠자기)·옷장(옷 갈아입기)·책장(도감)·달력(퀘스트)·책상(집 넓히기)·문(나가기)
  * 모양은 모두 코드로 만든 저폴리 (게임 팔레트)
  */
+const ROOM_DARK = 0x4a372b; // 방 밖: 새까맣지 않은 따뜻한 갈색
+const ROOM_PULL = 0.82; // 카메라가 방 가운데 쪽을 보는 정도
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const MAT = {
   wall: M(0xfff4e2), wallB: M(0xf3e2c6), roof: M(0x2fa89c), roofD: M(0x24877e), wood: M(0xa8784a), woodD: M(0x7a5232),
@@ -367,6 +369,7 @@ export class HomeView {
     const go = () => {
       if (!this.inside) return;
       this.inside = false;
+      g.followCam.room = null;
       this.room.group.visible = false;
       g.world.playerCollision = null;
       this.roomLight.intensity = 0;
@@ -411,11 +414,14 @@ export class HomeView {
 
   _updateInside(dt, pp) {
     const g = this.game, w = g.world, cam = g.followCam;
+    this._roomCam ||= { x: IO.x, z: IO.z, k: 0 };
+    this._roomCam.k = ROOM_PULL * Math.min(1, g.camera?.aspect || 1); // 세로 폰은 화면이 좁아 유니코가 가장자리로 밀리지 않게 덜 당김
+    cam.room = this._wdCam ? null : this._roomCam;
     // 바깥 가리기: 하늘·비·눈 끄고 배경·안개를 어둡게 (매 프레임 world.update 가 되돌리므로 그 뒤에 덮어씀)
     if (w.scenery?.sky) w.scenery.sky.visible = false;
     if (w.precip) { w.precip.rain.visible = false; w.precip.snow.visible = false; }
-    w.scene.background?.setHex(0x1c1720);
-    if (w.scene.fog) { w.scene.fog.color.setHex(0x1c1720); w.scene.fog.near = 18; w.scene.fog.far = 34; }
+    w.scene.background?.setHex(ROOM_DARK);
+    if (w.scene.fog) { w.scene.fog.color.setHex(ROOM_DARK); w.scene.fog.near = 18; w.scene.fog.far = 34; }
     // 실내 불빛: 밤일수록 따뜻하게, 창밖은 낮엔 하늘빛·밤엔 짙은 남색
     const night = 1 - THREE.MathUtils.clamp(w.daylight * 2.2, 0, 1);
     this.roomLight.intensity = 0.9 + night * 2.4;

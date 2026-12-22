@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { LAYOUT, cellKey } from './world.js';
 import { heightAt, shoreR, shoreDist, sandWidth } from './terrain.js';
-import { SURF } from './surface.js';
+import { SURF, enhanceMaterial } from './surface.js';
 import { nightFactor } from './sim/tod.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const RIPPLES = 16; // 동시에 퍼지는 파문 수
+const HILL_CLEAR = 46; // 언덕 자락이 넘지 않을 원점에서의 거리(m)
 const GRASS_CELL = 20; // 잔디 칸 크기(m): 칸마다 InstancedMesh 하나 → 화면 밖 칸은 그리지 않음 (맵 80m → 4×4)
 const GRASS_FADE = 8; // 풀 거리 제한(저사양)의 사라지는 폭(m)
 // 하늘·빛 먼지 색 (매 프레임 새로 만들지 않게)
@@ -76,14 +77,16 @@ export class Scenery {
     scene.add(sky);
     this.sky = sky;
     // ---- 지평선 언덕 ----
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x6fb84a, roughness: 1 });
+    const hillMat = enhanceMaterial(new THREE.MeshStandardMaterial({ color: 0x6fb84a, roughness: 1 }), 'base'); // 눈·비를 함께 맞음
+    hillMat.userData.seasonLawn = true; // 계절 색 (season_view)
     const rnd = mulberry32(9);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2 + rnd() * 0.3;
-      const r = 78 + rnd() * 20;
+      const r0 = 78 + rnd() * 20, sx = 28 + rnd() * 22, sy = 9 + rnd() * 8, sz = 24 + rnd() * 16;
+      const r = Math.max(r0, HILL_CLEAR + Math.max(sx, sz)); // 걸어 다니는 땅(±40m) 안으로 들어오지 않게
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), hillMat);
       hill.position.set(Math.cos(a) * r, -4, Math.sin(a) * r);
-      hill.scale.set(28 + rnd() * 22, 9 + rnd() * 8, 24 + rnd() * 16);
+      hill.scale.set(sx, sy, sz);
       scene.add(hill);
     }
     // ---- 구름 ----

@@ -194,3 +194,11 @@ test('논 물 대기·빼기: 안내대로 한 번(물떼기는 몇 번) 하면 
     }
   }
 });
+
+test('자라는 논이 마르고 잡초도 있으면 물 대기가 먼저, 물을 대면 잡초 뽑기', () => {
+  const r = new RiceSim(1);
+  Object.assign(r.paddies[0], { state: 'growing', stage: 1, water: 0, weeds: 5 });
+  assert.deepEqual(r.actionsFor(0).map((a) => a.type), ['water', 'weed']);
+  while (r.actionsFor(0)[0].type === 'water') r.water(0, r.waterStep(0));
+  assert.equal(r.actionsFor(0)[0].type, 'weed');
+});

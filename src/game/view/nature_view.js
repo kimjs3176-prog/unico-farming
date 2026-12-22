@@ -1,3 +1,4 @@
+import { enhanceMaterial } from '../surface.js';
 import { ACTION_BEATS } from '../action_beats.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
@@ -59,7 +60,9 @@ export class NatureView {
     const glowMat = (glow, key) => {
       const mt = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
       mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * ${glow.toFixed(2)};`); };
-      mt.customProgramCacheKey = () => key;
+      enhanceMaterial(mt, 'base'); // 나무와 함께 시야 구멍에 잘리게 (안 그러면 열매만 공중에 남음)
+      const base = mt.customProgramCacheKey;
+      mt.customProgramCacheKey = () => `${base()}-${key}`;
       return mt;
     };
     this.fruitIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 12, 10), glowMat(FRUIT_GLOW, 'fruit-glow'), nF);

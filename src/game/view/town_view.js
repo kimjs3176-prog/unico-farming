@@ -5,6 +5,7 @@ import { reward, BUY_SOUND } from '../reward.js';
 import { ITEMS } from '../sim/items.js';
 import { confetti } from '../../ui/minigame_frame.js';
 import { touchUI } from '../input.js';
+import { enhanceMaterial } from '../surface.js';
 
 /**
  * 새 마을 부지 (서쪽): 코인을 내고 건물 짓기
@@ -20,6 +21,8 @@ const MAT = {
   leaf: M(0x6dbb4f), leafD: M(0x4f9a3a), metal: M(0x9aa3ab, { roughness: 0.4, metalness: 0.5 }), water: M(0x6fc3e8, { roughness: 0.2 }),
   dirt: M(0x9c7550, { roughness: 1 }), rope: M(0xe9d7a8), red: M(0xe35d5d), yellow: M(0xfac03e), orange: M(0xf28c28), green: M(0x7ac943),
 };
+const KIND = { wood: 'wood', woodD: 'wood', roofR: 'roof', stone: 'stone', metal: 'metal', dirt: 'soil' };
+for (const [k, m] of Object.entries(MAT)) enhanceMaterial(m, KIND[k] || 'base'); // 눈·비·시야 구멍 (유리는 투명이라 저절로 빠짐)
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const cyl = (rt, rb, h, m, seg = 10, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o; };
 const ball = (r, m, x, y, z, sy = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m); o.position.set(x, y, z); o.scale.y = sy; return o; };
@@ -78,7 +81,7 @@ const SHAPES = {
     g.add(box(0.45, 0.45, 0.08, MAT.white, 0, 2.6, 1.18));
     const hub = new THREE.Group(); hub.position.set(0, 3.3, 1.35); hub.name = 'blades';
     const axle = cyl(0.16, 0.16, 0.3, MAT.woodD, 8, 0, 0, 0); axle.rotation.x = Math.PI / 2; hub.add(axle);
-    for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; a.add(box(0.1, 2.0, 0.06, MAT.woodD, 0, 1.05, 0.05), box(0.5, 1.6, 0.03, MAT.white, 0.3, 1.2, 0.08)); hub.add(a); }
+    for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; a.add(box(0.1, 2.0, 0.06, MAT.woodD, 0, 1.05, 0.05), box(0.5, 1.6, 0.03, MAT.white, 0.3, 1.2, 0.08)); a.children[1].name = 'panel'; hub.add(a); }
     g.add(hub);
     g.userData.spin = hub;
     return g;
@@ -96,6 +99,27 @@ function tierFlag(tier) {
   g.add(ball(0.12, m, 0, 3.48, 0));
   g.position.set(2.3, 0, -1.6);
   return g;
+}
+
+/** 등급마다 달라지는 겉모습 (sim/town.js TIERS 의 설명대로): 방앗간 날개 색 · 온실 꽃 화단과 금빛 풍향계 */
+export function tierLook(type, mesh, tier) {
+  const old = mesh.getObjectByName('deco');
+  if (old) { mesh.remove(old); old.traverse((o) => o.geometry?.dispose()); }
+  if (type === 'mill') { let k = 0; mesh.traverse((o) => { if (o.name === 'panel') o.material = tier >= 3 ? MAT.yellow : tier === 2 && k++ % 2 ? MAT.roofB : MAT.white; }); }
+  if (type !== 'glasshouse' || tier < 2) return;
+  const g = new THREE.Group(); g.name = 'deco';
+  for (const x of [-1.15, 1.15]) {
+    g.add(box(1.1, 0.28, 0.4, MAT.woodD, x, 0.14, 1.72));
+    for (let k = 0; k < 4; k++) g.add(ball(0.15, MAT.leaf, x - 0.4 + k * 0.27, 0.34, 1.72), ball(0.09, [MAT.red, MAT.yellow, MAT.orange, MAT.white][k], x - 0.4 + k * 0.27, 0.5, 1.76));
+  }
+  if (tier >= 3) {
+    const v = new THREE.Group(), tip = cyl(0, 0.13, 0.26, MAT.yellow, 4, 0.5, 0, 0); tip.rotation.z = -Math.PI / 2;
+    v.add(box(0.9, 0.06, 0.05, MAT.yellow), tip, box(0.24, 0.26, 0.04, MAT.yellow, -0.42, 0, 0), ball(0.14, MAT.yellow, 0, 0.17, 0));
+    v.position.set(0, 3.55, 0); v.rotation.y = 0.5;
+    g.add(cyl(0.035, 0.035, 0.85, MAT.metal, 6, 0, 3.15, 0), v);
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  mesh.add(g);
 }
 
 /** 빈 부지: 흙 + 말뚝 4개 + 줄 */
@@ -178,6 +202,7 @@ export class TownView {
     if (tier !== (s.tier || 1)) {
       if (s.flag) { s.root.remove(s.flag); s.flag = null; }
       if (tier > 1) { s.flag = tierFlag(tier); s.flag.traverse((o) => { if (o.isMesh) o.castShadow = true; }); s.root.add(s.flag); }
+      if (s.mesh) tierLook(s.type, s.mesh, tier);
       s.tier = tier;
     }
     s.marker.visible = st.state !== 'done';
