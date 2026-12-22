@@ -1278,7 +1278,7 @@ export class World {
 
   isBlocked(x, z, r) {
     if (this.inWater(x, z, r)) return true;
-    for (const o of this.obstacles) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return true;
+    for (const o of this.obstacles) { const dx = o.x - x, dz = o.z - z, m = o.r + r; if (m > 0 && dx * dx + dz * dz < m * m) return true; }
     for (const b of this.boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true;
     return false;
   }
@@ -1307,9 +1307,10 @@ export class World {
     }
     for (const o of this.obstacles) {
       if (!(o.r > 0)) continue; // 반지름 0 = 꺼진 장애물 (운전 중인 트랙터 자신 등) — 거리 0 근처에서 r 만큼 튕겨 내지 않게
-      const dx = next.x - o.x, dz = next.z - o.z;
-      const d = Math.hypot(dx, dz), min = o.r + r;
-      if (d < min && d > 1e-4) { next.x = o.x + (dx / d) * min; next.z = o.z + (dz / d) * min; }
+      const dx = next.x - o.x, dz = next.z - o.z, min = o.r + r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue; // 대부분은 멀리 있음: 제곱끼리만 비교 (매 프레임 동물마다 부름)
+      const d = Math.sqrt(d2);
+      if (d > 1e-4) { next.x = o.x + (dx / d) * min; next.z = o.z + (dz / d) * min; }
     }
     for (const b of this.boxes) {
       if (next.x > b.x0 - r && next.x < b.x1 + r && next.z > b.z0 - r && next.z < b.z1 + r) {

@@ -154,6 +154,8 @@ export class Minimap {
 
   /** 캔버스 픽셀 크기를 보이는 크기 × 배율로 (글자 크기 설정 zoom 포함) */
   _fit(v) {
+    // 크기 재기는 화면 배치를 다시 계산하게 하므로 작은 지도는 1초에 한 번 (창 크기가 바뀌면 S = 0 이라 바로)
+    if (v === this.small && v.S && (this._fitN = ((this._fitN || 0) + 1) % 5)) return;
     const cv = v.cv, css = cv.clientWidth || v.fallback;
     const ob = cv.offsetWidth || css; // 테두리 포함, transform 무시
     const zoom = mapZoom(cv.getBoundingClientRect?.().width || ob, ob);

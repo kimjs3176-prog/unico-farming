@@ -349,7 +349,10 @@ class Game {
   }
 
   /** 화면을 덮는 미니게임(달걀 받기·드론)·카운트다운 중인가: 단축키·행동 키가 뒤의 농장을 움직이지 않게 */
-  gameOverlay() { return !!document.querySelector('.mg-wrap, .mg-count'); }
+  gameOverlay() {
+    const L = (this._mgEls ||= ['mg-wrap', 'mg-count'].map((c) => document.getElementsByClassName(c))); // 살아 있는 목록: 한 프레임에 여러 번 물어도 문서를 다시 훑지 않음
+    return L[0].length > 0 || L[1].length > 0;
+  }
 
   /** 대화·컷신 중인가: 단축키·지도 이동·체험관 이동을 막음 (Esc 로 창 닫기는 그대로) */
   busy() { return !!(this.cinema?.locked || this.dialogue?.active); }

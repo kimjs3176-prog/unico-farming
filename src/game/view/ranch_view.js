@@ -63,6 +63,8 @@ const RADIUS = { q_cow: 0.75, q_sheep: 0.5, hen: 0.25, chicken: 0.25, q_horse: 0
 const WALK_RATE = { q_sheep: 1.7 };
 /** 이보다 먼(m) 동물은 뼈대 동작을 4프레임에 한 번 계산 */
 const FAR_ANIM = 30;
+const MID_ANIM = 18;
+const RECHECK = 30; // 가만히 있는 동물의 장애물 확인 간격 (프레임)
 /** 늦게 온 구경 동물이 나타날 자리: 플레이어에게서 이만큼(m) 떨어지고 화면 밖. 못 찾으면 다음 확인 때 다시 (이 횟수 뒤엔 가장 먼 자리) */
 const HIDE_NEAR = 8, HIDE_TRIES = 15;
 const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
@@ -253,13 +255,18 @@ export class RanchView {
       const a = list[i], pa = a.m.position;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j], pb = b.m.position;
-        const dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz), min = (a.rad || 0.5) + (b.rad || 0.5);
+        const dx = pb.x - pa.x, dz = pb.z - pa.z, min = (a.rad || 0.5) + (b.rad || 0.5), d2 = dx * dx + dz * dz;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2);
         // 한 번에 확 밀지 않고 몇 프레임에 걸쳐 비켜섬
-        if (d < min && d > 1e-4) { const push = (min - d) * 0.15, ux = dx / d, uz = dz / d; pa.x -= ux * push; pa.z -= uz * push; pb.x += ux * push; pb.z += uz * push; }
+        if (d > 1e-4) { const push = (min - d) * 0.15, ux = dx / d, uz = dz / d; pa.x -= ux * push; pa.z -= uz * push; pb.x += ux * push; pb.z += uz * push; }
       }
+      // 가만히 있는 동물은 이미 밖에 있음 → 반 초마다만 다시 봄 (그새 꾸미기 소품이 놓였을 수 있음)
+      if (pa.x === a.cx && pa.z === a.cz && (a.cN = (a.cN || 0) + 1) < RECHECK) continue;
+      a.cN = 0;
       v.set(pa.x, 0, pa.z);
       W.resolveCollision(v, a.rad || 0.5);
-      pa.x = v.x; pa.z = v.z;
+      pa.x = a.cx = v.x; pa.z = a.cz = v.z;
     }
   }
 
@@ -307,8 +314,8 @@ export class RanchView {
       const fx = Math.sin(e.m.rotation.y), fz = Math.cos(e.m.rotation.y);
       for (const o of this._all || []) {
         if (o === e) continue;
-        const ox = o.m.position.x - p.x, oz = o.m.position.z - p.z, od = Math.hypot(ox, oz);
-        if (od < (e.rad || 0.5) + (o.rad || 0.5) + 0.7 && (ox * fx + oz * fz) / (od || 1) > 0.5) { target *= 0.15; break; }
+        const ox = o.m.position.x - p.x, oz = o.m.position.z - p.z, near = (e.rad || 0.5) + (o.rad || 0.5) + 0.7, od2 = ox * ox + oz * oz;
+        if (od2 < near * near && (ox * fx + oz * fz) / (Math.sqrt(od2) || 1) > 0.5) { target *= 0.15; break; }
       }
       e.vel = (e.vel || 0) + (target - (e.vel || 0)) * (1 - Math.exp(-dt * 4));
       const step = Math.min(d, e.vel * dt);
@@ -335,7 +342,9 @@ export class RanchView {
   _anim(e, d) {
     e.animAcc = (e.animAcc || 0) + d;
     const c = this.game.camera?.position, p = e.m.position;
-    if (c && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 > FAR_ANIM * FAR_ANIM && (e.animN = ((e.animN || 0) + 1) % 4)) return;
+    const d2 = c ? (c.x - p.x) ** 2 + (c.z - p.z) ** 2 : 0;
+    const every = d2 > FAR_ANIM * FAR_ANIM ? 4 : d2 > MID_ANIM * MID_ANIM && this.game.quality?.level === 'low' ? 2 : 1; // 저사양은 18m 부터 두 프레임에 한 번
+    if (every > 1 && (e.animN = ((e.animN || 0) + 1) % every)) return;
     e.mixer.update(e.animAcc);
     e.animAcc = 0;
   }

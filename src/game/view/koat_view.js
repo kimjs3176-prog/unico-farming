@@ -41,6 +41,8 @@ export function attachSign(model, tex, aspect) {
   void aspect;
 }
 
+const FAR_NPC = 35; // 담당 유니코를 덜 자주 움직이는 거리 (m)
+
 /**
  * KOAT 체험관: 본관(기획운영본부·홍보관) + 본부별 체험 부스 6곳 + 안내데스크 + 스탬프 투어
  */
@@ -129,9 +131,13 @@ export class KoatView {
       this._gaze(b.npc, b, dn, playerPos, b.rot, dt);
       b.idle += dt;
       if (b.idle > 9) { b.idle = Math.random() * 3; b.npc.playAction(dn < 6 ? 'heart' : 'present', 1.8); }
-      b.npc.update(dt, cam);
+      // 멀리(35m 넘게) 있으면 시간을 모아 세 프레임에 한 번만 (화면에서 작아 티가 안 남)
+      b.acc = (b.acc || 0) + dt;
+      if (dn > FAR_NPC && (b.skip = ((b.skip || 0) + 1) % 3)) continue;
+      b.npc.update(b.acc, cam);
+      b.acc = 0;
     }
-    if (this.drone) { this.drone.position.y = 2.9 + Math.sin(this.t * 2) * 0.15; this.drone.traverse((o) => { if (/^Rotor/.test(o.name)) o.rotation.y += dt * 40; }); }
+    if (this.drone) { this.drone.position.y = 2.9 + Math.sin(this.t * 2) * 0.15; if (!this._rotors?.length) { this._rotors = []; this.drone.traverse((o) => { if (/^Rotor/.test(o.name)) this._rotors.push(o); }); } for (const o of this._rotors) o.rotation.y += dt * 40; }
     const dp = this.desk.group.position;
     const dd = Math.hypot(dp.x - playerPos.x, dp.z - playerPos.z);
     this._gaze(this.desk, (this._deskG ||= {}), dd, playerPos, 0, dt);
