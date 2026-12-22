@@ -227,7 +227,7 @@ export function supplyObjective(cur, g) {
 
 /** 길잡이 말: 지금 퀘스트에 맞춘 한마디 (g 를 받아 그때그때 만듦) */
 const HINTS = {
-  till1: () => `금빛 네모가 있는 빈 밭으로 가서 ${touchUI() ? '밭을 톡 누르거나 노란 E 버튼을' : 'E 를'} 눌러 봐. 호미로 밭을 갈 거야!`,
+  till1: () => `금빛 네모가 있는 빈 밭으로 가서 ${touchUI() ? '밭을 톡 누르거나 노란 동그란 버튼을' : 'E 를'} 눌러 봐. 호미로 밭을 갈 거야!`,
   plant3: (g) => (Object.values(g.economy.inventory.seeds).some((n) => n > 0) ? '갈아 둔 밭에 당근 씨앗을 심어 보자. 세 칸이면 돼!' : '씨앗이 다 떨어졌네! 장터 여우한테 당근 씨앗을 사 오자'),
   water3: () => '씨앗을 심었으면 물을 줘야 쑥쑥 자라. 마른 밭부터 물을 주자 💧',
   harvest5: (g) => {

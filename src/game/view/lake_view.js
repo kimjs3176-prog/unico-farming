@@ -8,6 +8,7 @@ import { SEASON } from '../sim/season.js';
 import { RODS } from '../sim/angling.js';
 import { signTexture, attachSign } from './koat_view.js';
 import { villagerName } from '../species.js';
+import { touchUI } from '../input.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
@@ -118,7 +119,7 @@ export class LakeView {
       game.audio.play('splash', on ? 0.9 : 0.4);
       if (on) {
         game.onEvent('swim');
-        const t = '🏊 첨벙! 헤엄치는 중이에요. 물속에서 반짝이는 곳에 가면 잠수해서 보물을 찾을 수 있어요 (E)';
+        const t = '🏊 첨벙! 헤엄치는 중이에요. 물속에서 반짝이는 곳에 가면 잠수해서 보물을 찾을 수 있어요' + (touchUI() ? '' : ' (E)');
         if (game.ui.tip) game.ui.tip('swim', t); // 한 번만 뜨는 팁 (예전 swimTip 표시는 tip.js 가 옮김)
         else if (!game.flags.swimTip) { game.flags.swimTip = true; game.ui.toast(t); }
       }

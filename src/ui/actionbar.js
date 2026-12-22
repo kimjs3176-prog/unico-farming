@@ -133,7 +133,7 @@ export const ActionbarUI = {
   toggleEmotes() {
     if (this.emoteMenu) { this.emoteMenu.remove(); this.emoteMenu = null; return; }
     // [동작, 자체 아이콘, 이름]
-    const EMOTES = [['cheer', 'star', '깡총'], ['wave', 'wave', '인사'], ['heart', 'heart', '하트'], ['think', 'talk', '생각'], ['present', 'chart', '발표'], ['megaphone', 'megaphone', '외치기']];
+    const EMOTES = [['cheer', 'star', '깡충'], ['wave', 'wave', '인사'], ['heart', 'heart', '하트'], ['think', 'talk', '생각'], ['present', 'chart', '발표'], ['megaphone', 'megaphone', '외치기']];
     const m = h('div', 'emote-menu');
     for (const [pose, icon, name] of EMOTES) {
       const b = h('button', '', `${ico(icon)}<small>${name}</small>`);

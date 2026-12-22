@@ -53,7 +53,7 @@ export const VillagerPanel = {
       const acts = h('div', 'room-list');
       if (!req.done) {
         const have = g.economy.count(req.item);
-        const b = h('button', have >= req.n ? 'cur' : '', `📝 부탁: ${v.describeRequest(req)}<small>보유 ${have}/${req.n}</small>`);
+        const b = h('button', have >= req.n ? 'cur' : '', `📝 부탁: ${v.describeRequest(req, id)}<small>보유 ${have}/${req.n}</small>`);
         b.disabled = have < req.n;
         b.onclick = () => {
           if (!g.economy.take(req.item, req.n)) return;

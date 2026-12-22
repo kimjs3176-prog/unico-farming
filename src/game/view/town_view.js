@@ -4,6 +4,7 @@ import { TownSim, BUILDINGS, TIERS, MAX_TIER, tierPrice, tierLevel } from '../si
 import { reward, BUY_SOUND } from '../reward.js';
 import { ITEMS } from '../sim/items.js';
 import { confetti } from '../../ui/minigame_frame.js';
+import { touchUI } from '../input.js';
 
 /**
  * 새 마을 부지 (서쪽): 코인을 내고 건물 짓기
@@ -264,7 +265,7 @@ export class TownView {
     g.player.unico.playAction('cheer', 1.4);
     g.juice.shake(0.15);
     g.fx.burst(this.sites[i].p.x, 0.5, this.sites[i].p.z, 0xb89a74, 24);
-    g.ui.toast(`🔨 ${B.emoji} ${B.name} 공사를 시작했어요! (${B.time}초 · 가까이에서 E: 바로 완성)`);
+    g.ui.toast(`🔨 ${B.emoji} ${B.name} 공사를 시작했어요! (${B.time}초 · 가까이에서 ${touchUI() ? '🔨 완성 버튼' : 'E'}: 바로 완성)`);
     g.onEvent('build');
   }
 

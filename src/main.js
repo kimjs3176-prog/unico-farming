@@ -196,7 +196,7 @@ class Game {
       this.ui.setWeather(w, svc);
       if (prev !== w.kind) {
         const where = svc.loc?.name ? `${svc.loc.name} ` : '';
-        const effect = w.autoWater ? ' 밭에 저절로 물이 뿌려져요 💧' : w.kind === 'snow' ? ' 작물이 조금 천천히 자라요 (스마트팜은 영향 없음)' : '';
+        const effect = w.autoWater ? ' 밭에 저절로 물이 뿌려져요 💧' : w.kind === 'snow' ? ' 작물이 조금 천천히 자라요' : '';
         this.ui.toast(`${w.emoji} ${where}지금 ${w.label}${w.temperature != null ? ` ${Math.round(w.temperature)}°C` : ''}.${effect}`);
       }
     });

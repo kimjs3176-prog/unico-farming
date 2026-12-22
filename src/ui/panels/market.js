@@ -194,7 +194,7 @@ export const MarketPanel = {
         const left = () => untilNextShelf(g.world?.time ?? 0);
         const head = h('div', 'mk-todayhead', `<span>✨ 오늘의 특별 상품</span><span class="mk-clock nw" title="자정에 새 상품으로 바뀌어요">⏰ 다음 상품까지 <b>${left()}</b></span>`);
         body.append(head);
-        body.append(h('p', 'mk-note mk-today', '🦊 여우 상인이 오늘만 들여온 물건이에요 · <b class="nw">자정이면 바뀌어요</b>'));
+        body.append(h('p', 'mk-note mk-today', '🦊 장터 여우가 오늘만 들여온 물건이에요 · <b class="nw">자정이면 바뀌어요</b>'));
         // 남은 시간: 게임 시계를 따라 1초마다 (바뀔 때만 씀, 탭을 떠나거나 창이 닫히면 멈춤)
         clearInterval(this._mkClock);
         const clk = head.querySelector('.mk-clock b');

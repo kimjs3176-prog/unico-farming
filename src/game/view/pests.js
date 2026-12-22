@@ -3,6 +3,7 @@ import { LAYOUT } from '../world.js';
 import { heightAt } from '../terrain.js';
 import { playClip } from './ranch_view.js';
 import { makeLabel } from '../label.js';
+import { touchUI } from '../input.js';
 
 /**
  * 뼈대 동물 복제본을 치울 때: 동작 캐시와 뼈 텍스처만 해제
@@ -56,7 +57,7 @@ export class Pests {
       wings: [root.getObjectByName('WingL'), root.getObjectByName('WingR')], head: root.getObjectByName('Head'), body: root.getObjectByName('Body') };
     this.list.push(p);
     this._say(p.to, 'caw', 1, 0.35); // 내려앉을 자리에서 (멀어도 들리게)
-    this._warn(p, '🐦‍⬛ 까마귀가 밭에 내려앉았어요! 가까이 가서 쫓아내세요 (E)');
+    this._warn(p, '🐦‍⬛ 까마귀가 밭에 내려앉았어요! 가까이 가서 쫓아내세요' + (touchUI() ? '' : ' (E)'));
   }
 
   spawnPredator() {

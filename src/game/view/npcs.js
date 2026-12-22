@@ -672,7 +672,7 @@ export class NPCs {
       const choices = [];
       const have = req.done ? 0 : g.economy.count(req.item);
       // 아직 모자란 부탁: 잠긴 줄(locked)로 보여 주고, 누르면 몇 개 더 필요한지 알려 줌
-      if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} · 보유 ${have}/${req.n}`, value: 'req' });
+      if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} · 보유 ${have}/${req.n}`, value: 'req' });
       choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : '', value: 'gift', disabled: v.lastGift === g.world.day });
       if (id === 'merchant') choices.push({ label: '🛒 장터 열기', value: 'market' });
       if (fest && g.festival?.open) choices.push({ label: `${fest.icon} 축제 마당 보기`, value: 'festival' });
@@ -691,7 +691,7 @@ export class NPCs {
       if (c === 'more') { const t = next(); if (t) line = t; else { line = VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES; out = true; } continue; }
       if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); this.applyRewards(e, g.villagers.addFriend(id, 5)); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
       if (c === 'req') {
-        if (have < req.n) { line = `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`; continue; }
+        if (have < req.n) { line = `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`; continue; }
         if (g.economy.take(req.item, req.n)) {
           const rr = g.villagers.fulfill(id);
           g.onEvent('vreq'); // 부탁 들어주기 경험치

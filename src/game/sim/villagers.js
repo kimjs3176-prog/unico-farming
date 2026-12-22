@@ -131,7 +131,7 @@ export class Villagers {
     return { reward: r.reward, ...this.addFriend(id, 8) };
   }
 
-  describeRequest(r) { return `${nameOf(r.item)} ${r.n}개만 가져다 줄래? (보상 ${r.reward}🪙)`; }
+  describeRequest(r, id) { return id === 'granny' ? `${nameOf(r.item)} ${r.n}개만 가져다주겠니? (보상 ${r.reward}🪙)` : `${nameOf(r.item)} ${r.n}개만 가져다 줄래? (보상 ${r.reward}🪙)`; }
 
   toJSON() { return { state: this.state }; }
   load(d) { if (d?.state) for (const k of Object.keys(this.state)) if (d.state[k]) Object.assign(this.state[k], d.state[k]); }

@@ -16,6 +16,7 @@ import { TITLES } from '../sim/titles.js';
 import { saveGame } from '../save.js';
 import { reward, BUY_SOUND } from '../reward.js';
 import { lazyMethods } from '../lazy.js';
+import { touchUI } from '../input.js';
 
 /**
  * 유니코 집 (밭 남쪽): 문 앞에서 E → 집 창
@@ -341,7 +342,7 @@ export class HomeView {
       g.player.unico.facing = -Math.PI / 2;
       cam.yaw = 0; cam.pitch = 0.92; cam.distance = [9.5, 10.5, 12][this.sim.level]; cam.first = true;
       g.world.playerCollision = (next, r) => this._collide(next, r);
-      g.ui.toast(`🏠 ${this.sim.info.name}에 들어왔어요 · 가구 앞에서 E`);
+      g.ui.toast(`🏠 ${this.sim.info.name}에 들어왔어요 · 가구 앞에서 ${touchUI() ? '노란 버튼' : 'E'}`);
       this._showNewTrophy();
     });
   }
@@ -436,7 +437,7 @@ export class HomeView {
     // 가장 가까운 가구
     let best = null, bd = 1.35;
     for (const sp of this.room.spots) { const d = Math.hypot(IO.x + sp.x - pp.x, IO.z + sp.z - pp.z); if (d < bd) { bd = d; best = sp; } }
-    if (!best) return { d: 99, label: `🏠 ${this.sim.info.name} · 가구 앞에서 E`, key: 'inside' };
+    if (!best) return { d: 99, label: `🏠 ${this.sim.info.name} · 가구 앞에서 ${touchUI() ? '노란 버튼' : 'E'}`, key: 'inside' };
     return { d: bd, label: best.key === 'bed' && !this.sim.canSleep(w.time) ? '🛏️ 침대 · 저녁 6시부터 잘 수 있어요' : best.label, key: 'home_' + best.key, onInteract: () => this._use(best.key) };
   }
 

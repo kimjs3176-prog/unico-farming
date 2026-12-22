@@ -4,6 +4,7 @@ import { chooseTask, shopList, bestSeed, categoryOf, TASK_LABEL } from './sim/au
 import { wantedGoods, spareOf } from '../ui/needs.js';
 import { NavGrid } from './sim/path.js';
 import { autoAllowed, hudParams } from './sim/hud_reveal.js';
+import { touchUI } from './input.js';
 
 /**
  * 오토플레이 모드: 유니코가 알아서 밭·목장 일을 하고 장터에서 사고팜
@@ -39,7 +40,7 @@ export class AutoPlay {
     // 첫 수확·첫 판매 보상을 받기 전에는 잠김 (P 키로도 건너뛸 수 없게, 행사용 ?kiosk=1 은 바로)
     if (v && !this.on && !autoAllowed(g.flags, hudParams(globalThis.location?.search || ''))) {
       // 새 버튼 안내가 이어지는 중이면 잠김 안내는 겹쳐 띄우지 않음 (딸깍만)
-      if (!g.ui?.coachBusy?.()) g.ui?.toast?.('🤖 자동은 첫 수확과 첫 판매 보상을 받으면 열려요');
+      if (!g.ui?.coachBusy?.()) g.ui?.toast?.('🤖 자동은 「첫 수확」과 「장터 거래」(10개 판매) 퀘스트 보상을 받으면 열려요');
       g.audio?.play?.('click', 0.35);
       return;
     }
@@ -47,7 +48,7 @@ export class AutoPlay {
     this._stopMove();
     this.task = null; this.hold = 0; this.cool = 0; this.skip.clear();
     if (v) { this.done = 0; this.earned = 0; this.nav = null; this.recent = []; }
-    g.ui.toast(v ? '🤖 오토플레이 시작! 유니코가 알아서 농사·목장 일을 하고 장터에서 사고팔아요 (P 또는 🤖 버튼으로 끄기 · 직접 움직이면 잠깐 멈춤)'
+    g.ui.toast(v ? '🤖 오토플레이 시작! 유니코가 알아서 농사·목장 일을 하고 장터에서 사고팔아요 (' + (touchUI() ? '🤖 버튼으로' : 'P 또는 🤖 버튼으로') + ' 끄기 · 직접 움직이면 잠깐 멈춤)'
       : `🤖 오토플레이 끔${this.done ? ` · 한 일 ${this.done}가지${this.earned ? ` · 판매 +${this.earned}🪙` : ''}` : ''}`);
     g.audio.play('click');
     g.ui.setAuto?.(v ? '준비 중…' : null, v);

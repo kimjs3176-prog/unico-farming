@@ -117,7 +117,7 @@ export class DecorView {
     this.mode = { id, rot: 0, ghost: id ? this._ghost(id) : null, sel: -1 };
     this._bar();
     const T = touchUI();
-    g.ui.toast(id ? `${DECOR_BY_ID[id].icon} 놓고 싶은 곳으로 걸어가서 ${T ? 'E 버튼 (아래 ⟳ 돌리기 · ✖ 그만)' : 'E (R 돌리기 · Esc 그만)'}`
+    g.ui.toast(id ? `${DECOR_BY_ID[id].icon} 놓고 싶은 곳으로 걸어가서 ${T ? '🪑 놓기 버튼 (아래 ⟳ 돌리기 · ✖ 그만)' : 'E (R 돌리기 · Esc 그만)'}`
       : `✋ 옮기거나 치울 소품 앞으로 가서 ${T ? '아래 🧺 치우기 · ↔ 옮기기' : 'E'}`);
   }
 
@@ -222,7 +222,7 @@ export class DecorView {
     this.build();
     g.audio.play('pop', 0.6);
     saveGame(g);
-    if (kind === 'move') { this.start(p.id); this.mode.rot = p.rot; this.mode.moving = true; this.mode.from = p; g.ui.toast(`${DECOR_BY_ID[p.id].icon} 새 자리로 가서 ${touchUI() ? 'E 버튼' : 'E'} (무료)`); }
+    if (kind === 'move') { this.start(p.id); this.mode.rot = p.rot; this.mode.moving = true; this.mode.from = p; g.ui.toast(`${DECOR_BY_ID[p.id].icon} 새 자리로 가서 ${touchUI() ? '🪑 놓기 버튼' : 'E'} (무료)`); }
     else g.ui.toast(`🧺 ${DECOR_BY_ID[p.id].name}${josa(DECOR_BY_ID[p.id].name, '을/를')} 보관함에 넣었어요 · 다시 놓을 때는 무료`);
   }
 
@@ -258,7 +258,7 @@ export class DecorView {
     const p = ui.openPanel('🪑 농장 꾸미기');
     p.classList.add('decor');
     const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-    p.append(el('p', 'soc-sub', `놓은 소품 ${sim.count}/${DECOR_MAX} · 고르면 유니코 앞에 미리보기가 나와요. 걸어가서 ${touchUI() ? 'E 버튼으로' : 'E 로'} 놓아요`));
+    p.append(el('p', 'soc-sub', `놓은 소품 ${sim.count}/${DECOR_MAX} · 고르면 유니코 앞에 미리보기가 나와요. 걸어가서 ${touchUI() ? '🪑 놓기 버튼으로' : 'E 로'} 놓아요`));
     p.append(el('p', 'mk-note', '🏡 집 주변과 빈 풀밭에 놓을 수 있어요 (밭·논·목장·트랙터 마당·낚시터·길목·문 앞은 비워 둬요)'));
     const tabs = el('div', 'mk-tabs');
     for (const [id, label] of DECOR_CATS_ALL) { const t = el('button', id === cat ? 'on' : '', label); t.onclick = () => this.open(id); tabs.append(t); }

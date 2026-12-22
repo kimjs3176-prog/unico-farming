@@ -151,7 +151,7 @@ export const HudUI = {
       `${ico('pin-view')} ${esc(svc.loc?.name || '-')}${svc.usingDefault ? ' (기본 위치)' : ''}  <small>${svc.usingDefault ? "아래 '내 위치 날씨'를 누르면 지금 있는 동네 날씨로 바뀌어요 (위치는 약 1km 단위로만 써요)" : '(위치 권한을 거부하면 기본 위치를 사용해요)'}</small>`,
       `${ico('wind')} 바람 ${Math.round(w.windKmh || 0)} km/h · ${ico('cloud')} 구름 ${Math.round(w.cloud * 100)}%`,
       `${ico('auto')} 출처: ${src} · 15분마다 갱신`,
-      `${ico('sprout')} 게임 효과: ${w.autoWater ? '비가 와서 밭에 자동으로 물이 뿌려져요' : w.kind === 'snow' ? '눈 때문에 작물 성장이 40% 느려져요 (스마트팜은 영향 없음)' : w.kind === 'fog' ? '안개로 시야가 짧아져요' : '맑은 날엔 직접 물을 줘야 해요'}`,
+      `${ico('sprout')} 게임 효과: ${w.autoWater ? '비가 와서 밭에 자동으로 물이 뿌려져요' : w.kind === 'snow' ? '눈 때문에 작물 성장이 40% 느려져요' : w.kind === 'fog' ? '안개로 시야가 짧아져요' : '맑은 날엔 직접 물을 줘야 해요'}`,
     ];
     p.append(h('div', 'rows wx-rows', rows.map((t) => `<div class="row">${t}</div>`).join('')));
     p.append(h('h3', '', '날씨 바꿔 보기 (체험용)'));

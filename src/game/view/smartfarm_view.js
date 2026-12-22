@@ -64,7 +64,7 @@ export class SmartFarmView {
       rules: [['🐛', `${DRONE_TIME}초 동안 밭에 생기는 병해충 칸으로 날아가 약을 뿌려 고쳐요 (빨리 고치면 보너스)`],
         ['⏱️', `그대로 두면 ${SPREAD_AFTER}초 뒤 옆 칸으로 번져요 — 고리가 빨개지면 급해요!`],
         ['💧', '깨끗한 칸에 뿌리면 약 낭비로 감점 · 약통이 비면 충전대(H)에 내려앉아 채워요']],
-      controls: ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스', '터치: 끌어서 이동 + 💧 단추'],
+      controls: ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스', '터치: 끌어서 이동 + 💧 버튼'],
       onStart: () => this.drone(),
     });
   }
@@ -102,7 +102,7 @@ export class SmartFarmView {
     g.player.frozen = true;
     g.player.unico.playAction('tablet', 0);
     g.ui.showSmartfarm(this.sim, (key) => { this.sim.act(key); g.audio.play('click'); });
-    if (!opts.events) g.ui.toast(`📱 ${SMART_TIME}초 동안 온도·습도·CO₂ 를 녹색 범위에 유지하세요!`);
+    if (!opts.events) g.ui.toast(`📱 ${SMART_TIME}초 동안 온도·습도·CO₂ 를 초록 범위에 유지하세요!`);
   }
 
   finish() {

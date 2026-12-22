@@ -33,7 +33,7 @@ export function parseHeartsSub(sub) {
 }
 
 /** 설명 속 진행 'n/m' (앞의 '·', '보유'/'지금', 뒤의 '개 있어!' 까지) */
-const NOTE_PROG = /\s*·?\s*(?:보유|지금)?\s*(\d+)\s*\/\s*(\d+)(?:\s*개)?(?:\s*있어[!.~]?)?/u;
+const NOTE_PROG = /\s*·?\s*(?:보유|지금)?\s*(\d+)\s*\/\s*(\d+)(?:\s*개)?(?:\s*있(?:어|구나)[!.~]?)?/u;
 /** 줄 앞 그림 문자(이모지) 하나 + 띄어쓰기 */
 const LEAD_EMOJI = /^\s*(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s*/u;
 /** 자물쇠 (작은 그림) */

@@ -376,7 +376,7 @@ export const GameProgress = {
   /** 별 다섯: 마을 사람들이 차례로 축하 (컷신) */
   townFinale() {
     const list = this.npcs?.list || [];
-    const lines = { guide: '별 다섯 개 마을이야! 다 네 덕분이야 🎉', merchant: '장터 손님이 두 배로 늘었어요. 고마워요!', granny: '이 늙은 곰도 마을이 이렇게 북적이니 기쁘구나', researcher: '데이터로 봐도 최고의 마을이에요!', kid: '이장님! 이장님! 나랑 놀아 줘!', fisher: '오늘은 축하 기념으로 큰 놈을 낚아야겠다냥' };
+    const lines = { guide: '별 다섯 개 마을이야! 다 네 덕분이야 🎉', merchant: '장터 손님이 두 배로 늘었어. 고마워!', granny: '이 늙은 곰도 마을이 이렇게 북적이니 기쁘구나', researcher: '데이터로 봐도 최고의 마을이거든!', kid: '이장님! 이장님! 나랑 놀아 줘!', fisher: '오늘은 축하 기념으로 큰 놈을 낚아야겠지' };
     const steps = [{ cam: [[6, 14, 18], [0, 0, -2], 2.2] }];
     for (const e of list) {
       const t = lines[e.id];
