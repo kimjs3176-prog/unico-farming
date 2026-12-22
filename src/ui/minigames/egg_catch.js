@@ -12,20 +12,32 @@ import { josa } from '../../game/sim/josa.js';
 /** 규칙 카드 확대: 작은 폰에서 글(19px 그림 글자)이 화면에서 14px 쯤 되게, 판을 넘지 않는 1.5배까지 (s = 화면 폭 / 그림 폭) */
 export const cardScale = (s) => Math.min(1.5, Math.max(1, 14 / (19 * (s > 0 ? s : 1))));
 
+/**
+ * 놀이판 크기: 세로 화면(폰)은 판을 세로로 세워 크게 (가로 판은 화면의 1/3 도 못 채웠음).
+ *  fall: 떨어지는 길이가 길어진 만큼 빠르게 → 떨어지는 시간(어려움)은 가로 판과 같음
+ */
+export function eggBoard(w, h) {
+  const portrait = h > w * 1.1, W = portrait ? 480 : 720, H = portrait ? 700 : 460;
+  const top = portrait ? 62 : 26; // 점수 줄이 암탉·가지를 덮지 않게 횃대를 내림
+  return { portrait, W, H, top, fall: (H - top - DROP_Y - CATCH_UP) / (460 - DROP_Y - CATCH_UP) };
+}
+/** 알이 나오는 높이, 바구니에 닿는 높이 (판 아래에서) */
+const DROP_Y = 112, CATCH_UP = 78;
+
 export function playEggCatch(game, skin = null) {
   return new Promise((resolve) => {
-    const W = 720, H = 460, DUR = 45, S = skin;
+    const { portrait, W, H, top, fall } = eggBoard(innerWidth, innerHeight), DUR = 45, S = skin;
     const BEST_KEY = S ? 'unico.mg.fest' : 'unico.egg.best';
     const T = touchUI(); // 터치 화면: 캔버스 안내 글자에 키보드 안내 대신 손가락 안내
     const wrap = document.createElement('div');
-    wrap.className = 'mg-wrap';
+    wrap.className = `mg-wrap egg-wrap${portrait ? ' portrait' : ''}`;
     wrap.innerHTML = `<div class="mg-box"><canvas width="${W}" height="${H}"></canvas><button class="mg-close">✕</button></div>`;
     document.getElementById('ui').append(wrap);
     const cv = wrap.querySelector('canvas'), c = cv.getContext('2d');
     game.player.frozen = true;
     let best = 0;
     try { best = +(localStorage.getItem(BEST_KEY) || 0); } catch { /* 무시 */ }
-    const hens = [0, 1, 2, 3, 4].map((i) => ({ x: 90 + i * 135, bob: Math.random() * 6, lay: 0 }));
+    const hens = [0, 1, 2, 3, 4].map((i) => ({ x: W * (0.125 + i * 0.1875), bob: Math.random() * 6, lay: 0 }));
     const st = { t: 0, score: 0, combo: 0, maxCombo: 0, caught: 0, basket: W / 2, bv: 0, eggs: [], fx: [], spawn: 1, started: false, over: false, keys: new Set() };
     let raf = 0, last = performance.now();
     const snd = (f, d = 0.12) => game.audio.play('catch', 1, { freq: f, dur: d });
@@ -48,7 +60,7 @@ export function playEggCatch(game, skin = null) {
       const kind = r < 0.07 ? 'gold' : r < 0.07 + 0.08 + lvl * 0.1 ? 'rotten' : r < 0.6 ? 'white' : 'brown';
       h.lay = 0.3;
       const em = S ? (kind === 'gold' ? S.gold : kind === 'rotten' ? S.bad : S.good[kind === 'white' ? 0 : 1]) : null;
-      st.eggs.push({ x: h.x + (Math.random() - 0.5) * 20, y: 112, vy: 60 + lvl * 120 + Math.random() * 40, kind, rot: 0, em });
+      st.eggs.push({ x: h.x + (Math.random() - 0.5) * 20, y: DROP_Y + top, vy: 60 + lvl * 120 + Math.random() * 40, kind, rot: 0, em });
     }
     function burst(x, y, col, n = 10) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 60 + Math.random() * 160; st.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 0.6, col }); } }
     function text(x, y, s, col) { st.fx.push({ x, y, vx: 0, vy: -50, life: 0.9, txt: s, col }); }
@@ -68,8 +80,10 @@ export function playEggCatch(game, skin = null) {
       st.basket = Math.max(50, Math.min(W - 50, st.basket));
       // 달걀
       for (const e of st.eggs) {
-        e.vy += 260 * dt; e.y += e.vy * dt; e.rot += dt * 3;
-        if (!e.done && e.y > H - 78 && e.y < H - 50 && Math.abs(e.x - st.basket) < 54) {
+        const y0 = e.y;
+        e.vy += 260 * dt; e.y += e.vy * fall * dt; e.rot += dt * 3;
+        if (!e.done && e.y > H - CATCH_UP && y0 < H - 50 && // (한 프레임에 바구니를 뛰어넘지 않게 지난 자리부터 봄)
+            Math.abs(e.x - st.basket) < 54) {
           e.done = true;
           if (e.kind === 'rotten') { st.score = Math.max(0, st.score - 3); st.combo = 0; burst(e.x, e.y, S ? '#8a8a8a' : '#8bbf4a', 14); text(e.x, e.y - 20, '-3 으악!', '#6a8f2a'); game.audio.play('deny'); }
           else {
@@ -129,12 +143,12 @@ export function playEggCatch(game, skin = null) {
       for (let x = 0; x <= W; x += 40) c.lineTo(x, H - 120 - Math.sin(x / 130) * 30 - Math.sin(x / 47 + 1) * 10);
       c.lineTo(W, H - 40); c.fill();
       c.globalAlpha = 0.85;
-      for (const [x, w] of [[90, 120], [560, 140]]) { // 초가집: 둥근 지붕 + 벽
+      for (const [x, w] of [[90, 120], [W - 160, 140]]) { // 초가집: 둥근 지붕 + 벽
         c.beginPath(); c.ellipse(x, H - 92, w / 2, 26, 0, Math.PI, 0); c.fill();
         c.fillRect(x - w / 2 + 14, H - 92, w - 28, 52);
       }
       c.globalAlpha = 1;
-      if (S.deco === 'snow') { c.fillStyle = 'rgba(255,255,255,0.9)'; for (const [x, w] of [[90, 120], [560, 140]]) { c.beginPath(); c.ellipse(x, H - 108, w / 2 - 6, 12, 0, Math.PI, 0); c.fill(); } }
+      if (S.deco === 'snow') { c.fillStyle = 'rgba(255,255,255,0.9)'; for (const [x, w] of [[90, 120], [W - 160, 140]]) { c.beginPath(); c.ellipse(x, H - 108, w / 2 - 6, 12, 0, Math.PI, 0); c.fill(); } }
     }
     /** 가지 장식 (계절마다): 봄 진달래 · 여름 창포 잎 · 가을 감·단풍 · 겨울 눈 쌓인 가지 */
     function festDeco(sh) {
@@ -162,19 +176,21 @@ export function playEggCatch(game, skin = null) {
       const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, S.sky[0]); g.addColorStop(1, S.sky[1]);
       c.fillStyle = g; c.fillRect(0, 0, W, H);
       if (S.moon) { c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(W - 120, 160, 46, 0, 7); c.fill(); c.fillStyle = 'rgba(255,243,196,0.18)'; c.beginPath(); c.arc(W - 120, 160, 70, 0, 7); c.fill(); }
+      c.save(); c.translate(0, top);
       // 연등 줄
       c.strokeStyle = 'rgba(90,58,26,0.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 30); c.quadraticCurveTo(W / 2, 70, W, 30); c.stroke();
       const cols = ['#e8495a', '#fac03e', '#30b6aa', '#8e7cc3', '#f28bb0'];
       for (let i = 1; i < 12; i++) { const x = (i * W) / 12, y = 30 + Math.sin((i / 12) * Math.PI) * 32; c.fillStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.lineTo(x, y + 18); c.fill(); }
+      c.restore();
       festHills();
       c.fillStyle = S.ground; c.fillRect(0, H - 40, W, 40);
       c.fillStyle = 'rgba(0,0,0,0.06)'; for (let i = 0; i < 40; i++) c.fillRect((i * 97) % W, H - 34 + (i * 13) % 26, 10, 3);
       // 나뭇가지 (암탉 자리): 가지 + 꽃송이, 떨어뜨릴 때 흔들림
       c.strokeStyle = S.branch; c.lineWidth = 10; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(0, 96); c.quadraticCurveTo(W / 2, 128, W, 96); c.stroke();
+      c.beginPath(); c.moveTo(0, 96 + top); c.quadraticCurveTo(W / 2, 128 + top, W, 96 + top); c.stroke();
       for (const h of hens) {
         const sh = h.lay > 0 ? Math.sin((h.lay / 0.3) * Math.PI) * 5 : 0, b = Math.sin(h.bob) * 1.5;
-        c.save(); c.translate(h.x + sh, 100 + b);
+        c.save(); c.translate(h.x + sh, 100 + top + b);
         c.strokeStyle = S.branch; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -14); c.stroke();
         festDeco(sh);
         c.restore();
@@ -209,12 +225,12 @@ export function playEggCatch(game, skin = null) {
       c.fillStyle = g; c.fillRect(0, 0, W, H);
       c.strokeStyle = 'rgba(140,90,40,0.18)'; c.lineWidth = 2;
       for (let x = 0; x < W; x += 48) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
-      c.fillStyle = 'rgba(255,250,220,0.35)'; c.beginPath(); c.moveTo(560, 0); c.lineTo(660, 0); c.lineTo(520, H); c.lineTo(400, H); c.fill();
+      c.fillStyle = 'rgba(255,250,220,0.35)'; c.beginPath(); c.moveTo(W - 160, 0); c.lineTo(W - 60, 0); c.lineTo(W - 200, H); c.lineTo(W - 320, H); c.fill();
       c.fillStyle = '#d8a659'; c.fillRect(0, H - 40, W, 40);
       c.strokeStyle = '#c08a3a'; for (let i = 0; i < 70; i++) { const x = (i * 97) % W, y = H - 36 + (i * 13) % 30; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 14, y - 4); c.stroke(); }
       // 횃대 + 암탉
-      c.fillStyle = '#8a5a32'; c.fillRect(30, 104, W - 60, 12); c.fillStyle = '#6e4626'; c.fillRect(30, 114, W - 60, 4);
-      for (const h of hens) hen(h.x, 78, h);
+      c.fillStyle = '#8a5a32'; c.fillRect(30, 104 + top, W - 60, 12); c.fillStyle = '#6e4626'; c.fillRect(30, 114 + top, W - 60, 4);
+      for (const h of hens) hen(h.x, 78 + top, h);
     }
     function drawRest() {
       // 바구니
@@ -231,13 +247,13 @@ export function playEggCatch(game, skin = null) {
       }
       c.globalAlpha = 1;
       // HUD
-      c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.roundRect(14, 12, 220, 46, 14); c.fill();
+      c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.roundRect(14, 12, portrait ? 160 : 220, 46, 14); c.fill();
       c.fillStyle = '#6b4a2e'; c.font = "22px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'left'; c.fillText(`${S ? S.icon : '🥚'} ${st.score}점`, 28, 43);
-      if (st.combo >= 3) { c.fillStyle = st.combo >= 20 ? '#e8495a' : st.combo >= 10 ? '#f28c28' : '#299d93'; c.fillText(`${st.combo} 연속!`, 132, 43); }
-      const left = Math.max(0, DUR - st.t);
-      c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.roundRect(W - 234, 12, 220, 46, 14); c.fill();
-      c.fillStyle = '#e8d6b8'; c.fillRect(W - 220, 30, 150, 12); c.fillStyle = left < 10 ? '#e8495a' : '#30b6aa'; c.fillRect(W - 220, 30, 150 * left / DUR, 12);
-      c.fillStyle = '#6b4a2e'; c.textAlign = 'right'; c.fillText(`${Math.ceil(left)}초`, W - 24, 43);
+      if (st.combo >= 3) { c.fillStyle = st.combo >= 20 ? '#e8495a' : st.combo >= 10 ? '#f28c28' : '#299d93'; if (portrait) { c.textAlign = 'center'; c.fillText(`${st.combo} 연속!`, W / 2, 86); } else c.fillText(`${st.combo} 연속!`, 132, 43); }
+      const left = Math.max(0, DUR - st.t), tr = W - (portrait ? 80 : 14); // 남은 시간 칸 오른쪽 끝 (세로 판은 ✕ 자리를 비움)
+      c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.roundRect(tr - 220, 12, 220, 46, 14); c.fill();
+      c.fillStyle = '#e8d6b8'; c.fillRect(tr - 206, 30, 150, 12); c.fillStyle = left < 10 ? '#e8495a' : '#30b6aa'; c.fillRect(tr - 206, 30, 150 * left / DUR, 12);
+      c.fillStyle = '#6b4a2e'; c.textAlign = 'right'; c.fillText(`${Math.ceil(left)}초`, tr - 10, 43);
       const move = T ? '화면을 손가락으로 끌어 바구니 옮기기' : '마우스·터치로 끌거나 ← → 키';
       if (!st.started) {
         if (S) panel(`${S.icon} ${S.title}`, [`떨어지는 ${S.goodName}${josa(S.goodName, '을/를')} 바구니로 받으세요!`, move, `${S.gold} ${S.goldName} +5 · ${S.bad} ${S.badName}${josa(S.badName, '은/는')} 피하기`, '10연속 ×2, 20연속 ×3 · 별만큼 축제 엽전', T ? '화면을 누르면 시작!' : '클릭하거나 ← → · Space 로 시작!'], `최고 기록 ${best}점`);
@@ -247,8 +263,8 @@ export function playEggCatch(game, skin = null) {
     }
     function panel(title, lines, foot) {
       c.fillStyle = 'rgba(35,25,22,0.45)'; c.fillRect(0, 0, W, H);
-      const k = cardScale(cv.clientWidth / W), ch = 106 + lines.length * 30;
-      c.save(); c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-W / 2, k > 1 ? -(90 + ch / 2) : -H / 2);
+      const k = Math.min(cardScale(cv.clientWidth / W), (W - 12) / 460), ch = 106 + lines.length * 30;
+      c.save(); c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-W / 2, k > 1 || portrait ? -(90 + ch / 2) : -H / 2);
       c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(W / 2 - 230, 90, 460, 106 + lines.length * 30, 24); c.fill();
       c.textAlign = 'center'; c.fillStyle = '#299d93'; c.font = "30px 'Unico Coin', Jua, sans-serif"; c.fillText(title, W / 2, 135);
       c.fillStyle = '#6b4a2e'; c.font = "19px 'Unico Coin', Jua, sans-serif"; lines.forEach((l, i) => c.fillText(l, W / 2, 172 + i * 30));

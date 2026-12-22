@@ -107,3 +107,15 @@ test('간판: 밤에는 덜 빛나고(번지지 않게) 낮에는 그대로', as
   assert.ok(signLight(0) < 0.7 && signLight(0) > 0.4);
   assert.equal(signLight(undefined), 1);
 });
+
+test('축제 연등: 등마다 바로 아래 땅에 불빛 원판이 땅 높이를 따라 깔림 (그리기 횟수는 빛무리와 함께 1번)', async () => {
+  const { haloGeometry, POOL } = await import('../src/game/view/festival_yard.js');
+  const { heightAt } = await import('../src/game/terrain.js');
+  const pts = [[-3, 3.5, -6], [4, 3.4, -7]], g = haloGeometry(pts), p = g.attributes.position, k = g.attributes.ground;
+  const N = (POOL.n + 1) ** 2;
+  assert.equal(p.count, pts.length * (4 + N));
+  let ground = 0;
+  for (let i = 0; i < p.count; i++) if (k.getX(i)) { ground++; assert.ok(Math.abs(p.getY(i) - heightAt(p.getX(i), p.getZ(i)) - POOL.lift) < 1e-4); }
+  assert.equal(ground, pts.length * N);
+  assert.ok(Math.max(...g.index.array) < p.count);
+});

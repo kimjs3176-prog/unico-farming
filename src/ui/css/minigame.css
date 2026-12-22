@@ -198,6 +198,9 @@
 /* 드론 방제 세로 판 (폰 세로): 470×700 캔버스, 아래 뿌리기 단추 자리(약 100px)를 빼고 화면 높이에 맞춤 */
 .drone-wrap.portrait .mg-box { width: min(96vw, 470px, calc((100vh - 150px) * 470 / 700)); width: min(96vw, 470px, calc((100dvh - 150px) * 470 / 700)); }
 .drone-wrap.portrait .mg-close { top: 64px; }
+/* 달걀 받기·축제 놀이: 세로 폰은 판을 세로로 (egg_catch.js eggBoard) */
+.egg-wrap.portrait .mg-box { width: min(96vw, 480px, calc((100vh - 60px) * 480 / 700)); width: min(96vw, 480px, calc((100dvh - 60px) * 480 / 700)); }
+.egg-wrap.portrait .mg-close { top: 5px; right: 7px; }
 
 /* 가공 창: 오늘은 재료값이 더 높음 */
 .row .proc-warn { color: #9a4a10; }

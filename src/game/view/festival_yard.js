@@ -26,6 +26,8 @@ const FLAG_STEP = 0.42, LANTERN_STEP = 1.2, SAG = 0.3;
 const LANTERN_EMIT = 0xffb060;
 /** 연등 둘레 빛무리: 이 밝기(0~1)부터 보임, 크기(m) */
 const HALO_SIZE = 1.3;
+/** 연등 아래 땅에 퍼지는 불빛: 지름(m), 세기(겹쳐서 밝아지므로 하나는 약하게), 칸 수(땅 굴곡을 따라감), 땅에서 띄움(m) */
+export const POOL = { size: 5.2, a: 0.26, n: 6, lift: 0.05 };
 /** 다섯 방향 색(오방색) — 계절색과 섞어 깃발에 */
 const OBANG = [0x3170c9, 0xd4372c, 0xf6c63c, 0xffffff, 0x2b2b2b];
 /** 축제 음식 색 (가판대 위 음식 더미): [떡 색, 고명 색] */
@@ -160,9 +162,20 @@ function lanternMaterial() {
   return m;
 }
 
-/** 빛무리 덩어리: 연등마다 네 꼭짓점이 같은 자리(중심) + 모서리 방향(corner) → 정점 셰이더가 화면 쪽으로 펼침 */
-function haloGeometry(pts) {
-  const n = pts.length, pos = new Float32Array(n * 12), cor = new Float32Array(n * 8), idx = [];
+/**
+ * 빛무리 덩어리: 연등마다 네 꼭짓점이 같은 자리(중심) + 모서리 방향(corner) → 정점 셰이더가 화면 쪽으로 펼침 (ground 0)
+ * 뒤에 연등마다 땅에 깔린 불빛 원판(ground 1, 이미 제자리에 놓인 격자)을 이어 붙여 한 번에 그림
+ */
+export function haloGeometry(pts) {
+  const n = pts.length, N = POOL.n + 1, total = n * (4 + N * N), pos = new Float32Array(total * 3), cor = new Float32Array(total * 2), gnd = new Float32Array(total), idx = [];
+  pts.forEach((p, i) => {
+    const o = n * 4 + i * N * N;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = o + r * N + c, u = (c / POOL.n) * 2 - 1, w = (r / POOL.n) * 2 - 1, x = p[0] + u * POOL.size / 2, z = p[2] + w * POOL.size / 2;
+      pos.set([x, heightAt(x, z) + POOL.lift, z], v * 3); cor.set([u, w], v * 2); gnd[v] = 1;
+      if (r < POOL.n && c < POOL.n) idx.push(v, v + N, v + 1, v + 1, v + N, v + N + 1);
+    }
+  });
   pts.forEach((p, i) => {
     for (let k = 0; k < 4; k++) { pos.set(p, i * 12 + k * 3); cor.set([k % 2 ? 1 : -1, k < 2 ? -1 : 1], i * 8 + k * 2); }
     const o = i * 4; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
@@ -170,6 +183,7 @@ function haloGeometry(pts) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('corner', new THREE.BufferAttribute(cor, 2));
+  g.setAttribute('ground', new THREE.BufferAttribute(gnd, 1));
   g.setIndex(idx);
   return g;
 }
@@ -178,10 +192,10 @@ function haloGeometry(pts) {
 function haloMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { uA: { value: 0 }, uSize: { value: HALO_SIZE }, uCol: { value: new THREE.Color(LANTERN_EMIT) } },
-    vertexShader: `attribute vec2 corner; uniform float uSize; varying vec2 vC;
-      void main() { vC = corner; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xy += corner * uSize * 0.5; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uA; uniform vec3 uCol; varying vec2 vC;
-      void main() { float r = length(vC); float a = smoothstep(1.0, 0.0, r); a *= a; gl_FragColor = vec4(uCol * a * uA * 0.75, 1.0); }`,
+    vertexShader: `attribute vec2 corner; attribute float ground; uniform float uSize; varying vec2 vC; varying float vK;
+      void main() { vC = corner; vK = mix(0.75, ${POOL.a.toFixed(2)}, ground); vec4 mv = modelViewMatrix * vec4(position, 1.0); mv.xy += corner * uSize * 0.5 * (1.0 - ground); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uA; uniform vec3 uCol; varying vec2 vC; varying float vK;
+      void main() { float r = length(vC); float a = smoothstep(1.0, 0.0, r); a *= a; gl_FragColor = vec4(uCol * a * uA * vK, 1.0); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
   });
 }

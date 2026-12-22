@@ -91,3 +91,14 @@ test('선물·팔기 목록: 물건이 적거나 한 종류뿐이면 종류 단�
   assert.deepEqual(chips.chipCats(many).map(([id]) => id), ['all', 'crop', 'fish']);
   assert.equal(chips.chipCats(Array(chips.SELL_CHIPS_MIN + 1).fill('carrot')), null, '한 종류뿐');
 });
+
+test('달걀 받기 판: 세로 폰은 세로 판으로 화면을 크게 쓰고, 떨어지는 시간은 가로 판과 같음', async () => {
+  const { eggBoard } = await import('../src/ui/minigames/egg_catch.js');
+  const wide = eggBoard(1366, 768), tall = eggBoard(390, 780);
+  assert.equal(wide.portrait, false);
+  assert.ok(112 + wide.top - 78 >= 58, '점수 줄(아래 끝 58)이 암탉 볏을 덮지 않음');
+  assert.equal(tall.portrait, true); assert.ok(tall.H > tall.W);
+  const OLD = { H: 460, top: 0, fall: 1 }, time = (b) => { let y = 112 + b.top, vy = 80, t = 0; while (y < b.H - 78) { vy += 260 / 60; y += vy * b.fall / 60; t += 1 / 60; } return t; };
+  for (const b of [wide, tall]) assert.ok(Math.abs(time(b) - time(OLD)) < 0.05);
+  assert.ok(390 * 0.96 * tall.H / tall.W > 780 * 0.6, '화면 높이의 60% 넘게');
+});
