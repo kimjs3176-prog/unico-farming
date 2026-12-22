@@ -63,6 +63,7 @@ import { DIVISIONS } from './game/sim/koat.js';
 import { pushBackGuard } from './boot.js';
 import { patchShadowChunk } from './game/shadow_soft.js';
 import { GameGfx } from './game/game_gfx.js';
+import { seasonOf, snowGrowth } from './game/sim/season.js';
 import { earnedSince, markMorning, overnightText } from './game/sim/morning.js';
 import { GameSave } from './game/game_save.js';
 import { GameStory } from './game/game_story.js';
@@ -197,7 +198,7 @@ class Game {
     this.weather = new WeatherService((w, svc) => {
       const prev = this.world.weatherKind;
       this.world.setWeather(w);
-      this.farm.sim.weatherMult = w.kind === 'snow' ? 0.6 : 1;
+      this.farm.sim.weatherMult = snowGrowth(w.kind, seasonOf(this.world.day).id);
       this.ui.setWeather(w, svc);
       if (prev !== w.kind) {
         const where = svc.loc?.name ? `${svc.loc.name} ` : '';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { seasonOf, growthMult, priceMult } from '../sim/season.js';
+import { seasonOf, growthMult, snowGrowth, priceMult } from '../sim/season.js';
 import { SURF } from '../surface.js';
 
 /**
@@ -120,6 +120,7 @@ export class SeasonView {
     w.seasonIndex = s.index;
     // 규칙 연결: 제철 작물 성장·판매가
     g.farm.sim.growthMult = (crop) => growthMult(s, crop);
+    g.farm.sim.weatherMult = snowGrowth(g.world.weatherKind, s.id); // 계절이 바뀌면 눈 영향도 다시
     g.economy.seasonMult = (item) => priceMult(s, item);
     // 풀 색: 인스턴스마다 정해진 난수로 (계절이 바뀌어도 같은 풀은 같은 결)
     if (sc?.grass?.instanceColor) {

@@ -46,4 +46,6 @@ export const isInSeason = (season, crop) => !!season && season.crops.includes(cr
 /** 밭 성장 배율: 제철 ×1.25, 겨울 ×0.6 */
 export const growthMult = (season, crop) => (isInSeason(season, crop) ? 1.25 : 1) * (season?.growth ?? 1);
 /** 판매가 배율: 제철 작물 ×1.1 */
+/** 눈 오는 날 성장 배수: 겨울은 계절에서 이미 느리므로 덜 깎음 (겹치면 0.36배가 되던 것) */
+export const snowGrowth = (kind, seasonId) => (kind !== 'snow' ? 1 : seasonId === 'winter' ? 0.8 : 0.6);
 export const priceMult = (season, crop) => (isInSeason(season, crop) ? 1.1 : 1);

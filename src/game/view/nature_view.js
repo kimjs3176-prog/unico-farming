@@ -337,8 +337,9 @@ export class NatureView {
     let bait = false;
     if (lake && A.useBait && g.economy.useItem('bait', 1)) bait = true;
     const rod = A.rodInfo;
+    const req = lake ? A.today(g.world.day) : null; // 낚시꾼의 오늘 의뢰: 아직 못 잡았으면 그 물고기가 더 잘 나옴
     const W = g.world, cold = W.weatherKind === 'snow' || (W.weatherCur?.temperature ?? 20) < 8;
-    this.fsim.cast({ night: this.night, raining: ['rain', 'storm'].includes(W.weatherKind), lake: !!lake, cold, rare: lake ? rod.rare * (bait ? BAIT_RARE : 1) : 1, bait, season: this.season });
+    this.fsim.cast({ night: this.night, raining: ['rain', 'storm'].includes(W.weatherKind), lake: !!lake, cold, rare: lake ? rod.rare * (bait ? BAIT_RARE : 1) : 1, bait, season: this.season, want: req && !req.done ? req.fish : null });
     this.fishing = { phase: 'cast', t: 0, dir, lake: !!lake, bait, rod };
     // 낚싯대 들고 던지기 동작 → 찌가 포물선으로 날아가 착수
     u.holding = 'rod';

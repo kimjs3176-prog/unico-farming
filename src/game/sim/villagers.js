@@ -1,5 +1,6 @@
 import { ITEMS, inSeason } from './items.js';
 import { CROPS, PRODUCTS } from './crops.js';
+import { fairPay } from './farmcraft.js';
 
 /**
  * 마을 주민: 우정도(0~100, 하트 5개), 하루 한 번 인사, 선물, 오늘의 부탁
@@ -148,11 +149,12 @@ export class Villagers {
     return s.request;
   }
 
-  fulfill(id) {
+  /** @param unit 오늘 장터에서 하나 파는 값 (시세가 오른 날은 부탁 보상도 그만큼 더) */
+  fulfill(id, unit = null) {
     const r = this.state[id].request;
     if (!r || r.done) return null;
     r.done = true;
-    return { reward: r.reward, ...this.addFriend(id, 8) };
+    return { reward: fairPay(r.reward, r.n, unit?.(r.item) || 0), ...this.addFriend(id, 8) };
   }
 
   describeRequest(r, id) { return id === 'granny' ? `${nameOf(r.item)} ${r.n}개만 가져다주겠니? (보상 ${r.reward}🪙)` : `${nameOf(r.item)} ${r.n}개만 가져다 줄래? (보상 ${r.reward}🪙)`; }

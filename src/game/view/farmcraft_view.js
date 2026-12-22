@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { LAYOUT } from '../world.js';
 import { CROPS, PRODUCTS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
-import { Composter, Processor, Orders, RECIPES, COMPOST_MAX, COMPOST_PER, ORDER_ALL_BONUS } from '../sim/farmcraft.js';
+import { Composter, Processor, Orders, RECIPES, COMPOST_MAX, COMPOST_PER, ORDER_ALL_BONUS, fairPay } from '../sim/farmcraft.js';
 import { FARM_LEVELS } from '../sim/farm.js';
 import { makeLabel } from '../label.js';
 import { reward } from '../reward.js';
@@ -253,6 +253,7 @@ export class FarmCraftView {
       const baked = g.ui.itemIconsBaked?.(list.map((o) => o.item)) ?? false;
       list.forEach((o, i) => {
         const it = info(o.item), have = eco.count(o.item);
+        o.reward = fairPay(o.reward, o.n, eco.sellPrice(o.item)); // 시세가 오른 날은 그만큼 더
         const r = h('div', 'row', `<span>${g.ui.itemIcon ? g.ui.itemIcon(o.item, { size: 24, baked }) : it.emoji}</span><span class="nm">${o.from}<br><small>${o.name} ${o.n}개 · 보유 ${have}</small></span><span class="pr">${o.reward}🪙</span>`);
         const b = h('button', o.done ? '' : 'gold', o.done ? '✅ 납품 완료' : '납품하기');
         b.disabled = o.done || have < o.n;
@@ -260,6 +261,7 @@ export class FarmCraftView {
           if (g.world.day !== shown) return fresh(); // 자정이 지남: 보이는 주문과 다른 것을 내지 않게
           const res = O.deliver(i, g.world.day, g.quests.level, this.farmLevel, (k, n) => eco.take(k, n));
           if (!res) return;
+          res.reward = o.reward;
           eco.earn(res.reward + res.allBonus);
           g.ui.flyToCoin?.(res.reward + res.allBonus, b.getBoundingClientRect());
           this.addXp(res.xp);

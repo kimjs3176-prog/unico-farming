@@ -101,6 +101,11 @@ export class Processor {
 const nameOf = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
 const priceOf = (k) => (CROPS[k] || PRODUCTS[k])?.basePrice ?? ITEMS[k]?.price ?? 0;
 export const ORDER_ALL_BONUS = 150;
+const HONEY_ORDER_MAX = 3; // 비 오는 날에도 벌통 셋이 하루에 채우는 양
+/** 주문·부탁은 그날 장터 시세보다 이만큼 더 (수요 급증 날에 파는 게 이득이면 주문이 손해라) */
+export const ORDER_MARKET_MULT = 1.1;
+/** 실제로 줄 보상: 정해진 보상과 오늘 시세(하나 값) 중 큰 쪽, 10 단위 올림 */
+export const fairPay = (reward, n, unit = 0) => Math.max(reward, Math.ceil((unit * n * ORDER_MARKET_MULT) / 10) * 10);
 
 /**
  * 오늘의 주문 3건 (날짜·레벨로 정해짐 → 다시 열어도 같은 주문)
@@ -113,7 +118,7 @@ export function dailyOrders(day, playerLevel = 1, farmLevel = 1) {
   const goods = Object.keys(RECIPES).filter((k) => RECIPES[k].level <= farmLevel && Object.keys(RECIPES[k].input).every((c) => !CROPS[c] || CROPS[c].unlockLevel <= playerLevel));
   const kinds = [
     () => { const k = crops[Math.floor(rnd() * crops.length)]; return { item: k, n: 4 + Math.floor(rnd() * 5) }; },
-    () => { const k = ['egg', 'milk', 'egg', 'honey'][Math.floor(rnd() * 4)]; return { item: k, n: 2 + Math.floor(rnd() * 3) }; },
+    () => { const k = ['egg', 'milk', 'egg', 'honey'][Math.floor(rnd() * 4)]; return { item: k, n: Math.min(k === 'honey' ? HONEY_ORDER_MAX : 9, 2 + Math.floor(rnd() * 3)) }; },
     () => (goods.length ? { item: goods[Math.floor(rnd() * goods.length)], n: 1 + Math.floor(rnd() * 2) } : { item: crops[0], n: 6 }),
   ];
   const shops = ['🏫 학교 급식실', '🍽️ 마을 식당', '🏪 로컬푸드 직매장', '🏥 요양원', '🎪 주말 장터', '☕ 농장 카페'];

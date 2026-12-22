@@ -693,7 +693,7 @@ export class NPCs {
       if (c === 'req') {
         if (have < req.n) { line = `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`; continue; }
         if (g.economy.take(req.item, req.n)) {
-          const rr = g.villagers.fulfill(id);
+          const rr = g.villagers.fulfill(id, (k) => g.economy.sellPrice(k));
           g.onEvent('vreq'); // 부탁 들어주기 경험치
           g.economy.earn(rr.reward);
           const ep = e.u.group.position;
