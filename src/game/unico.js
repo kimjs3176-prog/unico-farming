@@ -1,4 +1,5 @@
 import { fetchModel } from './fetch_gz.js';
+import { ACTION_BEATS, beatsPassed, beatWave } from './action_beats.js';
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1074,11 +1075,13 @@ export function legAngle(u, beta, A) {
   return A - 2 * A * (1 - (1 - w) * (1 - w));
 }
 
+const sstep = THREE.MathUtils.smoothstep;
+
 /** 행복 ^^ 눈이 되는 동작, 입을 벌리는 동작, 강아지가 반가워 꼬리를 세게 흔드는 동작 */
-const HAPPY = new Set(['cheer', 'heart', 'rub', 'groom', 'backpat', 'wag', 'glad', 'fistpump']);
+const HAPPY = new Set(['cheer', 'heart', 'pet', 'rub', 'groom', 'backpat', 'wag', 'glad', 'fistpump']);
 const OPEN_MOUTH = new Set(['cheer', 'heart', 'wag', 'glad']);
 // 유니콘(주인공·KOAT 담당·접속자): ^^ 눈이 되는 동작, 입을 벌리는 동작
-const HERO_HAPPY = new Set(['cheer', 'heart', 'wave', 'lift', 'glad', 'fistpump']);
+const HERO_HAPPY = new Set(['cheer', 'heart', 'pet', 'wave', 'lift', 'glad', 'fistpump']);
 const HERO_OPEN = new Set(['cheer', 'heart', 'wave', 'lift', 'megaphone', 'glad', 'fistpump']);
 const WAG_GLAD = new Set(['talk', 'heart', 'cheer', 'wave']);
 
@@ -1380,6 +1383,8 @@ export class Unico {
     this.swimming = false; // 물속 (수영 자세, 몸이 물에 잠김)
     this.sink = 0;
     this.reelTension = 0; // 감기 자세: 팽팽할수록 뒤로 버팀
+    this._beat = null; // 동작이 닿는 순간마다 부를 것 (playAction 의 onBeat)
+    this._beatN = 0;
     this.onHit = null; // 호미 내리찍기·채 휘두르기 순간 (흙·물보라 효과)
 
     this.facing = 0;
@@ -1465,8 +1470,12 @@ export class Unico {
     this.bubbleUntil = this.t + seconds;
   }
 
-  /** 감정표현/행동 (seconds 동안, 0 이면 해제할 때까지). safety = 안전모 쓰고 탑승 자세 */
-  playAction(name, seconds = 1.5) {
+  /**
+   * 감정표현/행동 (seconds 동안, 0 이면 해제할 때까지). safety = 안전모 쓰고 탑승 자세
+   * onBeat(n): 동작이 닿는 순간마다 (action_beats.js 표, n = 0부터). 첫 박자 전에 동작이 끊겨도 0번은 꼭 한 번 부름
+   */
+  playAction(name, seconds = 1.5, onBeat = null) {
+    this._endBeats();
     if (name === 'safety') {
       this.riding = true;
       this._savedHat = this.outfit.hat ?? null;
@@ -1476,6 +1485,7 @@ export class Unico {
     }
     this.action = name;
     this.actionT = 0;
+    this._beat = onBeat; this._beatN = 0;
     this._hitCyc = undefined;
     this.actionUntil = seconds > 0 ? this.t + seconds : Infinity;
     if (name === 'talk' && seconds > 0) this.speak(seconds); // 대화창 말하기 (입 움직임)
@@ -1492,7 +1502,25 @@ export class Unico {
     }
   }
 
+  /** 박자 끝내기: 아직 한 번도 못 불렀으면 첫 박자만 지금 (효과·소리가 통째로 사라지지 않게) */
+  _endBeats() {
+    const cb = this._beat;
+    this._beat = null;
+    if (cb && !this._beatN) { this._beatN = 1; cb(0); }
+  }
+
+  /** 손에 든 도구 끝(물뿌리개 꼭지) 또는 오른손의 월드 위치. 네 발이면 가슴 앞 */
+  handPoint(out) {
+    const arm = this.arms[1];
+    if (!arm) return out.set(this.position.x + Math.sin(this.yaw) * 0.4, this.position.y + 0.6, this.position.z + Math.cos(this.yaw) * 0.4);
+    const can = this._propShown === 'can' ? this.props.can : null;
+    arm.updateWorldMatrix(true, false);
+    if (can) { can.updateMatrix(); return out.set(0, -0.38, 0.19).applyMatrix4(can.matrix).applyMatrix4(arm.matrixWorld); }
+    return out.fromArray(this.species ? HAND_R : HAND_R_HERO).applyMatrix4(arm.matrixWorld);
+  }
+
   clearAction() {
+    this._endBeats();
     if (this.riding) { this.riding = false; this.setOutfit({ hat: this._savedHat ?? null }); }
     this.action = null;
   }
@@ -1969,7 +1997,7 @@ export class Unico {
     const prev = (this._prevPose ||= bones.map(() => [0, 0, 0, 1]));
     for (let i = 0; i < bones.length; i++) { const b = bones[i], q = prev[i]; q[0] = b.rotation.x; q[1] = b.rotation.y; q[2] = b.rotation.z; q[3] = b.scale.y; }
     const prevBodyY = this.bodyG.position.y;
-    if (this.action && this.t > this.actionUntil) this.action = null;
+    if (this.action && this.t > this.actionUntil) { this.action = null; this._endBeats(); }
     if (this.bubble && this.t > this.bubbleUntil) { this.group.remove(this.bubble); this.bubble.userData.dispose(); this.bubble = null; }
     if (this.emote) {
       this.emote.position.y = this.emoteY + Math.min(0.4, (this.t - (this.emoteUntil - 2)) * 0.3);
@@ -2247,10 +2275,28 @@ export class Unico {
           headRoll = 0.3; headYaw = 0.25; headPitch = -0.15;
           if (bp) AR.rotation.set(-1.9, 0, -0.5);
           break;
-        case 'water': case 'tablet': case 'lab': // 두 손을 앞으로 (물뿌리개·태블릿)
+        case 'water': { // 물뿌리개: 들어 올림 → 앞으로 기울여 좌우로 골고루 → 끝나기 전에 다시 세움
+          const up = sstep(a, 0, 0.2), tip = sstep(a, 0.16, ACTION_BEATS.water.first) * sstep(this.actionUntil - this.t, 0.02, 0.24);
+          const sway = Math.sin((a - ACTION_BEATS.water.first) * 5.5) * tip;
+          bodyPitch = 0.04 + 0.13 * tip; bodyRoll = sway * 0.04; headPitch = 0.15 + 0.3 * tip; headYaw = -sway * 0.12;
+          if (bp) {
+            const ax = -1.45 * up + 0.6 * tip;
+            AR.rotation.set(ax, 0, -0.2 + sway * 0.16); AL.rotation.set(ax, 0, 0.26 + sway * 0.16);
+            legs[0].rotation.x = 0.16; legs[1].rotation.x = -0.14;
+          }
+          break;
+        }
+        case 'tablet': case 'lab': // 두 손을 앞으로 (태블릿)
           headPitch = 0.45 + Math.sin(a * 8) * 0.08;
           if (bp) { AL.rotation.set(-1.0, 0, 0.25); AR.rotation.set(-1.0 + Math.sin(a * 8) * 0.1, 0, -0.25); }
           break;
+        case 'pet': { // 쓰다듬기: 몸을 숙여 오른손을 내밀고 천천히 쓱쓱
+          const reach = sstep(a, 0, 0.24), st = beatWave('pet', a);
+          bodyPitch = 0.26 * reach + st * 0.015; bodyY -= 0.045 * reach; headPitch = 0.16 * reach; headRoll = 0.13 * reach + st * 0.035;
+          if (bp) { AR.rotation.set((-1.05 + st * 0.2) * reach, 0, 0.1 - st * 0.12); AL.rotation.set(0.12 * reach, 0, -0.3 * reach); legs[0].rotation.x = 0.26 * reach; legs[1].rotation.x = -0.24 * reach; }
+          else headPitch = 0.35 * reach + st * 0.06;
+          break;
+        }
         case 'present': case 'megaphone': // 한 손을 들어 가리키기
           headPitch = -0.2 + Math.sin(a * 6) * 0.1; headYaw = Math.sin(a * 3) * 0.3;
           if (bp) AR.rotation.set(-1.5 + Math.sin(a * 6) * 0.15, 0, 0.2);
@@ -2266,11 +2312,13 @@ export class Unico {
           if (u >= 0.66 && this._hitCyc !== cyc) { this._hitCyc = cyc; this.onHit?.('hoe'); }
           break;
         }
-        case 'plant': { // 쪼그려 앉아 씨앗 넣고 토닥토닥
-          const pat = Math.max(0, Math.sin(a * 11)) * 0.18;
-          bodyY -= 0.12; bodyPitch = 0.42; headPitch = 0.42;
-          if (bp) { AR.rotation.set(-0.55 + pat, 0, -0.08); AL.rotation.set(-0.5 - pat * 0.5, 0, 0.08); legs[0].rotation.x = 0.4; legs[1].rotation.x = -0.4; }
-          else headPitch = 0.6 + pat;
+        case 'plant': { // 쪼그려 앉아 씨앗을 놓고(0.3초) 두 손으로 토닥토닥 (박자마다 손이 땅에 닿음)
+          const c = sstep(a, 0, 0.2), [drop, pat0, pat1] = ACTION_BEATS.plant.at, T = pat1 - pat0;
+          const give = sstep(a, drop - 0.14, drop) * (1 - sstep(a, drop + 0.02, drop + 0.14)); // 손을 앞으로 내밀어 씨앗을 놓음
+          const up = a > pat0 - T ? 0.5 - 0.5 * Math.cos(((a - pat0) / T) * Math.PI * 2) : 0; // 0 = 땅에 닿음
+          bodyY -= 0.12 * c + (a > pat0 - T ? (1 - up) * 0.012 : 0); bodyPitch = 0.42 * c + give * 0.06; headPitch = 0.42 * c - up * 0.05;
+          if (bp) { AR.rotation.set(-0.55 * c - give * 0.35 - up * 0.42, 0, -0.08); AL.rotation.set(-0.5 * c - up * 0.36, 0, 0.08); legs[0].rotation.x = 0.4 * c; legs[1].rotation.x = -0.4 * c; }
+          else headPitch = 0.6 * c - up * 0.14;
           break;
         }
         case 'pull': { // 수확: 허리 숙여 잡고 → 쑥 뽑아 들어 올리기
@@ -2293,26 +2341,28 @@ export class Unico {
           if (a >= 0.42 && this._hitCyc !== -4) { this._hitCyc = -4; this.onHit?.('pull'); }
           break;
         }
-        case 'push': { // 나무 흔들기: 두 손으로 줄기를 밀었다 당겼다
-          const sh = Math.sin(a * 15);
-          bodyPitch = 0.16 + sh * 0.09; headPitch = -0.08 + sh * 0.05; bodyRoll = sh * 0.04;
-          if (bp) { AR.rotation.set(-1.4 + sh * 0.18, 0, -0.12); AL.rotation.set(-1.4 + sh * 0.18, 0, 0.12); legs[0].rotation.x = 0.38; legs[1].rotation.x = -0.32; }
+        case 'push': { // 나무 흔들기: 뒤로 젖혔다가 두 손으로 줄기를 힘껏 밀기 (박자 순간에 가장 앞)
+          const sh = beatWave('push', a);
+          bodyPitch = 0.13 + sh * 0.13; headPitch = -0.1 + sh * 0.09; bodyY -= Math.max(0, sh) * 0.02;
+          if (bp) { const ax = -1.38 - sh * 0.16; AR.rotation.set(ax, 0, -0.12); AL.rotation.set(ax, 0, 0.12); legs[0].rotation.x = 0.36 + sh * 0.06; legs[1].rotation.x = -0.3 - sh * 0.06; }
           else { legs[0].rotation.x = legs[1].rotation.x = -0.9 + sh * 0.2; bodyPitch = -0.3; }
           break;
         }
         case 'net': { // 곤충채 휘두르기: 뒤에서 앞으로 크게 한 번
           const k = Math.min(1, a / 0.42), e = k < 0.45 ? k / 0.45 : 1;
           const sw = k < 0.45 ? 0 : (k - 0.45) / 0.55;
-          const ax = -2.5 * e + 2.2 * sw;
-          headYaw = 0.35 - sw * 0.6; bodyPitch = sw * 0.2; headPitch = sw * 0.25;
+          const scoop = sstep(a, 0.46, 0.66); // 휘두른 뒤 채를 들어 올려 안을 들여다봄
+          const ax = -2.5 * e + 2.2 * sw - 0.85 * scoop;
+          headYaw = 0.35 - sw * 0.6; bodyPitch = sw * 0.2 - scoop * 0.12; headPitch = sw * 0.25 - scoop * 0.05;
           if (bp) { AR.rotation.set(ax, 0, 0.5 - sw * 0.4); AL.rotation.set(-0.4, 0, -0.3); legs[0].rotation.x = 0.3 * sw; }
           if (k >= 0.8 && this._hitCyc !== -2) { this._hitCyc = -2; this.onHit?.('net'); }
           break;
         }
-        case 'scatter': { // 모이·사료 뿌리기: 왼손 그릇, 오른손으로 휙휙
-          const fl = Math.sin(a * 7);
-          headPitch = 0.3; bodyPitch = 0.08 + Math.max(0, fl) * 0.05;
-          if (bp) { AL.rotation.set(-1.05, 0, 0.35); AR.rotation.set(-0.7 - Math.max(0, fl) * 0.9, 0, 0.25 - fl * 0.2); }
+        case 'scatter': { // 모이·사료·퇴비 뿌리기: 왼손 그릇에서 한 줌 집어 → 앞으로 휙 (박자 순간에 손이 앞)
+          const SB = ACTION_BEATS.scatter, u = (((a - SB.first) / SB.every) % 1 + 1) % 1; // 0 = 뿌리는 순간
+          const fling = u < 0.5 ? 1 - sstep(u, 0.12, 0.5) : sstep(u, 0.78, 1);
+          headPitch = 0.2 + fling * 0.08; headYaw = -0.08 + fling * 0.12; bodyPitch = 0.05 + fling * 0.12; bodyRoll = -0.02 + fling * 0.04;
+          if (bp) { AL.rotation.set(-1.05, 0, 0.35); AR.rotation.set(-0.8 - fling * 0.75, 0, -0.38 + fling * 0.85); legs[0].rotation.x = 0.14; legs[1].rotation.x = -0.14; }
           break;
         }
         case 'cast': { // 낚싯대 던지기: 머리 뒤로 젖혔다가 앞으로 휙
@@ -2335,10 +2385,10 @@ export class Unico {
           if (bp) { AR.rotation.set(-0.85 - ten * 0.25 + Math.sin(a * 21) * 0.03 * ten, 0, 0.1); AL.rotation.set(-1.05 + Math.sin(cr) * 0.18, 0, -0.3 + Math.cos(cr) * 0.12); legs[0].rotation.x = 0.35; legs[1].rotation.x = -0.32; }
           break;
         }
-        case 'brush': { // 빗질: 앞으로 숙여 쓱쓱 (팔을 앞뒤로 길게)
-          const st = Math.sin(a * 9);
-          bodyPitch = 0.28 + st * 0.04; headPitch = 0.3; bodyY -= 0.03; headRoll = st * 0.04;
-          if (bp) { AR.rotation.set(-1.05 + st * 0.32, 0, 0.12 - st * 0.08); AL.rotation.set(-0.75, 0, -0.35); legs[0].rotation.x = 0.3; legs[1].rotation.x = -0.25; }
+        case 'brush': { // 빗질: 앞으로 숙여 쓱쓱 (소리·털 날림과 같은 박자, 몸도 함께 실림)
+          const st = beatWave('brush', a);
+          bodyPitch = 0.28 + st * 0.05; headPitch = 0.3; bodyY -= 0.03; bodyRoll = st * 0.025; headRoll = st * 0.04;
+          if (bp) { AR.rotation.set(-1.32 + st * 0.3, 0, 0.12 - st * 0.1); AL.rotation.set(-0.75, 0, -0.35); legs[0].rotation.x = 0.3; legs[1].rotation.x = -0.25; }
           else headPitch = 0.5 + st * 0.1;
           break;
         }
@@ -2406,6 +2456,10 @@ export class Unico {
           headPitch = -0.12; headRoll = Math.sin(a * 3) * 0.05;
           break;
         default: break;
+      }
+      if (this._beat) {
+        const cb = this._beat, n = beatsPassed(this.action, a, this.actionUntil - this.t);
+        while (this._beat === cb && this._beatN < n) cb(this._beatN++);
       }
     }
     // ---- 주민 동물 쉬는 팔: 너구리 'T-rex 앞발', 곰 할머니 왼팔 허리 뒤 ----

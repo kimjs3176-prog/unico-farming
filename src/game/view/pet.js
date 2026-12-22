@@ -332,9 +332,9 @@ export class Pet {
     this.idleT = 0;
     const p = this.e.m.position;
     this.e.m.rotation.y = Math.atan2(g.player.position.x - p.x, g.player.position.z - p.z);
-    g.audio.play('plant');
-    g.player.unico.playAction('heart', 1.2);
-    g.fx.pop(p.x, p.z, '💕');
+    const pp = g.player.position;
+    g.player.unico.facing = Math.atan2(p.x - pp.x, p.z - pp.z);
+    g.player.unico.playAction('pet', 1.3, (n) => { if (n === 0) { g.audio.play('plant'); g.fx.pop(p.x, p.z, '💕'); } g.juice?.pop?.(this.e.m, 0.07, 0.3); });
     g.onEvent?.('pet');
   }
 }

@@ -32,6 +32,8 @@ export function faceToward(facing, px, pz, cx, cz, turn = ITEM_GET.turn) {
 }
 const easeOutBack = (k) => { const c = 1.70158; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
 
+const TOSS_G = 9.8; // 던진 알갱이 중력
+
 /** 간단 이펙트: 떠오르는 이모지, 물방울 */
 export class FX {
   constructor(scene, quality = null) {
@@ -45,7 +47,7 @@ export class FX {
     this.group = new THREE.Group();
     this.group.name = 'fx';
     scene.add(this.group);
-    this.pool = { star: [], dust: [], drop: [] };
+    this.pool = { star: [], dust: [], drop: [], grain: [] };
     this.dropGeo = new THREE.SphereGeometry(0.06, 6, 5);
     this.dropMat = new THREE.MeshBasicMaterial({ color: 0x6fc3e8, transparent: true, opacity: 0.9 });
   }
@@ -117,9 +119,37 @@ export class FX {
     for (let i = 0; i < 14; i++) {
       const m = this._take('drop', make);
       if (!m) break;
+      m.scale.setScalar(1);
       m.position.set(x + (Math.random() - 0.5) * 1.6, 1.4 + Math.random() * 0.5, z + (Math.random() - 0.5) * 1.6);
       this.items.push({ obj: m, life: 0.6 + Math.random() * 0.4, vy: -2 - Math.random() * 2, kind: 'drop' });
     }
+  }
+
+  /**
+   * 손에서 땅으로 던지듯 떨어지는 알갱이 n개 (물뿌리개 물줄기·씨앗·모이·퇴비)
+   * from(월드 Vector3) → (x, y, z) 둘레 spread(m). color 없으면 물방울. 품질 상한은 다른 입자와 함께
+   */
+  toss(from, x, y, z, { n = 4, spread = 0.4, time = 0.32, color = null } = {}) {
+    const kind = color == null ? 'drop' : 'grain';
+    const make = () => new THREE.Mesh(this.dropGeo, this.dropMat);
+    for (let i = 0; i < n; i++) {
+      const m = this._take(kind, make);
+      if (!m) break;
+      if (color != null) { m.material = this._grainMat(color); m.scale.setScalar(0.62); } else m.scale.setScalar(0.75);
+      const T = time * (0.85 + Math.random() * 0.3);
+      m.position.copy(from);
+      this.items.push({
+        obj: m, life: T, kind, g: TOSS_G, vy: (y - from.y) / T + 0.5 * TOSS_G * T,
+        vx: (x + (Math.random() - 0.5) * 2 * spread - from.x) / T, vz: (z + (Math.random() - 0.5) * 2 * spread - from.z) / T,
+      });
+    }
+  }
+
+  /** 알갱이 재질: 색마다 하나를 함께 씀 */
+  _grainMat(color) {
+    const M = (this.grainMats ||= new Map());
+    if (!M.has(color)) M.set(color, new THREE.MeshLambertMaterial({ color }));
+    return M.get(color);
   }
 
   /** 발밑 흙먼지 (걷기 착지마다) */
@@ -380,6 +410,7 @@ export class FX {
       const it = this.items[i];
       it.life -= dt;
       it.obj.position.y += it.vy * dt;
+      if (it.g) { it.obj.position.x += it.vx * dt; it.obj.position.z += it.vz * dt; it.vy -= it.g * dt; }
       if (it.star) {
         const v = it.obj.userData.v;
         v.y -= 6 * dt;

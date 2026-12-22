@@ -378,3 +378,35 @@ test('강풍에 포기마다 같은 방향으로 휘어도 뿌리는 이랑 위�
     assert.ok(m.getWorldPosition(new THREE.Vector3()).distanceTo(before[i].pos) < 1e-6);
   });
 });
+
+test('심기·물주기: 새싹과 젖은 흙은 손동작이 닿을 때 나타나고, 신호가 없어도 0.6초 뒤에는 나타남', () => {
+  const LAND_WAIT = 0.6;
+  const { g } = fakeGame({ seeds: { carrot: 3 } });
+  let beat = null;
+  g.player.unico.playAction = (name, sec, cb) => { beat = cb; };
+  g.player.unico.handPoint = (v) => v;
+  g.fx.toss = () => {};
+  g.assets.clone = () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff })));
+  const F = new FarmView(g);
+  F.sim.till(0); F.sim.till(1);
+  const soil = (i) => { let r = null; F.tiles[i].plot.traverse((o) => { if (o.isMesh) r ??= o.material.color.r; }); return r; };
+  // 심기: 규칙은 바로, 모습은 흙을 덮는 박자(1번)에
+  F.interact(0, 'plant');
+  assert.equal(F.sim.plots[0].crop, 'carrot');
+  F.update(0.1, g.player.position);
+  assert.equal(F.tiles[0].crop.visible, false, '아직 씨앗이 손에');
+  beat(0); beat(1);
+  assert.equal(F.tiles[0].crop.visible, true);
+  // 물주기
+  const dry = soil(0);
+  F.interact(0, 'water');
+  assert.ok(F.sim.plots[0].water > 0);
+  assert.equal(soil(0), dry, '물이 닿기 전');
+  beat(0); beat(1); beat(2);
+  assert.ok(soil(0) < dry, '닿으면 젖음');
+  // 신호가 오지 않아도 한도 뒤에는 보임
+  F.interact(1, 'plant'); F.interact(1, 'water');
+  run(F, g, LAND_WAIT + 0.1);
+  assert.equal(F.tiles[1].crop.visible, true);
+  assert.ok(soil(1) < dry);
+});

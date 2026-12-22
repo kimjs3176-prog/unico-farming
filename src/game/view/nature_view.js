@@ -1,3 +1,4 @@
+import { ACTION_BEATS } from '../action_beats.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -32,6 +33,8 @@ const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quater
 /** '여름에 열려요' 의 계절 이름 */
 const seasonsText = (fruit) => (ITEMS[fruit]?.seasons || []).map((k) => SEASON[k]?.name).filter(Boolean).join('·');
 const BUG_COLOR = { bug_butterfly: 0xffffff, bug_swallowtail: 0xf6d64a, bug_dragonfly: 0xe0413a, bug_ladybug: 0xd93025, bug_beetle: 0x5a3a22, bug_firefly: 0xd8ff6a };
+
+const CATCH_WAIT = 0.6; // 채를 휘두르는 동안 곤충이 남아 있는 한도(초)
 
 /**
  * 자연 요소
@@ -197,6 +200,7 @@ export class NatureView {
       }
       for (const f of tr.fruits) {
         if (!f.falling) continue;
+        if (f.wait > 0) { f.wait -= dt; continue; }
         f.v -= 9.8 * dt;
         f.y += f.v * dt;
         if (f.y < f.floor) { f.y = f.home.y; f.falling = false; }
@@ -213,6 +217,7 @@ export class NatureView {
     const night = this.night;
     for (const b of this.bugs) {
       if (!b.g.visible) { b.respawn -= dt; if (b.respawn <= 0) this.spawnBug(b); continue; }
+      if (b.caught > 0) { b.caught -= dt; if (b.caught <= 0) b.g.visible = false; continue; }
       if ((b.kind === 'bug_firefly' || !!ITEMS[b.kind]?.night) !== night && Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
       b.phase += dt;
       const fly = b.kind !== 'bug_ladybug' && b.kind !== 'bug_beetle' && !ITEMS[b.kind]?.ground;
@@ -244,15 +249,15 @@ export class NatureView {
   shakeTree(tr) {
     const g = this.game;
     tr.shakenDay = g.world.day;
-    tr.shake = 0.8;
-    g.audio.play('rustle');
     g.player.unico.facing = Math.atan2(tr.x - g.player.position.x, tr.z - g.player.position.z);
-    g.player.unico.playAction('push', 0.9);
+    // 줄기를 미는 순간마다 나무가 휘청 (소리는 처음 한 번)
+    g.player.unico.playAction('push', 0.95, (n) => { tr.shake = 0.8; if (n === 0) g.audio.play('rustle'); });
     if (tr.stage && tr.stage !== 'ripe') return this._shakeBare(tr);
     tr.fruits.forEach((f, i) => {
       if (i > 2 || !f.on) return; // 3개만 떨어짐 (겨울 감나무 까치밥은 남김)
       f.falling = true;
       f.v = 0;
+      f.wait = ACTION_BEATS.push.first + i * 0.13; // 밀린 뒤 하나씩 톡톡
       f.y = f.home.y;
       f.floor = heightAt(f.home.x, f.home.z) + 0.1;
     });
@@ -288,16 +293,18 @@ export class NatureView {
 
   catchBug(b) {
     const g = this.game;
-    b.g.visible = false;
     b.respawn = 15 + Math.random() * 15;
+    b.caught = CATCH_WAIT; // 채가 닿을 때까지 그 자리에 (신호가 안 와도 이 뒤엔 사라짐)
+    const at = b.g.position;
     g.economy.addItem(b.kind, 1);
     const rec = g.collection.add(b.kind, { day: g.world.day });
     g.onEvent('bug', 1, b.kind);
-    g.audio.play('swish'); // 잠자리채 휙 + 잡은 뽁
-    setTimeout(() => g.audio.play('pop'), 160);
+    g.audio.play('swish'); // 잠자리채 휙, 잡은 뽁은 채가 닿는 순간
     g.player.unico.facing = Math.atan2(b.g.position.x - g.player.position.x, b.g.position.z - g.player.position.z);
-    g.player.unico.playAction('net', 0.7);
-    g.fx.pop(b.g.position.x, b.g.position.z, ITEMS[b.kind].emoji, { to: 'bag' });
+    g.player.unico.playAction('net', 0.8, () => {
+      b.caught = 0; b.g.visible = false;
+      g.audio.play('pop'); g.fx.pop(at.x, at.z, ITEMS[b.kind].emoji, { to: 'bag' });
+    });
     g.ui.toast(`${ITEMS[b.kind].emoji} ${ITEMS[b.kind].name}${josa(ITEMS[b.kind].name, '을/를')} 잡았다!${rec.isNew ? ' 📖 도감 등록!' : ''}`);
     g.afterCollect?.();
   }
