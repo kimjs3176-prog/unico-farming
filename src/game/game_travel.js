@@ -28,7 +28,7 @@ export const GameTravel = {
   /** 지금 이동할 수 없는 까닭 (알림 문장과 모양), 이동할 수 있으면 null */
   travelBlock() {
     if (this.busy?.()) return [BUSY_TRAVEL, BUSY_TOAST];
-    if (this.ride?.driving || this.smartfarm?.active || this.nature?.fishing || this.rice?.threshing || this.lake?.diving || this.farm?.job) return [NO_TRAVEL];
+    if (this.ride?.driving || this.herding?.active || this.smartfarm?.active || this.nature?.fishing || this.rice?.threshing || this.lake?.diving || this.farm?.job) return [NO_TRAVEL];
     return null;
   },
 

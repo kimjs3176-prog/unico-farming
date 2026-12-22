@@ -1,7 +1,7 @@
 // Game 믹스인: 게임 이벤트 → 퀘스트 진행·보상·경험치, 계절 도전, 마을 별점·편지, 도감 완성 보상
 // main.js 에서 Object.assign(Game.prototype, …) 으로 붙임 (축약 메서드라 this 는 Game)
 import { CATEGORY_NAMES, ITEMS } from './sim/items.js';
-import { BOOK_CATS_3D } from './sim/collection.js';
+import { BOOK_CATS, BOOK_CATS_3D } from './sim/collection.js';
 import { checkTitles, TITLES } from './sim/titles.js';
 import { FARM_LEVELS } from './sim/farm.js';
 import { VILLAGERS } from './sim/villagers.js';
@@ -52,6 +52,17 @@ export const GameProgress = {
    * 도감 등록 후: 진행 퀘스트, 이정표 선물, 카테고리 완성 보상, 칭호
    * 한 번에 받은 것은 보상 카드 하나로 모음 (다른 창이 열려 있으면 알림 하나 + 창을 닫은 뒤 카드)
    */
+  /**
+   * 상자·반려견·정자에서 받은 물건: 물고기·곤충·과일이면 도감에도 (따거나 잡았을 때처럼)
+   * @returns 처음 얻은 것이면 true
+   */
+  discover(id) {
+    if (!BOOK_CATS.includes(ITEMS[id]?.cat)) return false;
+    const isNew = !!this.collection?.add?.(id, { day: this.world?.day ?? 1 })?.isNew;
+    if (isNew) this.afterCollect();
+    return isNew;
+  },
+
   afterCollect() {
     const C = this.collection;
     const quests = [];

@@ -406,6 +406,9 @@ export class RanchView {
     for (const r of S.tick(threat ? 0 : dt, day)) g.ui.toast(`${ANIMALS[r.type].emoji} ${r.name}의 ${PRODUCTS[r.product].name}${josa(PRODUCTS[r.product].name, '이/가')} 준비됐어요!`, { type: 'info', key: 'ranch-ready' });
     for (const a of S.lastGrown) { g.ui.toast(`🎉 ${BABY[a.type]} ${a.name}${josa(a.name, '이/가')} 다 자랐어요!`); g.audio.play('win', 0.8); }
     if (S.lastAutoFed.length && !this._autoTip) { this._autoTip = true; g.ui.toast('🌾 여물통 자동 급이: 배고픈 동물이 알아서 사료를 먹었어요'); }
+    if (this._heartSync) { this._heartSync = false; g.onEvent('animalheart', Math.max(0, ...S.animals.map((a) => S.hearts(a)))); } // 불러온 뒤 한 번: 그동안 못 센 하트
+    if (S.lastAutoFed.length) g.onEvent('feed', S.lastAutoFed.length); // 여물통으로 먹인 것도 '사료 주기'
+    for (const a of S.lastHeartUp) this._heartUp(a, S.hearts(a));
     // 목장 가공소 숙성
     for (const i of this.work.tick(dt)) { const id = this.work.slots[i]?.id; if (id) g.ui.toast(`🧀 ${ITEMS[id].name}${josa(ITEMS[id].name, '이/가')} 다 됐어요! 목장 가공소에서 꺼내세요`); }
     this.wheels.forEach((m, k) => { m.visible = k < 1 + this.work.slots.filter(Boolean).length; });
@@ -480,12 +483,17 @@ export class RanchView {
 
   _careFx(e, r, what) {
     const g = this.game;
-    if (r.heartUp) {
-      g.audio.play('win', 0.8);
-      g.ui.toast(`💖 ${e.a.name}${josa(e.a.name, '와/과')} 더 친해졌어요! 하트 ${r.hearts}개${r.hearts === 3 ? ' · 이제 생산물이 2개씩!' : r.hearts === 4 ? ' · 가끔 특별한 생산물을 줘요!' : ''}`);
-      g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
-    } else g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
+    if (r.heartUp) this._heartUp(e.a, r.hearts);
+    else g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
     g.onEvent('animalcare');
+  }
+
+  /** 하트가 오름 (쓰다듬기·빗질·사료·여물통 모두): 알림과 단짝 목표 */
+  _heartUp(a, hearts) {
+    const g = this.game;
+    g.audio.play('win', 0.8);
+    g.ui.toast(`💖 ${a.name}${josa(a.name, '와/과')} 더 친해졌어요! 하트 ${hearts}개${hearts === 3 ? ' · 이제 생산물이 2개씩!' : hearts === 4 ? ' · 가끔 특별한 생산물을 줘요!' : ''}`);
+    g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
   }
 
   /** 빗질: 빗을 들고 쓱쓱 */
@@ -548,6 +556,17 @@ export class RanchView {
   openBarn() {
     const g = this.game, eco = g.economy, S = this.sim;
     const p = g.ui.openPanel('🐄 우리 목장');
+    let live = []; // 1초마다 남은 시간을 고칠 줄
+    // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로
+    const look = (a) => {
+      const baby = S.isBaby(a), act = S.actionFor(a, g.world.day);
+      const brush = act.type === 'brush';
+      const [ord, cls, st] = baby ? [3, 'grow', `🍼 ${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람`]
+        : a.product ? [1, 'need', `${PRODUCTS[a.product].emoji} 수확 가능`]
+        : a.fedTimer > 0 ? [brush ? 2 : 4, 'ok', `⏳ 생산 중 ${Math.ceil(a.fedTimer)}초`]
+        : [0, 'need', '🌾 배고파요'];
+      return { a, ord, cls, st, brush };
+    };
     const render = () => {
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
@@ -556,16 +575,9 @@ export class RanchView {
       body.append(h('p', 'map-tip', '매일 사료·빗질·쓰다듬기로 돌봐 주면 하트가 올라요. ♥3: 생산물 2개 · ♥4~5: 가끔 황금 달걀·특급 우유·고급 양털'));
       const rows = h('div', 'rows barn-rows');
       // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로, 상태는 그림+글 칩으로 (색만으로 알리지 않음)
-      const info = S.animals.map((a) => {
-        const baby = S.isBaby(a), act = S.actionFor(a, g.world.day);
-        const brush = act.type === 'brush';
-        const [ord, cls, st] = baby ? [3, 'grow', `🍼 ${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람`]
-          : a.product ? [1, 'need', `${PRODUCTS[a.product].emoji} 수확 가능`]
-          : a.fedTimer > 0 ? [brush ? 2 : 4, 'ok', `⏳ 생산 중 ${Math.ceil(a.fedTimer)}초`]
-          : [0, 'need', '🌾 배고파요'];
-        return { a, ord, cls, st, brush };
-      }).sort((x, y) => x.ord - y.ord);
-      for (const { a, cls, st, brush } of info) {
+      const info = S.animals.map(look).sort((x, y) => x.ord - y.ord);
+      live = info.map((x) => ({ ...x }));
+      for (const [k, { a, cls, st, brush }] of info.entries()) {
         const H = S.hearts(a);
         const r = h('div', 'row barn-row', `<span class="ani" aria-hidden="true">${ANIMALS[a.type].emoji}</span>`);
         const nm = h('span', 'nm');
@@ -579,7 +591,7 @@ export class RanchView {
         const hearts = h('span', 'hearts', `${'♥'.repeat(H)}${'♡'.repeat(5 - H)}`);
         hearts.setAttribute('role', 'img'); hearts.setAttribute('aria-label', `하트 ${H}/5`);
         line.append(hearts);
-        line.append(h('span', `st-chip ${cls}`, st));
+        line.append(live[k].el = h('span', `st-chip ${cls}`, st));
         if (brush) line.append(h('span', 'st-chip need', '🪮 빗질 가능'));
         nm.append(lab, line);
         r.append(nm);
@@ -624,16 +636,25 @@ export class RanchView {
       p.append(body);
     };
     render();
+    // 창을 켜 둔 동안 1초마다: 남은 시간만 고치고, 상태가 바뀌면 다시 그림 (이름을 고치는 중이면 미룸)
+    const timer = setInterval(() => {
+      if (g.ui.panel !== p) return clearInterval(timer);
+      const typing = p.contains(document.activeElement) && document.activeElement.classList.contains('name-input');
+      const now = live.map((x) => look(x.a));
+      if (!typing && now.some((n, i) => n.ord !== live[i].ord || n.brush !== live[i].brush)) return render();
+      now.forEach((n, i) => { if (n.st !== live[i].st) { live[i].st = n.st; live[i].el.textContent = n.st; } });
+    }, 1000);
   }
 
   toJSON() { return { ...this.sim.toJSON(), work: this.work.toJSON() }; }
-  load(d) { if (!d) return; this.sim.load(d); this.work.load(d.work); this.sync(); this._lv = this.sim.level; }
+  load(d) { if (!d) return; this.sim.load(d); this.work.load(d.work); this.sync(); this._lv = this.sim.level; this._heartSync = true; }
 
   feed(e) {
     const g = this.game;
     if (!g.economy.useFeed()) return g.ui.toast('사료가 없어요. 장터에서 구매하세요 🛒', { sfx: 'deny' });
-    this.sim.feed(e.a, g.world.day);
+    const fed = this.sim.feed(e.a, g.world.day);
     g.onEvent('feed');
+    if (fed?.heartUp) this._heartUp(e.a, fed.hearts);
     this._call(e, 0.8, 0.6); // 모이 소리 뒤에 반가운 울음
     g.player.unico.facing = Math.atan2(e.m.position.x - g.player.position.x, e.m.position.z - g.player.position.z);
     g.player.unico.playAction('scatter', 1.2, (n) => {

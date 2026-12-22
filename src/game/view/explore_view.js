@@ -124,7 +124,7 @@ export class ExploreView {
       text = `${CROPS[k].emoji} ${CROPS[k].name} 씨앗 3개`; icon = CROPS[k].emoji;
     } else {
       const k = ['fruit_apple', 'fruit_peach', 'fruit_pear', 'fruit_persimmon'][Math.floor(Math.random() * 4)];
-      eco.addItem(k, 2);
+      eco.addItem(k, 2); g.discover?.(k);
       text = `${ITEMS[k].emoji} ${ITEMS[k].name} 2개`; icon = ITEMS[k].emoji;
     }
     // 보물 상자는 중간 보상 (주먹 불끈 + 종소리). 코인은 지갑으로, 물건은 가방으로 — 상자에서 나온 실제 것이 날아감

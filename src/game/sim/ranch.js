@@ -79,8 +79,7 @@ export class RanchSim {
     a.fedTimer = PRODUCTS[this.productOf(a.type)].time;
     a.happiness = Math.min(1, a.happiness + 0.2);
     a.lastFed = day;
-    this._gain(a, 2);
-    return true;
+    return { heartUp: this._gain(a, 2), hearts: this.hearts(a) };
   }
 
   /** 쓰다듬기: 하루 한 번 애정 +6 (아기는 +8, 빨리 자람) */
@@ -130,6 +129,7 @@ export class RanchSim {
   tick(dt, day = 0) {
     const ready = [];
     this.lastAutoFed = [];
+    this.lastHeartUp = []; // 여물통에서 먹다가 하트가 오른 동물
     this.lastGrown = [];
     for (const a of this.animals) {
       if (this.isBaby(a)) {
@@ -138,7 +138,7 @@ export class RanchSim {
         continue;
       }
       // 자동 급이기: 배고픈 어른 동물은 여물통 사료를 먹음
-      if (!a.product && a.fedTimer <= 0 && this.trough > 0) { this.trough--; this.feed(a, day); this.lastAutoFed.push(a); }
+      if (!a.product && a.fedTimer <= 0 && this.trough > 0) { this.trough--; if (this.feed(a, day).heartUp) this.lastHeartUp.push(a); this.lastAutoFed.push(a); }
       if (a.fedTimer > 0) {
         a.fedTimer -= dt * (1 + this.hearts(a) * 0.08); // 행복할수록 빨리
         if (a.fedTimer <= 0) { a.fedTimer = 0; a.product = this.productOf(a.type); ready.push(a); }

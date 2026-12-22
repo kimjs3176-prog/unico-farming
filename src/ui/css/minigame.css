@@ -52,6 +52,8 @@
 /* 양 몰이 진행 표시 */
 .herd-hud { position: absolute; left: 50%; top: calc(var(--hud-b, 52px) + 12px); transform: translateX(-50%); background: var(--panel); border: 3px solid var(--panel-edge); border-radius: 18px; padding: 8px 18px; font-family: 'Unico Coin', Jua, sans-serif; font-size: 19px; color: var(--brown); box-shadow: var(--shadow); }
 .herd-hud.hidden { display: none; }
+.herd-hud .herd-quit { pointer-events: auto; min-width: 44px; min-height: 44px; margin: -8px -14px -8px 8px; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: 16px; cursor: pointer; }
+@media (max-width: 1100px) { .herd-hud .pips { display: none; } } /* 왼쪽 목표 칩과 겹치지 않게 */
 .herd-hud b { color: var(--teal-t, #17736b); }
 .herd-hud b.warn { color: #e8495a; }
 

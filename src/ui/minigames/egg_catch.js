@@ -27,11 +27,11 @@ export function playEggCatch(game, skin = null) {
     const snd = (f, d = 0.12) => game.audio.play('catch', 1, { freq: f, dur: d });
 
     const pos = (e) => { const r = cv.getBoundingClientRect(); return ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * (W / r.width); };
-    const move = (e) => { if (st.over) return; st.started = true; st.target = pos(e); };
+    const move = (e) => { if (!st.over) st.target = pos(e); }; // 마우스를 움직이기만 해서는 시작하지 않음 (규칙을 읽을 수 있게)
     cv.addEventListener('pointermove', move);
-    cv.addEventListener('pointerdown', (e) => { move(e); if (st.over) finish(); });
+    cv.addEventListener('pointerdown', (e) => { move(e); if (st.over) finish(); else st.started = true; });
     cv.addEventListener('touchmove', (e) => { e.preventDefault(); move(e); }, { passive: false });
-    const kd = (e) => { if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { st.keys.add(e.code); st.started = true; st.target = null; e.preventDefault(); } if (e.code === 'Escape') finish(); if (st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) finish(); };
+    const kd = (e) => { if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) { st.keys.add(e.code); st.started = true; st.target = null; e.preventDefault(); } if (e.code === 'Escape') finish(); if (!st.started && !st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) { if (!e.repeat) st.started = true; e.preventDefault(); return; } if (st.over && ['Space', 'Enter', 'KeyE'].includes(e.code)) finish(); };
     const ku = (e) => st.keys.delete(e.code);
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
     wrap.querySelector('.mg-close').onclick = () => finish();
@@ -234,14 +234,14 @@ export function playEggCatch(game, skin = null) {
       c.fillStyle = '#6b4a2e'; c.textAlign = 'right'; c.fillText(`${Math.ceil(left)}초`, W - 24, 43);
       const move = T ? '화면을 손가락으로 끌어 바구니 옮기기' : '마우스·터치로 끌거나 ← → 키';
       if (!st.started) {
-        if (S) panel(`${S.icon} ${S.title}`, [`떨어지는 ${S.goodName}${josa(S.goodName, '을/를')} 바구니로 받으세요!`, move, `${S.gold} ${S.goldName} +5 · ${S.bad} ${S.badName}${josa(S.badName, '은/는')} 피하기`, '10연속 ×2, 20연속 ×3 · 별만큼 축제 엽전', '움직이면 시작!'], `최고 기록 ${best}점`);
-        else panel('🥚 달걀 받기', ['암탉이 낳는 달걀을 바구니로 받으세요!', move, '🟡 황금 달걀 +5 · 🟢 썩은 달걀은 피하기', '10연속 ×2, 20연속 ×3', '움직이면 시작!'], `최고 기록 ${best}점`);
+        if (S) panel(`${S.icon} ${S.title}`, [`떨어지는 ${S.goodName}${josa(S.goodName, '을/를')} 바구니로 받으세요!`, move, `${S.gold} ${S.goldName} +5 · ${S.bad} ${S.badName}${josa(S.badName, '은/는')} 피하기`, '10연속 ×2, 20연속 ×3 · 별만큼 축제 엽전', T ? '화면을 누르면 시작!' : '클릭하거나 ← → · Space 로 시작!'], `최고 기록 ${best}점`);
+        else panel('🥚 달걀 받기', ['암탉이 낳는 달걀을 바구니로 받으세요!', move, '🟡 황금 달걀 +5 · 🟢 썩은 달걀은 피하기', '10연속 ×2, 20연속 ×3', T ? '화면을 누르면 시작!' : '클릭하거나 ← → · Space 로 시작!'], `최고 기록 ${best}점`);
       }
       if (st.over) panel('🎉 끝!', [`점수 ${st.score}점 (최대 ${st.maxCombo} 연속)`, S ? '별 개수만큼 축제 엽전을 받아요' : `보상: 달걀 ${Math.floor(st.score / 5)}개 + ${st.score * 2}🪙`, st.score > best ? '🏆 새 최고 기록!' : `최고 기록 ${best}점`], T ? '화면을 눌러 마치기' : '클릭하거나 E 로 마치기');
     }
     function panel(title, lines, foot) {
       c.fillStyle = 'rgba(35,25,22,0.45)'; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(W / 2 - 230, 90, 460, 70 + lines.length * 32, 24); c.fill();
+      c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(W / 2 - 230, 90, 460, 106 + lines.length * 30, 24); c.fill();
       c.textAlign = 'center'; c.fillStyle = '#299d93'; c.font = "30px 'Unico Coin', Jua, sans-serif"; c.fillText(title, W / 2, 135);
       c.fillStyle = '#6b4a2e'; c.font = "19px 'Unico Coin', Jua, sans-serif"; lines.forEach((l, i) => c.fillText(l, W / 2, 172 + i * 30));
       c.fillStyle = '#a07e5c'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.fillText(foot, W / 2, 172 + lines.length * 30 + 4);

@@ -34,6 +34,6 @@ export class Herding {
 function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 
 /** 놀이 메서드는 시작할 때 받음 (herding_game.js) — 첫 화면 내려받기에서 뺌 */
-export const HERD_NAMES = ['begin', 'start', '_run', 'finish', 'cleanup'];
+export const HERD_NAMES = ['begin', 'start', '_run', 'finish', 'quit', 'cleanup'];
 export const prefetchHerding = lazyMethods(Herding.prototype, () => import('./herding_game.js').then((m) => m.HerdingGame), HERD_NAMES,
   function () { this.game?.ui?.toast?.('⚠️ 미니게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); });

@@ -203,7 +203,7 @@ export class Pet {
     else if (f.type === 'seed') {
       const ks = Object.keys(CROPS).filter((k) => CROPS[k].unlockLevel <= g.quests.level), k = ks[Math.floor(Math.random() * ks.length)];
       eco.addSeeds(k, 2); text = `${CROPS[k].emoji} ${CROPS[k].name} 씨앗 2개`; icon = CROPS[k].emoji;
-    } else { eco.addItem('fruit_apple', 1); eco.addItem('pet_treat', 1); text = `${ITEMS.fruit_apple.emoji} 사과와 🦴 간식`; icon = '🦴'; }
+    } else { eco.addItem('fruit_apple', 1); g.discover?.('fruit_apple'); eco.addItem('pet_treat', 1); text = `${ITEMS.fruit_apple.emoji} 사과와 🦴 간식`; icon = '🦴'; }
     const p = this.e.m.position;
     g.fx.pop(p.x, p.z, icon, to); // 받는 순간 가방(코인은 지갑)으로
     g.audio.play('coin');

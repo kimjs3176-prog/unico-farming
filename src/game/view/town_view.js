@@ -270,16 +270,30 @@ export class TownView {
 
   openRush(i) {
     const g = this.game, eco = g.economy, st = this.sim.sites[i], B = BUILDINGS[st.type];
-    const cost = this.sim.rushCost(i);
     const p = g.ui.openPanel(`🔨 ${B.name} 공사 중`);
-    p.append(Object.assign(document.createElement('p'), { innerHTML: `진행 <b>${Math.floor(this.sim.progress(i) * 100)}%</b> · 남은 시간 약 ${Math.ceil(st.left)}초<br>일꾼을 더 불러 바로 완성할 수 있어요.` }));
+    const tx = document.createElement('p');
+    p.append(tx);
+    const show = () => {
+      const cost = this.sim.rushCost(i);
+      tx.innerHTML = `진행 <b>${Math.floor(this.sim.progress(i) * 100)}%</b> · 남은 시간 약 ${Math.ceil(st.left)}초<br>일꾼을 더 불러 바로 완성할 수 있어요.`;
+      b.textContent = `⚡ 바로 완성 (${cost}🪙)`; b.disabled = eco.money < cost;
+    };
     const b = document.createElement('button');
-    b.className = 'gold'; b.textContent = `⚡ 바로 완성 (${cost}🪙)`;
-    b.disabled = eco.money < cost;
-    b.onclick = () => { if (eco.money < cost || !this.sim.rush(i)) return; eco.spend(cost); g.ui.closePanel(); this._finish(i); };
+    b.className = 'gold';
+    b.onclick = () => {
+      const cost = this.sim.rushCost(i); // 누른 때의 값
+      if (eco.money < cost || !this.sim.rush(i)) return;
+      eco.spend(cost); g.ui.closePanel(); this._finish(i);
+    };
     const c = document.createElement('button'); c.className = 'ghost'; c.textContent = '기다릴게요'; c.onclick = () => g.ui.closePanel();
     const row = document.createElement('div'); row.className = 'mg-btns'; row.append(c, b);
     p.append(row);
+    show();
+    // 공사는 창을 켜 둔 동안에도 이어짐 → 1초마다 값을 고치고, 완공되면 닫음
+    const timer = setInterval(() => {
+      if (g.ui.panel !== p) return clearInterval(timer);
+      if (st.state !== 'building') { clearInterval(timer); g.ui.closePanel(); } else show();
+    }, 1000);
   }
 
   /** 완성된 건물: 등급(★) 올리기 창 — 대부분 꾸밈이고 효과는 조금만 */
@@ -347,7 +361,7 @@ export class TownView {
   newDay() {
     const g = this.game, r = this.sim.newDay();
     if (r.coins) { g.economy.earn(r.coins); g.ui.toast(`🌬️ 풍차 방앗간 임대 수입 +${r.coins}🪙`); }
-    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.ui.toast(`⛩️ 쉼터 정자에 주민 선물: ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ×${n}`); }
+    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.discover?.(id); g.ui.toast(`⛩️ 쉼터 정자에 주민 선물: ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ×${n}`); }
   }
 
   toJSON() { return this.sim.toJSON(); }

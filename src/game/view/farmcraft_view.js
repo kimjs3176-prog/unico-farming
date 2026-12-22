@@ -184,10 +184,13 @@ export class FarmCraftView {
   openCompost() {
     const g = this.game, eco = g.economy, cm = this.compost;
     const p = g.ui.openPanel('🟫 퇴비통');
+    const line = () => `재료 ${cm.mats}/${COMPOST_MAX} · 재료 ${COMPOST_PER}개 = 퇴비 1개 (${cm.brewing ? `숙성 중 ${Math.floor(cm.progress * 100)}%` : '재료를 넣으면 숙성 시작'}) · 완성 ${cm.ready}개`;
+    let chip = null, ready = 0;
     const render = () => {
+      ready = cm.ready;
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
-      body.append(h('div', 'chip', `재료 ${cm.mats}/${COMPOST_MAX} · 재료 ${COMPOST_PER}개 = 퇴비 1개 (${cm.brewing ? `숙성 중 ${Math.floor(cm.progress * 100)}%` : '재료를 넣으면 숙성 시작'}) · 완성 ${cm.ready}개`));
+      body.append(chip = h('div', 'chip', line()));
       if (cm.ready) {
         const tk = h('button', 'gold', `🟫 퇴비 ${cm.ready}개 꺼내기`);
         tk.onclick = () => { const n = cm.take(); eco.addItem('compost', n); g.audio.play('harvest'); g.player.unico.playAction('pull', 0.7); g.ui.toast(`🟫 퇴비 ${n}개! 갈아 둔 밭이나 자라는 밭에 주면 빨리 자라고 품질이 좋아져요`); g.onEvent('compost', n); render(); };
@@ -215,6 +218,13 @@ export class FarmCraftView {
       p.append(body);
     };
     render();
+    // 창을 켜 둔 동안 1초마다 진행을 고치고, 다 되면 '꺼내기'가 나오게 다시 그림
+    const timer = setInterval(() => {
+      if (g.ui.panel !== p) return clearInterval(timer);
+      if (cm.ready !== ready) return render();
+      const t = line();
+      if (chip.textContent !== t) chip.textContent = t;
+    }, 1000);
   }
 
   // ------------------------------------------------------------ 장독대

@@ -141,7 +141,8 @@ export const ActionbarUI = {
       m.append(b);
     }
     const hat = h('button', '', `${ico('hat')}<small>모자</small>`);
-    hat.onclick = () => { const u = this.game.player.unico; u.setOutfit({ hat: u.outfit.hat === 'straw' ? null : 'straw' }); m.remove(); this.emoteMenu = null; };
+    hat.onclick = () => { const G = this.game; G.home.wear({ hat: G.outfitNow().hat === 'straw' ? null : 'straw' }); // 옷장과 같은 길: 저장되고 다른 사람에게도 보임
+      m.remove(); this.emoteMenu = null; };
     m.append(hat);
     this.root.append(m);
     this.emoteMenu = m;

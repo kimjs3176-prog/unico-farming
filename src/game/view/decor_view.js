@@ -75,6 +75,7 @@ export class DecorView {
     if (w.inWater(x, z, rr + 0.5)) return '물가에는 놓을 수 없어요';
     if (!outsideZones(x, z, rr, this.zones)) return '여기는 밭·목장·길목이라 비워 둬야 해요';
     if (w.isBlocked(x, z, rr)) return '다른 물건과 겹쳐요';
+    if (this.sim.nearest(x, z, 0.45) >= 0) return '다른 물건과 겹쳐요'; // 꽃밭·양동이는 장애물이 아니라 따로 봄
     if (r > 0 && w.isBare(x, z)) return '흙길 위에는 큰 물건을 놓을 수 없어요';
     return null;
   }
@@ -122,10 +123,12 @@ export class DecorView {
 
   stop(silent = false) {
     if (!this.mode) return;
+    const from = this.mode.from; // 옮기다 그만두면 있던 자리로
     if (this.mode.ghost) this.game.world.scene.remove(this.mode.ghost);
     this.mode = null;
     this.barEl?.remove(); this.barEl = null;
     this._highlight(-1);
+    if (from && this.sim.place(from.id, from.x, from.z, from.rot, { money: 0, level: 99 }) === 0) { this.build(); saveGame(this.game); if (!silent) return this.game.ui.toast('↩️ 있던 자리에 그대로 뒀어요'); }
     if (!silent) this.game.ui.toast('🪑 꾸미기를 마쳤어요');
   }
 
@@ -201,6 +204,7 @@ export class DecorView {
       if (why) { g.audio.play('deny', 0.4); return g.ui.toast(`🚫 ${why}`); }
       const cost = this.sim.place(m.id, s.x, s.z, m.rot, { money: g.economy.money, level: g.quests.level });
       if (cost < 0) return;
+      m.from = null; // 새 자리에 놓음
       if (cost > 0) { g.economy.spend(cost); }
       this.build();
       g.audio.play(cost > 0 ? BUY_SOUND : 'pop'); g.fx?.burst(s.x, 0.4, s.z, 0xfff1c4, 6);
@@ -218,7 +222,7 @@ export class DecorView {
     this.build();
     g.audio.play('pop', 0.6);
     saveGame(g);
-    if (kind === 'move') { this.start(p.id); this.mode.rot = p.rot; this.mode.moving = true; g.ui.toast(`${DECOR_BY_ID[p.id].icon} 새 자리로 가서 ${touchUI() ? 'E 버튼' : 'E'} (무료)`); }
+    if (kind === 'move') { this.start(p.id); this.mode.rot = p.rot; this.mode.moving = true; this.mode.from = p; g.ui.toast(`${DECOR_BY_ID[p.id].icon} 새 자리로 가서 ${touchUI() ? 'E 버튼' : 'E'} (무료)`); }
     else g.ui.toast(`🧺 ${DECOR_BY_ID[p.id].name}${josa(DECOR_BY_ID[p.id].name, '을/를')} 보관함에 넣었어요 · 다시 놓을 때는 무료`);
   }
 
@@ -260,7 +264,7 @@ export class DecorView {
     for (const [id, label] of DECOR_CATS_ALL) { const t = el('button', id === cat ? 'on' : '', label); t.onclick = () => this.open(id); tabs.append(t); }
     p.append(tabs);
     const grid = el('div', 'cos-grid decor-grid');
-    for (const d of DECOR_ALL.filter((x) => x.cat === cat && (!x.limited || sim.storedOf(x.id) > 0))) {
+    for (const d of DECOR_ALL.filter((x) => x.cat === cat && (!(x.limited || x.tokens) || sim.storedOf(x.id) > 0))) {
       const st = sim.storedOf(d.id), locked = st <= 0 && g.quests.level < d.lv;
       const b = el('button', `cos-slot${locked ? ' locked' : ''}`);
       b.append(el('span', 'ic', d.icon), el('b', '', d.name), el('small', '', st > 0 ? `🧺 보관함 ${st}개 · 무료` : locked ? `🔒 Lv.${d.lv}` : `${d.price}🪙`));
@@ -269,6 +273,7 @@ export class DecorView {
       grid.append(b);
     }
     p.append(grid);
+    if (cat === 'fest') p.append(el('p', 'mk-note', '🎪 계절 축제(마지막 날) 장터에서 엽전으로 바꾼 소품이 여기 모여요'));
     if (cat === 'special') p.append(el('p', 'mk-note', '✨ 색이 다른 한정 소품은 장터의 ‘✨ 오늘’ 탭에 날마다 바뀌어 나와요'));
     const row = el('div', 'decor-foot');
     const mv = el('button', 'ghost', '✋ 옮기기·치우기');
