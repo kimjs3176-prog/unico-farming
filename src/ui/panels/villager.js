@@ -61,8 +61,10 @@ export const VillagerPanel = {
       const ic = this.itemIcon ? this.itemIcon(k, { size: 24, baked }) : it.emoji;
       const b = h('button', '', `${ic} ${it.name}<span class="q">${liked ? '💕 ' : ''}우정 +${plus} · ${n}개</span>`);
       b.onclick = () => {
-        if (!eco.take(k, 1)) return;
+        if (eco.count(k) < 1) return;
         const r = g.villagers.gift(e.id, k, g.world.day, g.costume?.mult('friend') ?? 1);
+        if (!r.ok) { this.toast('🎁 오늘은 이미 선물했어요. 내일 또 주세요!'); this.closePanel(); return; } // 물건은 그대로
+        eco.take(k, 1);
         e.u.playAction(r.liked ? 'cheer' : 'heart', 1.8);
         e.u.happyUntil = e.u.t + 3; // 동작이 끝나도 잠깐 더 웃는 얼굴 (주민 동물)
         // 주민마다 다른 반응 (말투는 docs/CHARACTERS.md), 하트가 오르면 그 한마디

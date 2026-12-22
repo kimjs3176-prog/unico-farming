@@ -118,4 +118,5 @@
 .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .mk-chips button { min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: rgba(107,74,46,0.08); color: var(--brown); box-shadow: none; }
 .mk-chips button.on { background: var(--teal-t, #17736b); color: #fff; }
-@media (pointer: coarse) { .mk-chips button { min-height: 44px; } }
+/* 폰: 한 줄로 두고 옆으로 밀기 (글자를 크게 하면 세 줄이 되어 목록이 안 보이던 것) */
+@media (pointer: coarse) { .mk-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-right: -12px; padding-right: 24px; } .mk-chips button { min-height: 44px; flex: none; } }

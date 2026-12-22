@@ -174,6 +174,8 @@ export const MarketPanel = {
             bar.append(b);
           }
           body.append(bar);
+          const on = bar.querySelector('.on'); // 다시 그려도 고른 단추가 보이게 (폰은 옆으로 미는 한 줄)
+          if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 40;
         }
         const rows = h('div', 'rows');
         let shown = 0;

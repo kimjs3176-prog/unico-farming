@@ -67,3 +67,15 @@ test('노트북 높이 창에서 큰 지도는 지도 옆에 장소 단추를 �
   assert.equal(value({ w: 1366, h: 768, coarse: false }, '.map-panel', 'display'), 'grid');
   assert.notEqual(value(PHONE, '.map-panel', 'display'), 'grid');
 });
+
+test('폰의 팔기 종류 단추는 글자를 크게 해도 한 줄 (옆으로 밀기), PC 는 줄바꿈', () => {
+  assert.equal(value(PHONE, '.mk-chips', 'flex-wrap'), 'nowrap');
+  assert.equal(value(PHONE, '.mk-chips', 'overflow-x'), 'auto');
+  assert.equal(value(DESK, '.mk-chips', 'flex-wrap'), 'wrap');
+});
+
+test('선물이 받아들여지지 않으면(오늘 이미 줌) 물건이 줄지 않음: 받은 것을 확인한 뒤에만 꺼냄', () => {
+  const src = read('src/ui/panels/villager.js');
+  const ok = src.indexOf('if (!r.ok)'), take = src.indexOf('eco.take(k, 1);');
+  assert.ok(ok > 0 && take > ok);
+});
