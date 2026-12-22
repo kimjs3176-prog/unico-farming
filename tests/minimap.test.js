@@ -150,10 +150,11 @@ test('지도 터치로 고른 곳은 이동을 눌러야 가고, 닫거나 바�
   } finally { globalThis.document = prev; }
 });
 
-test('겨울이면 지도 바탕이 눈밭, 다른 계절은 초록', async () => {
-  const { MAP_GREEN, MAP_WINTER } = await import('../src/ui/minimap.js');
+test('지도 바탕: 겨울은 눈밭, 가을은 금빛, 봄·여름은 초록', async () => {
+  const { MAP_GREEN, MAP_AUTUMN, MAP_WINTER } = await import('../src/ui/minimap.js');
   const pal = (id) => Minimap.prototype._pal.call({ game: { season: { season: { id } } } });
   assert.equal(pal('winter'), MAP_WINTER);
-  for (const id of ['spring', 'summer', 'autumn']) assert.equal(pal(id), MAP_GREEN, id);
+  for (const id of ['spring', 'summer']) assert.equal(pal(id), MAP_GREEN, id);
+  assert.equal(pal('autumn'), MAP_AUTUMN);
   assert.deepEqual(Object.keys(MAP_WINTER), Object.keys(MAP_GREEN), '두 색판은 같은 항목');
 });

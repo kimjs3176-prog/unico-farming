@@ -144,6 +144,10 @@ export class SeasonView {
     // 땅 색·눈 덮임
     const gm = w.groundMat;
     if (gm) { gm.userData.baseColor ||= gm.color.clone(); gm.color.copy(gm.userData.baseColor).multiply(new THREE.Color(...L.ground)); }
+    if (w.groundTurf) { // 색을 밝기 1로 맞춰 둠 → 셰이더에서 땅 밝기를 곱하면 밝기는 그대로
+      const c = new THREE.Color(L.turf?.color ?? 0xffffff), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      w.groundTurf.value.set(c.r / lum, c.g / lum, c.b / lum, L.turf?.amt ?? 0);
+    }
     // 잔디 둑·테두리 (userData.seasonLawn 표시한 재질): 풀처럼 계절 색으로, 겨울엔 눈 색 쪽으로
     this.tintLawns(L);
     w.seasonSnow = L.snow;

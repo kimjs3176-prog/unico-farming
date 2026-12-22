@@ -320,6 +320,7 @@ export class World {
     detail.repeat.set(1, 1);
     this.groundTime = { value: 0 };
     this.groundSnow = { value: 0 }; // 눈 덮임 (update 에서 snowCover)
+    this.groundTurf = { value: new THREE.Vector4(1, 1, 1, 0) }; // 가을 잔디밭: 밝기 1로 맞춘 색 + 섞는 양 (season_view)
     this.groundWet = { value: 0 }; // 비에 젖음 (update 에서 SURF.wet)
     this.groundPud = { value: 0 }; // 흙길 물웅덩이 (보통·고사양만 1)
     this.groundNight = { value: 0 }; // 밤 정도 (채도 낮추고 달빛 푸르게)
@@ -328,17 +329,24 @@ export class World {
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.uTime = this.groundTime;
       sh.uniforms.uSnow = this.groundSnow;
+      sh.uniforms.uTurf = this.groundTurf;
       sh.uniforms.uWet = this.groundWet;
       sh.uniforms.uPud = this.groundPud;
       sh.uniforms.uNight = this.groundNight;
       sh.uniforms.uSkyC = this.groundSky;
-      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform float uWet; uniform float uPud; uniform float uNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
          vec3 d = texture2D(detailMap, vMapUv * 46.0).rgb;
          // 흙(길·밭·모래·광장: 칠한 색의 r ≥ g)에는 잔디 디테일의 밝기만 곱함 → 흙이 연두로 물들지 않음
          float bare = smoothstep(-0.03, 0.02, sampledDiffuseColor.r - sampledDiffuseColor.g);
          float dl = dot(d, vec3(0.2126, 0.7152, 0.0722));
          diffuseColor.rgb *= mix(vec3(1.0), mix(d * 1.55, vec3(dl * 2.05), bare), 0.42);
+         // 가을 잔디밭: 밝기를 지키며 마른 금빛으로. 넓은 얼룩으로 초록이 조금씩 남음 (흙은 그대로)
+         if (uTurf.a > 0.001) {
+           float tn = sin(vMapUv.x * 83.0 + sin(vMapUv.y * 61.0) * 1.9) * sin(vMapUv.y * 91.0 + sin(vMapUv.x * 47.0) * 1.6);
+           float ta = uTurf.a * (1.0 - bare) * (0.82 + 0.18 * tn);
+           diffuseColor.rgb = mix(diffuseColor.rgb, uTurf.rgb * dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), ta);
+         }
          // 눈 덮인 땅: 바탕색을 눈 색으로 (빛·그림자·밤을 그대로 받음), 길·밭은 덜 덮여 길이 보임
          if (uSnow > 0.001) {
            float sv = sin(vMapUv.x * 173.0 + sin(vMapUv.y * 131.0) * 1.7) * sin(vMapUv.y * 157.0 + sin(vMapUv.x * 97.0) * 1.3);

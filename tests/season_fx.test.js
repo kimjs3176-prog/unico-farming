@@ -281,3 +281,14 @@ test('맑은 겨울날: 하얀 눈송이가 흩날림', () => {
   const c = new THREE.Color();
   for (let i = 0; i < 2; i++) { sv.fall.getColorAt(i, c); assert.ok(Math.min(c.r, c.g, c.b) > 0.8, `눈송이 ${i}`); }
 });
+
+test('가을 잔디밭만 금빛으로 물들고(밝기 유지), 다른 계절로 가면 원래 초록', () => {
+  const g = seasonGame(), sv = new SeasonView(g);
+  g.world.groundTurf = { value: new THREE.Vector4(1, 1, 1, 0) };
+  const v = g.world.groundTurf.value;
+  sv.apply(autumn, false);
+  assert.ok(v.w >= 0.5, '확실히 물듦');
+  assert.ok(v.x > v.y && v.y > v.z * 2, '금빛: 빨강 > 초록 > 파랑');
+  assert.ok(Math.abs(0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z - 1) < 1e-6, '밝기 1');
+  for (const s of SEASONS.filter((x) => x.id !== 'autumn')) { sv.apply(s, false); assert.equal(v.w, 0, s.id); }
+});

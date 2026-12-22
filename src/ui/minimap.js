@@ -107,8 +107,9 @@ export function shorePoints(shape) {
   return pts.every(([x, z]) => Number.isFinite(x) && Number.isFinite(z)) ? pts : null;
 }
 
-/** 지도 바탕색: 평소(초록)와 겨울(눈밭). 겨울엔 흰 바탕에 묻히는 온실·목장을 조금 진하게 */
+/** 지도 바탕색: 평소(초록), 가을(금빛 들판·익은 논), 겨울(눈밭). 겨울엔 흰 바탕에 묻히는 온실·목장을 조금 진하게 */
 export const MAP_GREEN = { ground: '#8ccf5a', hill: (r) => `${70 + r * 6}, ${120 + r * 8}, 60`, path: 'rgba(232,210,160,0.9)', ranch: 'rgba(255,255,255,0.25)', glass: '#eaf7ff', water: '#6fc3e8', paddy: '#5fa3b0' };
+export const MAP_AUTUMN = { ...MAP_GREEN, ground: '#cdb963', hill: (r) => `${120 + r * 8}, ${88 + r * 8}, 40`, path: 'rgba(240,222,180,0.95)', paddy: '#d9a93f' };
 export const MAP_WINTER = { ground: '#e3ebee', hill: (r) => `${110 + r * 8}, ${135 + r * 8}, ${155 + r * 8}`, path: 'rgba(201,180,140,0.9)', ranch: 'rgba(110,140,155,0.24)', glass: '#a9d3e6', water: '#62b4dc', paddy: '#c9b48c' };
 
 /** 우상단 미니맵 (2D 캔버스). 큰 지도에서 터치는 목적지를 고른 뒤 이동을 확인해요. */
@@ -212,7 +213,7 @@ export class Minimap {
   _ui(S, big) { return big ? S / 200 : Math.max(0.75, S / 150); }
 
   /** 계절 바탕색 */
-  _pal() { return this.game.season?.season?.id === 'winter' ? MAP_WINTER : MAP_GREEN; }
+  _pal() { return { winter: MAP_WINTER, autumn: MAP_AUTUMN }[this.game.season?.season?.id] || MAP_GREEN; }
 
   /** 바뀌지 않는 그림: 바탕·언덕·길·구역·새 마을 부지 (+큰 지도 이름표) */
   drawStatic(c, S, big) {
