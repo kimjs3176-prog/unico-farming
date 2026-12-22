@@ -155,7 +155,7 @@ export class Music {
       if (!E?.inside) this.bird();
       this.nextBird = t + (2 + Math.random() * 5) * (winter ? 3 : 1); // 겨울은 새가 1/3
     }
-    if (night && S.kind !== 'snow' && !winter && t > this.nextCricket) { this.crickets(); this.nextCricket = t + 0.6 + Math.random() * 1.2; }
+    if (night && !['rain', 'storm', 'snow'].includes(S.kind) && !winter && t > this.nextCricket) { this.crickets(); this.nextCricket = t + 0.6 + Math.random() * 1.2; }
   }
 
   // ------------------------------------------------------------ 테마 음악
