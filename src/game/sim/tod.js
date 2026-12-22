@@ -63,3 +63,18 @@ export function ridgeLook(daylight, weather, out = RIDGE) {
   out.wx = Math.min(0.95, 1 - f * f * f); // 비(0.4)에도 가까운 언덕(안개 끝 거리)만큼은 묻히게
   return out;
 }
+
+/** 지평선(하늘 돔·안개)의 색 섞기: 밤 → 노을(dusk 0~1) → 낮(day 0~1). 하늘과 안개가 같은 값을 써야 땅 끝이 드러나지 않음 */
+const HORIZON = { dusk: 0, day: 0 }, DUSK_AT = 0.6;
+export function horizonMix(daylight, out = HORIZON) {
+  out.dusk = Math.min(1, Math.max(0, daylight / DUSK_AT));
+  out.day = Math.min(1, Math.max(0, (daylight - DUSK_AT) / (1 - DUSK_AT)));
+  return out;
+}
+
+/** 하늘·먼 산 색을 출력 색으로 바꾸는 양: 밤·노을 1, 한낮 0 (낮 하늘빛은 지금 그대로) */
+export const skyConvert = (daylight) => 1 - smooth(Math.min(1, Math.max(0, (daylight - 0.5) / 0.4)));
+
+/** 별·달이 뜬 정도: 해가 막 졌을 때 0 → 캄캄할 때 1 */
+const STARS_FROM = 0.2;
+export const starRise = (daylight) => { const k = Math.min(1, Math.max(0, 1 - daylight / STARS_FROM)); return k * k; };

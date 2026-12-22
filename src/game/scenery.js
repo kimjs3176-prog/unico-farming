@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYOUT, cellKey } from './world.js';
 import { heightAt, shoreR, shoreDist, sandWidth } from './terrain.js';
 import { SURF, enhanceMaterial } from './surface.js';
-import { nightFactor, ridgeLook } from './sim/tod.js';
+import { nightFactor, ridgeLook, skyConvert, starRise } from './sim/tod.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -34,7 +34,7 @@ export class Scenery {
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
       sunColor: { value: new THREE.Color(0xfff2c8) },
       glow: { value: new THREE.Color(0xff9a5a) }, // 노을 번짐 색
-      dusk: { value: 0 }, night: { value: 0 }, cloudy: { value: 0 }, time: { value: 0 },
+      dusk: { value: 0 }, night: { value: 0 }, conv: { value: 0 }, cloudy: { value: 0 }, time: { value: 0 },
     };
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(260, 48, 24),
@@ -45,7 +45,7 @@ export class Scenery {
         fog: false,
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         // 그라데이션 + 해 원반·번짐 + 해 쪽 지평선 노을 띠 + 밤에는 별·달
-        fragmentShader: `uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, cloudy, time; varying vec3 vDir;
+        fragmentShader: `uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, cloudy, time; varying vec3 vDir;
           float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           void main(){
             vec3 d = normalize(vDir); float h = d.y;
@@ -68,9 +68,10 @@ export class Scenery {
               c += vec3(0.9, 0.95, 1.0) * star * night * smoothstep(0.0, 0.25, h) * (1.0 - cloudy);
               // 달 (해 반대쪽)
               float m = max(dot(d, normalize(-sd + vec3(0.0, 0.35, 0.0))), 0.0);
-              c += vec3(0.95, 0.93, 0.85) * (smoothstep(0.9990, 0.9994, m) * 1.3 + pow(m, 60.0) * 0.18) * night * (1.0 - cloudy * 0.8);
+              c += (vec3(0.95, 0.93, 0.85) * smoothstep(0.9990, 0.9994, m) * 1.3 + vec3(0.55, 0.68, 1.0) * (pow(m, 220.0) * 0.07 + pow(m, 40.0) * 0.022)) * night * (1.0 - cloudy * 0.8);
             }
-            gl_FragColor = vec4(c, 1.0);
+            // conv: 화면에 바로 그리는 품질(낮음·보통)에서 밤·노을 색이 검게 죽지 않게 출력 색으로 변환 (높음은 후처리가 하므로 그대로)
+            gl_FragColor = vec4(mix(c, linearToOutputTexel(vec4(max(c, 0.0), 1.0)).rgb, conv), 1.0);
           }`,
       }),
     );
@@ -572,8 +573,11 @@ export class Scenery {
     u.sunDir.value.copy(sunPos).normalize();
     u.sunColor.value.setHex(daylight > 0.6 ? 0xfff2c8 : 0xffb070).multiplyScalar(Math.max(0.15, daylight) * (1 - weather.cloud * 0.85));
     const elev = u.sunDir.value.y;
-    u.dusk.value = THREE.MathUtils.clamp(1 - Math.abs(elev - 0.02) / 0.32, 0, 1); // 해가 지평선 근처일 때
-    u.night.value = THREE.MathUtils.clamp((-elev - 0.04) / 0.18, 0, 1);
+    const lowSun = THREE.MathUtils.clamp(1 - Math.abs(elev - 0.02) / 0.32, 0, 1); // 해가 지평선 근처일 때 (그림자용 해는 밤에도 지평선 바로 아래에 머묾)
+    const nightK = nightFactor(daylight);
+    u.dusk.value = lowSun * (1 - nightK); // 깊은 밤엔 노을 분홍이 남지 않게
+    u.night.value = nightK * starRise(daylight); // 별·달은 어두워진 뒤 서서히
+    u.conv.value = skyConvert(daylight);
     u.cloudy.value = weather.cloud;
     u.time.value = this.t;
     u.glow.value.setHex(elev > 0 ? 0xff9a55 : 0xd9607a); // 해 질 녘 주황 → 땅거미 분홍
@@ -581,14 +585,14 @@ export class Scenery {
     if (this.moteU) {
       this.moteU.uTime.value = this.t;
       const f = this.world.focusPos; if (f) this.moteU.uCenter.value.set(f.x, 0, f.z);
-      this.moteU.uColor.value.setHex(0xfff2c0).lerp(MOTE_DUSK, u.dusk.value);
-      this.moteU.uAlpha.value = (0.28 + u.dusk.value * 0.5) * (1 - u.night.value) * (1 - weather.precip) * (1 - weather.cloud * 0.6);
+      this.moteU.uColor.value.setHex(0xfff2c0).lerp(MOTE_DUSK, lowSun);
+      this.moteU.uAlpha.value = (0.28 + lowSun * 0.5) * (1 - THREE.MathUtils.clamp((-elev - 0.04) / 0.18, 0, 1)) * (1 - weather.precip) * (1 - weather.cloud * 0.6);
     }
     if (this.waterShared) this.waterShared.skyCol.value.copy(u.horizon.value).lerp(u.top.value, 0.4);
     if (this.litU) {
       // 수면 밝기: 낮(daylight ≥ 0.55)은 정확히 흰색(그대로), 밤은 달빛 남색, 땅거미엔 노을빛 조금, 번개엔 번쩍
       const nk = nightFactor(daylight);
-      const duskK = u.dusk.value * 0.25 * Math.min(1, Math.max(0, (0.6 - daylight) / 0.3));
+      const duskK = lowSun * 0.25 * Math.min(1, Math.max(0, (0.6 - daylight) / 0.3));
       const lit = this.litU.value.setRGB(1, 1, 1).lerp(NIGHT_WATER, nk).lerp(u.glow.value, duskK);
       const flash = this.world.precip?.flash || 0;
       if (flash > 0) lit.addScalar(flash * 0.6);
@@ -601,7 +605,7 @@ export class Scenery {
       U.horizon.value.copy(u.horizon.value).lerp(u.glow.value, u.dusk.value * 0.25);
       U.lit.value.setRGB(rk.lit * 0.92, rk.lit * 0.96, Math.min(1, rk.lit * 1.12));
       if (this.world.scene?.fog) U.fogCol.value.copy(this.world.scene.fog.color);
-      U.wx.value = rk.wx;
+      U.wx.value = rk.wx; U.conv.value = u.conv.value;
     }
     // 구름: 노을이면 아랫면이 물듦
     const tint = (this._tint ||= new THREE.Color()).setHex(0xffffff).lerp(u.glow.value, u.dusk.value * 0.55);

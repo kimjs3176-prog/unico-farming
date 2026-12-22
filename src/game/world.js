@@ -6,7 +6,7 @@ import { Precipitation } from './precip.js';
 import { nightPanes } from './night_panes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceMaterial, SURF, setSurfaceDetail, leafAttrValue, easeWet } from './surface.js';
-import { timeOfDay, nightFactor } from './sim/tod.js';
+import { timeOfDay, nightFactor, horizonMix } from './sim/tod.js';
 import { lightLevels } from './sim/light_levels.js';
 import { Birds } from './birds.js';
 import { whenFontReady } from './label.js';
@@ -1218,13 +1218,14 @@ export class World {
       geo.setIndex(idx);
       geo.computeVertexNormals(); // 주변광 차폐(GTAO) 패스가 법선을 읽으므로 필요
       const mat = new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
+        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, conv: { value: 0 }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
         vertexShader: 'attribute float hgt; varying float vH; varying float vY; void main(){ vH = hgt; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx; varying float vH; varying float vY;
+        fragmentShader: `uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx, conv; varying float vH; varying float vY;
           void main(){ float lift = smoothstep(-4.0, 40.0, vY);
             vec3 c = color * (0.85 + 0.25 * lift);
             float fogk = haze + (1.0 - haze) * (1.0 - smoothstep(-6.0, 24.0, vY)) * 0.55; // 산 아랫자락은 안개에 묻힘
-            gl_FragColor = vec4(mix(mix(c * lit, horizon, clamp(fogk, 0.0, 0.95)), linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
+            vec3 hill = mix(c * lit, horizon, clamp(fogk, 0.0, 0.95)); hill = mix(hill, linearToOutputTexel(vec4(hill, 1.0)).rgb, conv);
+            gl_FragColor = vec4(mix(hill, linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
         side: THREE.DoubleSide, fog: false, depthWrite: true,
       });
       const m = new THREE.Mesh(geo, mat);
@@ -1387,9 +1388,8 @@ export class World {
     const wetL = SURF.wet.value * 0.25;
     if (wetL > 0.001) { this.hemi.color.lerp(RAIN_COOL, wetL); this.hemi.groundColor.lerp(RAIN_COOL_GROUND, wetL); this.ambient.color.lerp(RAIN_COOL, wetL); }
     const sky = (this._sky ||= new THREE.Color());
-    if (elev > 0.25) sky.copy(DAY_SKY);
-    else if (elev > -0.1) sky.copy(DUSK_SKY).lerp(DAY_SKY, (elev + 0.1) / 0.35);
-    else sky.copy(NIGHT_SKY).lerp(DUSK_SKY, Math.max(0, (elev + 0.35) / 0.25));
+    const mix = horizonMix(THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1)); // 하늘 돔의 지평선과 같은 식 → 땅 끝이 하늘로 이어짐
+    if (mix.day > 0) sky.copy(DUSK_SKY).lerp(DAY_SKY, mix.day); else sky.copy(NIGHT_SKY).lerp(DUSK_SKY, mix.dusk);
     sky.lerp((this._grey ||= new THREE.Color()).copy(GREY).multiplyScalar(0.55 + daylight * 0.45), overcast * 0.6);
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
