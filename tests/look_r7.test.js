@@ -253,3 +253,9 @@ test('선물 장면(옆모습): 받는 쪽 앞을 기둥이 가리면 반대편�
   for (let k = 1; k <= 20; k++) { const t = k / 20; if (pole(c[0] * (1 - t), c[2] + (9 - c[2]) * t)) hit++; }
   assert.equal(hit, 0);
 });
+
+test('인트로·대화: 한 바퀴 도는 만세 대신 콩콩 뛰는 동작 (말할 때 등이 보이지 않게)', () => {
+  const src = (f) => readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(src('story_scenes.js'), /'cheer'/);
+  assert.doesNotMatch(src('view/npcs.js'), /e\.u\.playAction\('cheer'/);
+});

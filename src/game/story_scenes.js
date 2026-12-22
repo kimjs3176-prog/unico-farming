@@ -69,7 +69,7 @@ export function introSteps(g) {
       g.ui.flyToBag?.('🥕', hand());
       g.ui.toast('🎁 당근 씨앗 3개를 받았어요');
       g.audio?.play?.('coin');
-      me?.playAction?.('cheer', 0.9);
+      me?.playAction?.('glad', 0.9);
     } },
     { say: [{ ...G, emote: 'present', text: '이건 선물! 당근 씨앗 3개야 🥕 이 호미로 밭을 갈고 씨앗을 심어 봐.' }] },
   ];
@@ -87,7 +87,7 @@ export function introSteps(g) {
   }
   steps.push(
     { face: guide, toward: [0, 0], emote: 'wave' }, // 마무리: 안내 강아지 얼굴 + 뒤로 밭
-    { say: [{ ...G, emote: 'wave', text: '먼저 밭부터 갈아 보자! KOAT 체험관은 지도에서 언제든 갈 수 있어 😊' }, { ...G, emote: 'cheer', text: '언젠가 우리 마을을 별 다섯 개 마을로 만들어 보자! ⭐' }] }, // 마을의 꿈 (한 줄 더)
+    { say: [{ ...G, emote: 'wave', text: '먼저 밭부터 갈아 보자! KOAT 체험관은 지도에서 언제든 갈 수 있어 😊' }, { ...G, emote: 'glad', text: '언젠가 우리 마을을 별 다섯 개 마을로 만들어 보자! ⭐' }] }, // 마을의 꿈 (한 줄 더)
     { run: () => {
       // 끝나면 내 뒤에서 밭(북쪽)을 바라봄
       if (me) me.facing = Math.PI;

@@ -709,7 +709,7 @@ export class NPCs {
       choices.push({ label: '👋 안녕!', value: 'bye' });
       const c = await g.dialogue.say({ ...who(), text: line, choices: choices.slice(0, 4).concat(choices.length > 4 ? choices.slice(4) : []) });
       if (c === 'more') { const t = next(); if (t) line = t; else { line = VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES; out = true; } continue; }
-      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); this.applyRewards(e, g.villagers.addFriend(id, 5)); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
+      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('glad', 1.2); this.applyRewards(e, g.villagers.addFriend(id, 5)); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
       if (c === 'req') {
         if (have < req.n) { line = `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`; continue; }
         if (g.economy.take(req.item, req.n)) {
@@ -718,7 +718,7 @@ export class NPCs {
           g.economy.earn(rr.reward);
           const ep = e.u.group.position;
           if (g.reward) g.reward(2, { x: ep.x, z: ep.z, label: '🙏' }); else g.audio.play('coin');
-          e.u.playAction('cheer', 1.2);
+          e.u.playAction('glad', 1.2);
           this.applyRewards(e, rr);
           await g.dialogue.say({ ...who(), text: `${VL.REACT[id]?.thanks ?? '정말 고마워! 덕분에 살았어 🙏'} (+${rr.reward}🪙, 우정 +${rr.gained})`, emote: 'heart' });
         }

@@ -142,3 +142,10 @@ test('장 선물·별 경험치·주민 칭호 글이 빈 곳 없이 나옴', ()
   assert.match(mgXpText({ day: DAY, n: { fly: MG_DAILY } }, DAY, 'fly'), /다 받았어요/);
   for (const t of TITLES.filter((x) => x.id.startsWith('v-'))) assert.match(t.desc, /[와과] ♥5$/);
 });
+
+test('좋아하는 것: 이어지는 쌀 등급은 “쌀 ★3 이상” 한 번만 적음', () => {
+  const t = likesText('granny', 'summer');
+  assert.match(t, /쌀 ★3 이상/);
+  assert.equal(t.split('쌀').length, 2);
+  assert.match(likesText('researcher', 'summer'), /쌀 ★★★★★|딸기/);
+});

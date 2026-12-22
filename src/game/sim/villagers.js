@@ -82,7 +82,13 @@ export function likesNow(id, season) {
   return now.length ? now : all;
 }
 /** '🍎 사과 · 🍅 토마토' */
-export const likesText = (id, season) => likesNow(id, season).map((k) => `${(CROPS[k] || PRODUCTS[k] || ITEMS[k])?.emoji || ''} ${nameOf(k)}`).join(' · ');
+export function likesText(id, season) {
+  const all = likesNow(id, season), rice = all.filter((k) => /^rice_\d$/.test(k)).sort();
+  // 가장 높은 등급까지 이어지는 쌀은 '쌀 ★3 이상' 한 줄로 (등급마다 별을 늘어놓지 않게)
+  const group = rice.length > 1 && rice.every((k, i) => +k[5] === 5 - (rice.length - 1 - i));
+  return all.filter((k) => !group || !rice.includes(k) || k === rice[0])
+    .map((k) => `${(CROPS[k] || PRODUCTS[k] || ITEMS[k])?.emoji || ''} ${group && k === rice[0] ? `쌀 ★${k[5]} 이상` : nameOf(k)}`).join(' · ');
+}
 
 /** 하트 선물 짧은 글: '300🪙 · 토마토 씨앗 3개 · 칭호 장터의 단골' */
 export function rewardText(r) {
