@@ -167,3 +167,15 @@ test('세로 폰: 논 안내판은 이름이 윗줄 전체, 게이지가 아랫�
   assert.equal(value(PHONE, '.rice-panel', 'grid-template-columns'), 'minmax(0, 1fr) minmax(0, 1fr)');
   assert.match(value(LAND, '.rice-panel', 'grid-template-columns'), /^auto/);
 });
+
+test('글자 "크게" + 가로 폰: 장터는 창 전체가 스크롤되고 닫기 단추는 위에 남음 (팔기 목록이 한 줄도 안 보이던 것)', () => {
+  assert.equal(value(LAND, '.ui-big .panel.market', 'overflow-y'), 'auto');
+  assert.equal(value(LAND, '.ui-big .panel.market .mk-body', 'overflow'), 'visible');
+  assert.equal(value(LAND, '.ui-big .panel.market h2', 'position'), 'sticky');
+  assert.equal(value(LAND, '.panel > .bag-detail:not(.show)', 'position'), 'static', '가방 안내 글은 칸을 가리지 않음');
+});
+
+test('글자 "크게" + 세로 폰: 장터 탭은 두 줄로 접혀 글이 잘리지 않음', () => {
+  assert.equal(value(PHONE, '.ui-big .mk-tabs button', 'white-space'), 'normal');
+  assert.equal(value(PHONE, '.ui-big .tw-stars', 'white-space'), 'nowrap');
+});

@@ -170,11 +170,27 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .ui-big .build-panel .build-row > .nm { flex: 1 1 calc(100% - 50px); }
   .ui-big .mk-tabs { gap: 3px; }
   .ui-big .panel.market { height: calc(90vh / var(--ui-zoom, 1)); height: calc(90dvh / var(--ui-zoom, 1)); max-height: none; }
-  .ui-big .mk-tabs button { font-size: 13px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.04em; }
+  .ui-big .mk-tabs button { font-size: 13px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.04em; white-space: normal; word-break: keep-all; line-height: 1.25; } /* 그림 위·글 아래 두 줄: 칸이 좁아 한 줄이면 글이 잘림 */
+  .ui-big .tw-head { flex-wrap: wrap; row-gap: 0; }
+  .ui-big .tw-stars { white-space: nowrap; }
+  .ui-big .panel h2 { font-size: 17px; letter-spacing: -0.03em; }
   .ui-big .dlg-name .dlg-hearts em { display: none; }
 }
 /* 글자를 키운 가로 폰: 카메라 단추를 가로 한 줄로 (세로로 쌓으면 미니맵 밑에 깔림) */
 @media (pointer: coarse) and (max-height: 500px) { .ui-big .cam-pad { flex-direction: row; } }
+/* 글자를 키운 가로 폰: 창 머리와 탭을 낮춰 목록이 보이게 (장터 팔기 목록이 한 줄도 안 보이던 것) */
+@media (max-height: 500px) {
+  .ui-big .panel h2 { padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel h2 .close { width: calc(44px / var(--ui-zoom, 1)); height: calc(44px / var(--ui-zoom, 1)); } /* 이미 커진 크기: 화면에서는 44px */
+  /* 창 전체가 함께 스크롤: 머리·탭·합계가 자리를 다 차지해 목록 칸이 남지 않음 */
+  .ui-big .panel.market { overflow-y: auto; overscroll-behavior: contain; }
+  .ui-big .panel.market h2 { position: sticky; top: -20px; } /* 닫기 단추는 늘 보이게 */
+  .ui-big .panel.market .mk-body { flex: none; overflow: visible; min-height: 0; }
+  .ui-big .panel.market .ti { display: none; }
+  .ui-big .panel.market .mk-tabs button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel.market .mk-coin { padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel.market .mk-foot button { padding-top: 6px; padding-bottom: 6px; }
+}
 .panel :is(.proc-all, .barn-all) { display: block; width: 100%; margin: 8px 0 12px; }
 /* 고른 종류가 아닌 줄은 숨김 (.row·.seed-grid 단추의 display 가 hidden 을 덮지 않게) */
 .panel [hidden] { display: none !important; }

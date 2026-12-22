@@ -114,7 +114,7 @@ export const MarketPanel = {
       const tabs = h('div', 'mk-tabs');
       for (const [id, label] of TABS) {
         const n = id === 'sell' ? sellables().filter(([k]) => eco.count(k) > 0).length : 0;
-        const t = h('button', cur === id ? 'on' : '', `${label}${n ? ` <i>${n}</i>` : ''}`);
+        const t = h('button', cur === id ? 'on' : '', `${label.replace(/^(\S+) /, '<span class="ti">$1</span> ')}${n ? ` <i>${n}</i>` : ''}`);
         t.onclick = () => { if (this.marketTab === id) return; this.marketTab = id; g.audio.play('click', 0.5); body.scrollTop = 0; render(); };
         tabs.append(t);
       }
