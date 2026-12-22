@@ -16,6 +16,10 @@ export function nameTag(r, friend = false) {
   return `${friend ? '⭐' : '👤'} ${r.name}${r.title ? ` · 🏅${r.title}` : ''}`;
 }
 
+const CHAT_MAX = 5, CHAT_WINDOW = 10000; // 서버의 채팅 한도와 같게
+/** 각도를 ±π 로 (탈것 방향은 돌수록 쌓이는데 서버가 ±20 에서 자름) */
+const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 /** 멀티플레이 클라이언트: 위치/포즈/채팅 릴레이 (서버 없으면 오프라인) */
 export class Net {
   constructor(game) {
@@ -34,6 +38,7 @@ export class Net {
     this.hiddenAt = 0;
     this.lastRecv = 0; // 마지막으로 무엇이든 받은 시각
     this.goal = null;      // 방 공동 목표 (서버가 알려 줌)
+    this.ghosts = new Map(); // 그리지 않는 옛 접속 번호 → 같은 사람의 새 접속 번호
     this.contribQ = 0;     // 아직 보내지 않은 기여
     this.contribAt = 0;    // 마지막으로 보낸 시각
     this.shares = {};      // 목표 열쇠 → 내가 보낸 수 (표시용)
@@ -209,8 +214,14 @@ export class Net {
   }
 
   sendChat(text) {
-    if (!this.connected) { this.game.ui.chatLine(this.game.playerName, text, true); this.game.player.unico.say(text); return; }
+    if (!this.connected) { this.game.ui.chatLine(this.game.playerName, text, true); this.game.player.unico.say(text); return true; }
+    // 서버는 10초에 5번을 넘으면 말없이 버림 → 여기서 먼저 알리고 글은 남김
+    const now = Date.now();
+    this.chatTimes = (this.chatTimes || []).filter((t) => now - t < CHAT_WINDOW);
+    if (this.chatTimes.length >= CHAT_MAX) { this.game.ui.toast('💬 조금 천천히 말해 주세요. 잠시 뒤 다시 보낼 수 있어요'); return false; }
+    this.chatTimes.push(now);
     this.send({ t: 'chat', text });
+    return true;
   }
 
   handle(m) {
@@ -223,7 +234,7 @@ export class Net {
         if (m.goal) this.setGoal(m.goal); // Cloudflare 릴레이는 welcome 에, Node 서버는 바로 뒤 'goal' 로
         break;
       case 'joined': this.upsert(m.p); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); g.ui.toast(g.social?.isFriend(m.p.name) ? `⭐ 친구 ${m.p.name} 님이 들어왔어요!` : `🦄 ${m.p.name} 님이 입장했어요`); break;
-      case 'left': this.removeRemote(m.id); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); break;
+      case 'left': this.removeRemote(m.id); this.ghosts.delete(m.id); for (const [old, now] of this.ghosts) if (now === m.id) this.ghosts.delete(old); this.count = m.count; g.ui.setOnline(m.count, this.room); g.coopGoal?.room(m.count); break;
       case 'state': for (const p of m.players) this.upsert(p); break;
       case 'chat': { const r = this.remote.get(m.id); if (m.id === this.id) { g.ui.chatLine(g.playerName, m.text, true); g.player.unico.say(m.text); } else { g.ui.chatLine(m.name, m.text); r?.unico.say(m.text); } break; }
       case 'full': g.ui.toast('⚠️ 모든 방이 가득 찼어요. 혼자 플레이하다가 자리가 나면 다시 들어가요'); break;
@@ -237,13 +248,19 @@ export class Net {
       case 'act': g.socialView?.onAct(m); break;
       case 'act_fail': g.socialView?.onActFail?.(m); break; // 선물을 전하지 못함 → 돌려받기
       case 'goal': this.setGoal(m); break; // 함께 수확 진행 (모르는 옛 클라이언트는 그냥 넘김)
-      case 'goal_done': if (typeof m.key === 'string') { this.contribQ = 0; g.coopGoal?.done({ key: m.key, target: +m.target || 0, mine: Math.max(0, Math.floor(+m.mine || 0)) }); } break;
+      case 'goal_done': if (typeof m.key === 'string') { if (!this.goal || m.key === this.goal.key) this.contribQ = 0; g.coopGoal?.done({ key: m.key, target: +m.target || 0, mine: Math.max(0, Math.floor(+m.mine || 0)) }); } break;
       case 'pong': this.pongOk = true; clearTimeout(this.probeTimer); this.probeTimer = 0; break; // 살아 있음
     }
   }
 
   upsert(p) {
     if (p.id === this.id) return;
+    if (this.ghosts.has(p.id)) return;
+    // 망이 바뀌어 다시 붙으면 옛 접속이 잠시 남음: 내 옛 접속은 그리지 않고, 다른 사람은 나중 접속만 (선물·인사가 옛 접속으로 가지 않게)
+    if (p.clientId) {
+      const older = p.clientId === this.game.social?.giftClientId ? p.id : [...this.remote].find(([id, o]) => id !== p.id && o.clientId === p.clientId)?.[0];
+      if (older !== undefined) { const drop = older === p.id ? p.id : Math.min(older, p.id); this.ghosts.set(drop, older === p.id ? this.id : Math.max(older, p.id)); this.removeRemote(drop); if (drop === p.id) return; }
+    }
     let r = this.remote.get(p.id);
     if (!r) {
       const u = new Unico(this.game.assets, { name: `👤 ${p.name}`, labelColor: '#ffffff', labelBg: 'rgba(74,144,217,0.9)', rig: 'biped', outfit: { scarf: ['red', 'green', 'blue'][p.id % 3] } });
@@ -266,12 +283,13 @@ export class Net {
     if (p.a !== undefined) {
       // 'jump' 은 동작이 아니라 점프 신호: 받는 쪽에서 같은 점프를 그려 냄 (위치는 초당 5번이라 높이를 보내면 끊겨 보임)
       if (p.a === 'jump') { if (!(r.jumpY > 0) && !r.jumped) { r.jumpY = 1e-4; r.jumpV = JUMP_V; } r.jumped = true; if (r.unico.action) r.unico.clearAction(); }
-      else { r.jumped = false; if (p.a) r.unico.playAction(p.a, 0); else r.unico.clearAction(); }
+      else { r.jumped = false; if (!p.a) r.unico.clearAction(); else if (p.a !== r.a || r.unico.action !== p.a) r.unico.playAction(p.a, 0); } // 같은 동작이 이어지면 처음부터 다시 하지 않음
+      r.a = p.a;
     }
   }
 
   removeRemote(id) { const r = this.remote.get(id); if (r) { this.game.world.scene.remove(r.unico.group); r.unico.dispose(); this.remote.delete(id); } }
-  clearRemote() { for (const id of [...this.remote.keys()]) this.removeRemote(id); }
+  clearRemote() { this.ghosts.clear(); for (const id of [...this.remote.keys()]) this.removeRemote(id); }
 
   update(dt) {
     const g = this.game;
@@ -301,7 +319,8 @@ export class Net {
     this.acc = 0;
     const pos = g.ride.driving ? g.ride.riderGroup.position : g.home?.inside ? g.home.outPos : g.player.position; // 집 안이면 다른 사람에게는 문 앞으로
     const u = g.player.unico;
-    const msg = { t: 'pos', x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), f: +u.facing.toFixed(2), a: g.player.airborne ? 'jump' : u.action || '' }; // 공중이면 'jump' (받는 쪽이 점프를 그림)
+    const facing = g.ride.driving ? wrapPi(g.ride.vehicle.heading) : u.facing; // 타는 중 유니코는 탈것 안에서 앞만 봄 → 가는 쪽
+    const msg = { t: 'pos', x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), f: +facing.toFixed(2), a: g.player.airborne ? 'jump' : u.action || '' }; // 공중이면 'jump' (받는 쪽이 점프를 그림)
     const key = JSON.stringify(msg);
     if (key !== this.last) { this.last = key; this.send(msg); }
   }

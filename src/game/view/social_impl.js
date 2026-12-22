@@ -8,6 +8,7 @@ const CATALOG = { ...CROPS, ...PRODUCTS, ...ITEMS };
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const WAVE_BACK_MS = 15000; // 이 안에 돌아온 인사는 답인사로 봄
 export const SocialMethods = {
   /** 서로 마주 보기 */
   face(r) {
@@ -47,6 +48,7 @@ export const SocialMethods = {
     this.face(r);
     g.player.unico.playAction('wave', 1.6);
     g.net.sendAct(id, 'wave');
+    (this.wavedAt ||= new Map()).set(id, Date.now());
     g.social.stats.waves++;
     g.onEvent('greet');
   },
@@ -183,6 +185,8 @@ export const SocialMethods = {
     switch (m.k) {
       case 'wave':
         if (r) r.unico.say('👋 안녕!', 2.5);
+        // 내가 방금 인사한 사람의 답인사면 말풍선만 (답인사가 끝없이 오가지 않게)
+        if (Date.now() - (this.wavedAt?.get(m.from) ?? -Infinity) < WAVE_BACK_MS) { g.ui.toast(`👋 ${name} 님이 인사를 받아 줬어요`); break; }
         this.card(`👋 ${name} 님이 인사했어요`, '👋 답인사', () => this.wave(m.from));
         break;
       case 'five':

@@ -21,7 +21,7 @@ export const ChatUI = {
       e.stopPropagation(); // 게임 키 입력으로 새지 않게
       // 한글 조합 중 Enter 는 글자 확정용 → 건너뜀. 확정된 뒤 다시 오는 Enter 에서 보냄 (keyCode 229 로 막으면 일부 키보드에서 전송이 안 됨)
       if (e.isComposing) return;
-      if (e.key === 'Enter') { const t = this.chatInput.value.trim(); if (t) game.net.sendChat(t); this.chatInput.value = ''; this.chatInput.blur(); }
+      if (e.key === 'Enter') { const t = this.chatInput.value.trim(); if (t && game.net.sendChat(t) === false) return; this.chatInput.value = ''; this.chatInput.blur(); }
       if (e.key === 'Escape') this.chatInput.blur();
     });
     // iOS: 키보드가 닫힌 뒤 화면이 위로 밀린 채 남지 않게

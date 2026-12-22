@@ -81,7 +81,9 @@ export function dailyRequest(day) {
   const next = () => { h = (h ^ (h >>> 13)) * 1274126177 >>> 0; return (h >>> 8) / 16777216; };
   const fish = pool[Math.floor(next() * pool.length)];
   const [a, b] = ITEMS[fish].size;
-  const min = Math.round(a + (b - a) * (0.35 + next() * 0.25));
+  // 드문 물고기나 제철이 아닌 겨울 사철 물고기는 하루에 몇 번 못 만남 → 크기 조건을 낮춤
+  const hard = ITEMS[fish].rarity >= 2 || (season === 'winter' && !ITEMS[fish].seasons);
+  const min = Math.round(a + (b - a) * ((hard ? 0.05 : 0.35) + next() * (hard ? 0.15 : 0.25)));
   return { day, fish, min, reward: ITEMS[fish].price * 3 + 100, bait: 3 };
 }
 

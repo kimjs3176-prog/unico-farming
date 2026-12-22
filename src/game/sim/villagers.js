@@ -117,7 +117,9 @@ export class Villagers {
     if (!s.request || s.request.day !== day) {
       const item = pool[Math.floor(this.rng() * pool.length)];
       s.request = { day, item, n: 1 + Math.floor(this.rng() * 3), done: false, reward: 0 };
-      s.request.reward = 60 + s.request.n * 30;
+      // 비싼 물건도 장터에 파는 것보다 손해가 아니게 (기본값의 1.2배 + 30)
+      const price = (CROPS[item] ?? PRODUCTS[item])?.basePrice ?? ITEMS[item]?.price ?? 0;
+      s.request.reward = Math.max(60 + s.request.n * 30, Math.round((price * s.request.n * 1.2) / 10) * 10 + 30);
     }
     return s.request;
   }

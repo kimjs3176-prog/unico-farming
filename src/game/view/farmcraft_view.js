@@ -326,13 +326,13 @@ export function processorPanel(g, o) {
       slots.append(r);
     }
     body.append(slots);
-    body.append(h('h3', '', '📜 만들 수 있는 것 (재료 → 가공품, 그냥 팔 때보다 비싸요)'));
+    body.append(h('h3', '', '📜 만들 수 있는 것 (재료 → 가공품, 값은 오늘 장터 시세)'));
     const rows = h('div', 'rows');
     for (const [id, R] of Object.entries(P.recipes)) {
       const it = ITEMS[id], locked = o.level() < R.level;
       const need = Object.entries(R.input).map(([k, n]) => `${info(k).emoji}${info(k).name} ${eco.count(k)}/${n}`).join(' · ');
-      const raw = Object.entries(R.input).reduce((a, [k, n]) => a + (CROPS[k]?.basePrice ?? PRODUCTS[k]?.basePrice ?? ITEMS[k]?.price ?? 0) * n, 0);
-      const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name} <span class="qty">${it.price}🪙 (재료값 ${raw})</span><br><small>${need} · ${R.time}초</small></span>`);
+      const raw = Object.entries(R.input).reduce((a, [k, n]) => a + eco.sellPrice(k) * n, 0), out = eco.sellPrice(id); // 오늘 시세로 견줌
+      const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name} <span class="qty">${out}🪙 (재료값 ${raw})</span>${out < raw ? ' <small class="proc-warn">오늘은 재료로 파는 게 나아요</small>' : ''}<br><small>${need} · ${R.time}초</small></span>`);
       const b = h('button', '', locked ? `숙련 Lv.${R.level}` : '담그기');
       b.disabled = locked || P.freeSlot() < 0 || !P.canMake(id, (k) => eco.count(k));
       b.onclick = () => {
