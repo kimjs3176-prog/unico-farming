@@ -158,3 +158,11 @@ test('HUD 둥근 단추 아이콘은 단추 지름의 60% 넘게, 받을 보상 
   // 나무 막대 위 아이콘은 밝은 테두리 한 겹
   assert.match(read('src/ui/css/actionbar.css'), /\.actionbar button span \.ico, \.bar-toggle \.ico, \.cam-pad button \.ico \{ filter: drop-shadow\(0 0 1px/);
 });
+
+test('날씨 그림은 게임 시계를 따름: 게임이 밤이면 실제로 낮이어도 달, 게임이 낮이면 실제로 밤이어도 해', () => {
+  const NIGHT = true, DAY = false;
+  assert.equal(weatherIco(describeWeather({ code: 0, isDay: 1 }), NIGHT), 'moon');
+  assert.equal(weatherIco(describeWeather({ code: 0, isDay: 0 }), DAY), 'sun');
+  assert.equal(weatherIco(describeWeather({ code: 2, isDay: 1 }), NIGHT), 'cloud', '밤에는 해와 구름 대신 구름');
+  assert.equal(weatherIco(describeWeather({ code: 61, isDay: 1 }), NIGHT), 'rain');
+});
