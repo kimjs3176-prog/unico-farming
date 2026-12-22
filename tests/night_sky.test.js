@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { Scenery } from '../src/game/scenery.js';
 import { horizonMix, skyConvert, starRise } from '../src/game/sim/tod.js';
@@ -11,7 +12,7 @@ function skyAt(daylight, world = {}, cloud = 0) {
   const s = Object.assign(Object.create(Scenery.prototype), {
     windUniform: V(0), windStrength: V(0), waterUniform: V(0),
     t: 0, world, clouds: [], cloudMats: [], sky: new THREE.Object3D(),
-    skyUniforms: { top: C(), horizon: C(), bottom: C(), sunDir: V(new THREE.Vector3()), sunColor: C(), glow: C(), dusk: V(0), night: V(0), conv: V(0), cloudy: V(0), time: V(0) },
+    skyUniforms: { top: C(), horizon: C(), bottom: C(), sunDir: V(new THREE.Vector3()), sunColor: C(), glow: C(), dusk: V(0), night: V(0), conv: V(0), day: V(0), cloudy: V(0), time: V(0) },
   });
   s.update(0.016, daylight, new THREE.Vector3(40, daylight > 0.6 ? 70 : -4, 35), { cloud, precip: 0, fog: 0, wind: 0 });
   return s.skyUniforms;
@@ -47,4 +48,13 @@ test('구름 낀 한낮: 밝기가 낮아져도 하늘이 노을빛으로 물들
   const u = skyAt(OVERCAST_DAY, { clearDay: DAY }, 0.9);
   assert.ok(u.horizon.value.b >= u.horizon.value.r, '지평선이 주황이 아님');
   assert.ok(u.top.value.b > u.top.value.r);
+});
+
+test('뭉게구름: 한낮엔 흰색(day 1), 노을·밤엔 하늘빛을 따름(day 0), 덩이 수는 정수라 한 바퀴 이음새가 없음', () => {
+  assert.equal(skyAt(DAY).day.value, 1);
+  assert.equal(skyAt(SUNSET).day.value, 0);
+  assert.equal(skyAt(NIGHT).day.value, 0);
+  const calls = [...readFileSync(new URL('../src/game/scenery.js', import.meta.url), 'utf8').matchAll(/= puff\(d, ([\d.]+),/g)];
+  assert.ok(calls.length >= 2);
+  for (const [, n] of calls) assert.ok(Number.isInteger(Number(n)), n);
 });

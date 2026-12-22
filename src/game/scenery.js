@@ -34,7 +34,7 @@ export class Scenery {
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
       sunColor: { value: new THREE.Color(0xfff2c8) },
       glow: { value: new THREE.Color(0xff9a5a) }, // 노을 번짐 색
-      dusk: { value: 0 }, night: { value: 0 }, conv: { value: 0 }, cloudy: { value: 0 }, time: { value: 0 },
+      dusk: { value: 0 }, night: { value: 0 }, conv: { value: 0 }, day: { value: 1 }, cloudy: { value: 0 }, time: { value: 0 },
     };
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(260, 48, 24),
@@ -46,8 +46,23 @@ export class Scenery {
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         // 그라데이션 + 해 원반·번짐 + 해 쪽 지평선 노을 띠 + 밤에는 별·달
         fragmentShader: `#define CLEAR_BLUE ${CLEAR_BLUE}
-          uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, cloudy, time; varying vec3 vDir;
+          uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, day, cloudy, time; varying vec3 vDir;
           float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          // 지평선 위 뭉게구름: 방위를 N칸으로 나눠 칸마다 한 덩이 (원 다섯 개 + 평평한 바닥). x: 덮는 정도, y: 덩이 안 높이(0 바닥 ~ 1 꼭대기)
+          vec2 puff(vec3 d, float n, float seed, float base, float speed){
+            float u = atan(d.z, d.x) / 6.2831853 * n + time * speed, id = mod(floor(u), n);
+            float r1 = h21(vec2(id, seed)), r2 = h21(vec2(id + 7.3, seed + 3.1)), r3 = h21(vec2(id + 1.7, seed + 9.4));
+            float s = mix(0.055, 0.105, r1) * step(0.22, r3);
+            if (s < 0.001) return vec2(0.0);
+            vec2 p = vec2((fract(u) - 0.5 + (r2 - 0.5) * 0.3) * 6.2831853 / n, d.y - base - 0.09 * r2) / s;
+            if (abs(p.x) > 1.5 || p.y < -0.3 || p.y > 1.2) return vec2(0.0);
+            float e = 0.035, a = smoothstep(0.62, 0.62 - e, length(p - vec2(0.05, 0.38)));
+            a = max(a, smoothstep(0.44, 0.44 - e, length(p - vec2(0.72, 0.14 + 0.1 * r1))));
+            a = max(a, smoothstep(0.42, 0.42 - e, length(p - vec2(-0.78, 0.12))));
+            a = max(a, smoothstep(0.46, 0.46 - e, length(p - vec2(-0.42, 0.4 + 0.12 * r2))));
+            a = max(a, smoothstep(0.3, 0.3 - e, length(p - vec2(1.12, 0.03))));
+            return vec2(a * smoothstep(-0.13, -0.06, p.y), clamp(p.y * 0.9 + 0.08, 0.0, 1.0));
+          }
           void main(){
             vec3 d = normalize(vDir); float h = d.y;
             vec3 c = h > 0.0 ? mix(horizon, top, pow(h, 0.5)) : mix(horizon, bottom, pow(-h, 0.6));
@@ -72,6 +87,12 @@ export class Scenery {
               c += (vec3(0.95, 0.93, 0.85) * smoothstep(0.9990, 0.9994, m) * 1.3 + vec3(0.55, 0.68, 1.0) * (pow(m, 220.0) * 0.07 + pow(m, 40.0) * 0.022)) * night * (1.0 - cloudy * 0.8);
             }
             // conv: 화면에 바로 그리는 품질(낮음·보통)에서 밤·노을 색이 검게 죽지 않게 출력 색으로 변환 (높음은 후처리가 하므로 그대로)
+            if (h > 0.04 && h < 0.5 && cloudy < 0.75) {
+              vec3 lit = mix(horizon * 1.3 + glow * dusk * 0.25, vec3(1.0), day), low = mix(horizon * 0.95, vec3(0.72, 0.84, 0.97), day);
+              float show = (1.0 - smoothstep(0.35, 0.75, cloudy)) * mix(0.9, 0.35, night);
+              vec2 q = puff(d, 9.0, 2.0, 0.2, 0.0011); c = mix(c, mix(low, lit, q.y), q.x * show * 0.8); // 먼 줄
+              q = puff(d, 7.0, 5.0, 0.13, 0.0018); c = mix(c, mix(low, lit, q.y), q.x * show);
+            }
             c = max(c, 0.0);
             // 높음(후처리로 감): 맑은 낮 하늘이 회색으로 바래지 않게 보통 품질의 파란 하늘 쪽으로
             if (linearToOutputTexel(vec4(0.5)).r < 0.6) c = mix(c, sRGBTransferEOTF(vec4(min(c, 1.0), 1.0)).rgb + max(c - 1.0, 0.0), (1.0 - conv) * CLEAR_BLUE);
@@ -583,7 +604,7 @@ export class Scenery {
     u.dusk.value = lowSun * (1 - nightK); // 깊은 밤엔 노을 분홍이 남지 않게
     u.night.value = nightK * starRise(daylight); // 별·달은 어두워진 뒤 서서히
     u.conv.value = skyConvert(daylight, weather.cloud);
-    u.cloudy.value = weather.cloud;
+    u.cloudy.value = weather.cloud; u.day.value = mix.day;
     u.time.value = this.t;
     u.glow.value.setHex(elev > 0 ? 0xff9a55 : 0xd9607a); // 해 질 녘 주황 → 땅거미 분홍
     this.horizonColor = u.horizon.value;
