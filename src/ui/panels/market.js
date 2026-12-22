@@ -1,6 +1,7 @@
 // 장터 창: 사기·팔기·의상·시설 탭
 import { h, esc } from '../dom.js';
 import { keepFocus } from '../keep_focus.js';
+import { sellCat, chipCats, chipBar } from '../cat_chips.js';
 import { wantedGoods, neededGoods, needText } from '../needs.js';
 import { cropFacts } from '../crop_facts.js';
 import { josa } from '../../game/sim/josa.js';
@@ -11,17 +12,6 @@ import { reward, BUY_SOUND } from '../../game/reward.js';
 import { DECOR_BY_ID } from '../../game/sim/decor.js';
 import { COSTUME } from '../../game/sim/costume.js';
 import { todaySpecial, untilNextShelf, shelfTint } from '../../game/sim/shelf.js';
-
-/** 팔기 목록 묶음 (가진 것이 많을 때만 단추로 골라 봄) */
-export const SELL_CATS = [['all', '전체'], ['crop', '🥕 농작물'], ['ranch', '🥚 목장'], ['fish', '🐟 물고기'], ['bug', '🦋 곤충'], ['etc', '🏺 가공·기타']];
-export const SELL_CHIPS_MIN = 12;
-export function sellCat(k) {
-  if (CROPS[k]) return 'crop';
-  const c = ITEMS[k]?.cat;
-  if (c === 'fish' || c === 'bug' || c === 'ranch') return c;
-  if (c === 'rice' || c === 'fruit') return 'crop';
-  return PRODUCTS[k] ? 'ranch' : 'etc';
-}
 
 /** 설명 줄: 짧은 마디는 한 덩어리(줄바꿈은 마디 사이에서만) → '판매 42🪙' 가 쪼개지지 않음 */
 const meta = (segs) => {
@@ -161,18 +151,10 @@ export const MarketPanel = {
         head.append(tg);
         body.append(head);
         const listed = sellables().filter(([k]) => all || eco.count(k) > 0);
-        const cats = SELL_CATS.filter(([id]) => id === 'all' || listed.some(([k]) => sellCat(k) === id));
-        const chips = listed.length > SELL_CHIPS_MIN && cats.length > 2;
-        if (!chips || !cats.some(([id]) => id === pickCat)) pickCat = 'all';
-        if (chips) {
-          const bar = h('div', 'mk-chips');
-          bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '종류별로 보기');
-          for (const [id, label] of cats) {
-            const b = h('button', id === pickCat ? 'on' : '', label);
-            b.setAttribute('aria-pressed', String(id === pickCat));
-            b.onclick = () => { pickCat = id; g.audio.play('click', 0.5); render(); };
-            bar.append(b);
-          }
+        const cats = chipCats(listed.map(([k]) => k));
+        if (!cats?.some(([id]) => id === pickCat)) pickCat = 'all';
+        if (cats) {
+          const bar = chipBar(cats, pickCat, (id) => { pickCat = id; g.audio.play('click', 0.5); render(); });
           body.append(bar);
           const on = bar.querySelector('.on'); // 다시 그려도 고른 단추가 보이게 (폰은 옆으로 미는 한 줄)
           if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 40;

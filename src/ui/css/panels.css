@@ -176,3 +176,11 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 /* 글자를 키운 가로 폰: 카메라 단추를 가로 한 줄로 (세로로 쌓으면 미니맵 밑에 깔림) */
 @media (pointer: coarse) and (max-height: 500px) { .ui-big .cam-pad { flex-direction: row; } }
 .panel :is(.proc-all, .barn-all) { display: block; width: 100%; margin: 8px 0 12px; }
+/* 고른 종류가 아닌 줄은 숨김 (.row·.seed-grid 단추의 display 가 hidden 을 덮지 않게) */
+.panel [hidden] { display: none !important; }
+/* 폰·터치: 창 아래쪽 단추·접는 제목·설정 켜고 끄기도 44px */
+@media (max-width: 600px), (pointer: coarse) {
+  .panel :is(.mk-foot, .decor-foot, .gfx-body) > button, .panel.qhelp > button, .panel button.barn-all, .cine-skip, .tip-card .tip-ok { min-height: 44px; }
+  details.qach > summary { min-height: 44px; line-height: 32px; }
+  .gfx-row.check, .panel label.row { min-height: 44px; }
+}

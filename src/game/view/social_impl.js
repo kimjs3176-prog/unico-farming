@@ -2,6 +2,7 @@
 import { CROPS, PRODUCTS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
 import { validGift, validClientId, GIFT_MAX } from '../sim/social.js';
+import { filterBar } from '../../ui/cat_chips.js';
 import { saveGame } from '../save.js';
 
 const CATALOG = { ...CROPS, ...PRODUCTS, ...ITEMS };
@@ -71,6 +72,7 @@ export const SocialMethods = {
     const rows = el('div', 'rows');
     const all = { ...eco.inventory.crops, ...eco.inventory.products, ...eco.inventory.items };
     let any = false;
+    const list = [];
     for (const [k, n] of Object.entries(all)) {
       if (!n || !CATALOG[k] || k === 'paddy') continue;
       any = true;
@@ -82,8 +84,10 @@ export const SocialMethods = {
         b.onclick = () => this.sendGift(id, k, c);
         row.append(b);
       }
-      rows.append(row);
+      rows.append(row); list.push([k, row]);
     }
+    const bar = filterBar(list, () => g.audio?.play?.('click', 0.5));
+    if (bar) p.append(bar);
     if (!any) rows.append(el('div', 'mk-empty', '🧺 줄 수 있는 물건이 없어요. 밭·목장·호수에서 모아 보세요'));
     p.append(rows);
   },

@@ -1,5 +1,6 @@
 // 주민 선물 고르기·농장 방 창
 import { h, esc } from '../dom.js';
+import { filterBar } from '../cat_chips.js';
 import { joinQrBox } from '../join_qr.js';
 import { CROPS, PRODUCTS } from '../../game/sim/crops.js';
 import { ITEMS } from '../../game/sim/items.js';
@@ -54,6 +55,7 @@ export const VillagerPanel = {
     const keys = Object.entries(all).filter(([k, n]) => n && ITEMS[k]?.cat !== 'seed').map(([k]) => k);
     const baked = this.itemIconsBaked?.(keys) ?? false;
     let any = false;
+    const list = [];
     for (const [k, n] of Object.entries(all).sort((x, y) => likes.includes(y[0]) - likes.includes(x[0]))) { // 좋아하는 것 먼저
       if (!n || ITEMS[k]?.cat === 'seed') continue;
       any = true;
@@ -76,8 +78,10 @@ export const VillagerPanel = {
         g.npcs.applyRewards(e, r);
         this.closePanel();
       };
-      grid.append(b);
+      grid.append(b); list.push([k, b]);
     }
+    const bar = filterBar(list, () => g.audio.play('click', 0.5));
+    if (bar) p.append(bar);
     if (!any) grid.append(h('div', 'row', '줄 수 있는 물건이 없어요. 작물·과일·물고기를 모아 보세요!'));
     p.append(grid);
   },

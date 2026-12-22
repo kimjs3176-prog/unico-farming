@@ -1,9 +1,12 @@
 // 중반 플레이 화면: 초점 유지 · 팔기 묶음 · 치우기 단추 말 · 가로 폰 드론·낚시 · 가방 설명 · 편지함
+import { ITEMS } from '../src/game/sim/items.js';
+import { CROPS } from '../src/game/sim/crops.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { LAND, PHONE, DESK, value } from './lib/css_env.js';
 import * as market from '../src/ui/panels/market.js';
+import * as chips from '../src/ui/cat_chips.js';
 import * as touch from '../src/ui/touch_action.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -19,12 +22,12 @@ test('사고판 뒤 초점: 같은 물건의 같은 단추로, 물건이 사라�
 });
 
 test('팔기 목록: 작물·목장·물고기·곤충·가공품으로 나뉘어 골라 볼 수 있음', () => {
-  assert.equal(market.sellCat('carrot'), 'crop');
-  assert.equal(market.sellCat('egg'), 'ranch');
-  assert.equal(market.sellCat('fish_carp'), 'fish');
-  assert.equal(market.sellCat('rice_1'), 'crop');
-  const ids = market.SELL_CATS.map(([id]) => id);
-  for (const k of ['carrot', 'egg', 'fish_carp', 'rice_1', 'goods_jam']) assert.ok(ids.includes(market.sellCat(k)), k);
+  assert.equal(chips.sellCat('carrot'), 'crop');
+  assert.equal(chips.sellCat('egg'), 'ranch');
+  assert.equal(chips.sellCat('fish_carp'), 'fish');
+  assert.equal(chips.sellCat('rice_1'), 'crop');
+  const ids = chips.SELL_CATS.map(([id]) => id);
+  for (const k of ['carrot', 'egg', 'fish_carp', 'rice_1', 'goods_jam']) assert.ok(ids.includes(chips.sellCat(k)), k);
 });
 
 test('꾸미기에서 치울 소품 앞에 서면 큰 단추가 놓기가 아니라 치우기라고 말함', () => {
@@ -78,4 +81,13 @@ test('선물이 받아들여지지 않으면(오늘 이미 줌) 물건이 줄지
   const src = read('src/ui/panels/villager.js');
   const ok = src.indexOf('if (!r.ok)'), take = src.indexOf('eco.take(k, 1);');
   assert.ok(ok > 0 && take > ok);
+});
+
+test('선물·팔기 목록: 물건이 적거나 한 종류뿐이면 종류 단추를 붙이지 않고, 많으면 가진 종류만 보여 줌', () => {
+  const FEW = ['carrot', 'egg', 'fish_carp'];
+  assert.equal(chips.chipCats(FEW), null);
+  const crops = Object.keys(CROPS), many = [...crops, ...Object.keys(ITEMS).filter((k) => ITEMS[k].cat === 'fish')];
+  assert.ok(many.length > chips.SELL_CHIPS_MIN);
+  assert.deepEqual(chips.chipCats(many).map(([id]) => id), ['all', 'crop', 'fish']);
+  assert.equal(chips.chipCats(Array(chips.SELL_CHIPS_MIN + 1).fill('carrot')), null, '한 종류뿐');
 });
