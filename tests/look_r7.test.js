@@ -173,3 +173,22 @@ test('밤에 캄캄하던 곳(새 마을·트랙터 창고·방앗간·KOAT)에�
     assert.ok(d < 9, `${n}: ${d.toFixed(1)}m`);
   }
 });
+
+test('낚은 물고기: 카메라 쪽으로 돌아서 옆모습으로 들어 보이고, 끝나면 다시 물 쪽을 봄 (그새 움직였으면 그대로)', async () => {
+  const { NatureView } = await import('../src/game/view/nature_view.js');
+  const run = (move) => {
+    const u = { facing: 3, yaw: 0.4, label: { visible: false } }, rot = [];
+    const m = { position: { set() {} }, rotation: { set: (...a) => rot.push(a) }, userData: { tail: { rotation: {} }, dispose() {} } };
+    const v = { game: { player: { position: { x: 0, y: 0, z: 0 }, unico: u, arrow: {} }, world: { scene: { remove() {} } }, fx: { burst() {} } }, catchShow: { m, t: 0, back: 3, face: 0.4 }, _catchBack: 3 };
+    u.facing = 0.4;
+    NatureView.prototype._animateCatch.call(v, 0.5);
+    assert.equal(NatureView.prototype._waterFacing.call(v), 3, '자랑 중에 다시 던져도 물 쪽');
+    if (move) u.facing = 1.2;
+    NatureView.prototype._animateCatch.call(v, 1.6);
+    return { u, y: rot[0][1] };
+  };
+  const a = run(false), b = run(true);
+  assert.equal(a.u.facing, 3);
+  assert.equal(b.u.facing, 1.2);
+  assert.equal(a.y, a.u.yaw, '몸길이(x 축)가 보는 방향과 직각 → 옆모습');
+});

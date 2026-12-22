@@ -252,7 +252,7 @@ export class NatureView {
     if (!g.player.swimming) {
       const sd = shoreDist(LAYOUT.pond, playerPos.x, playerPos.z); // 물가 굴곡을 따라 (물 안 +)
       if (sd > -2.2 && sd < 0.6) consider(Math.max(0.1, -sd), { label: '🎣 낚시하기', key: 'fish', onInteract: () => this.startFishing(playerPos) });
-      const lk = g.lake?.castFrom(playerPos, g.player.unico.facing);
+      const lk = g.lake?.castFrom(playerPos, this._waterFacing());
       if (lk) {
         const bait = g.angling.useBait ? g.economy.count('bait') : 0;
         consider(lk.pier ? 0.05 : 0.15, { label: `🎣 낚시터에서 낚시하기${bait ? ` · 🪱떡밥 ${bait}` : ''}`, key: 'fish', onInteract: () => this.startFishing(playerPos, lk) });
@@ -325,6 +325,12 @@ export class NatureView {
   }
 
   // ---- 낚시 (연못·낚시터 공통) ----
+  /** 던질 방향: 물고기를 자랑하느라 카메라를 보는 동안에는 그 전에 보던 물 쪽 */
+  _waterFacing() {
+    const c = this.catchShow, f = this.game.player.unico.facing;
+    return c && f === c.face ? c.back : f;
+  }
+
   /** @param lake 낚시터면 LakeView.castFrom 결과 { dir, spot } */
   startFishing(pos, lake = null) {
     loadFish().catch(() => {}); // 낚을 때 바로 들어 보이게 미리 받음
@@ -511,7 +517,10 @@ export class NatureView {
     if (this.catchShow) { g.world.scene.remove(this.catchShow.m); this.catchShow.m.userData.dispose(); }
     const m = FM.makeFish(fish, FM.showLength(fish, size));
     g.world.scene.add(m);
-    this.catchShow = { m, t: 0 };
+    // 카메라 쪽으로 돌아서서 자랑 (뒷모습만 보이지 않게). 끝나면 보던 물 쪽으로 — 그 사이 움직였으면 그대로 둠
+    const u = g.player.unico, back = this._catchBack ?? u.facing, face = g.followCam?.yaw;
+    this.catchShow = { m, t: 0, back, face };
+    if (Number.isFinite(face)) { this._catchBack = back; u.facing = face; }
     // 이름표·화살표가 물고기를 가리지 않게 잠깐 숨김
     const P = g.player;
     if (P.unico.label) P.unico.label.visible = false;
@@ -525,9 +534,11 @@ export class NatureView {
     const p = this.game.player.position, u = this.game.player.unico;
     const rise = Math.min(1, c.t / 0.25);
     c.m.position.set(p.x, p.y + 1.55 + rise * CATCH_RISE + Math.sin(c.t * 6) * 0.03, p.z);
-    c.m.rotation.set(0, u.yaw + Math.PI / 2, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
+    c.m.rotation.set(0, u.yaw, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
     c.m.userData.tail.rotation.y = Math.sin(c.t * 22) * 0.6 * Math.max(0.2, 1 - c.t);
     if (c.t > 1.9) {
+      if (u.facing === c.face && !this.fishing) u.facing = c.back;
+      this._catchBack = null;
       this.game.world.scene.remove(c.m); c.m.userData.dispose(); this.catchShow = null;
       this.game.fx.burst(p.x, p.y + 2.2, p.z, 0xfff3a0, 8);
       if (u.label) u.label.visible = true;
