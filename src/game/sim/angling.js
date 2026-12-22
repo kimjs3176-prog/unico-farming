@@ -139,5 +139,5 @@ export class Angling {
   upgrade() { if (this.nextRod) this.rod++; return this.rodInfo; }
 
   toJSON() { return { rod: this.rod, useBait: this.useBait, req: this.req, fights: this.fights, biggest: this.biggest }; }
-  load(d) { if (!d) return; Object.assign(this, { rod: Math.min(RODS.length - 1, d.rod | 0), useBait: d.useBait !== false, req: d.req || null, fights: d.fights | 0, biggest: d.biggest || null }); }
+  load(d) { if (!d) return; Object.assign(this, { rod: Math.min(RODS.length - 1, d.rod | 0), useBait: d.useBait !== false, req: d.req || null, fights: d.fights | 0, biggest: ITEMS[d.biggest?.fish] ? d.biggest : null }); }
 }

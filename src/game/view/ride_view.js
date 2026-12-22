@@ -173,7 +173,7 @@ export class RideView {
   /** 올라타기 */
   mount(ride) {
     const g = this.game;
-    if (this.current) return;
+    if (this.current || g.herding?.active) return;
     this.current = ride;
     this.runPlowed = 0;
     if (!(this.licCells < 5)) this.licCells = 0; // 5칸을 못 채우고 내렸으면 다음에 이어서 셈
@@ -266,6 +266,7 @@ export class RideView {
       }
     }
     if (!this.current) {
+      if (this.game.herding?.active) return null; // 양 몰이 중에는 타지 않음 (시간이 멈춰 굳어 보이던 것)
       let best = null;
       for (const r of this.rides) {
         const d = Math.hypot(r.vehicle.x - playerPos.x, r.vehicle.z - playerPos.z);

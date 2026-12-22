@@ -110,7 +110,7 @@ export class DecorView {
   start(id) {
     const g = this.game;
     if (g.home?.inside) return g.ui.toast('🏠 집 밖에서 꾸밀 수 있어요');
-    if (g.ride?.driving) return;
+    if (g.ride?.driving) return g.ui.toast('🚜 내린 뒤에 꾸밀 수 있어요');
     this.stop(true);
     g.ui.closePanel();
     g.player.moveTarget = null; // 시작 전에 탭해 걷던 목표는 지움 (도착해서 그 대상이 실행되지 않게)
@@ -218,7 +218,8 @@ export class DecorView {
     // 옮기기·치우기
     const i = this.sim.nearest(s.x, s.z, 1.8);
     if (i < 0) return g.ui.toast('앞에 옮길 소품이 없어요 · 소품 쪽으로 다가가 보세요');
-    const p = this.sim.pickUp(i);
+    const p = this.sim.pickUp(i, kind === 'move');
+    if (!p) return g.ui.toast('🧺 보관함이 가득 찼어요 (99개) · 그대로 두거나 ↔ 옮겨 보세요');
     this.build();
     g.audio.play('pop', 0.6);
     saveGame(g);

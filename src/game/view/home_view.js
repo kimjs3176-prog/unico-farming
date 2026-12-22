@@ -533,7 +533,8 @@ export class HomeView {
   /** 자는 동안 밭 작물·장독·가공소가 조금 자람 (익기 직전까지만: 마무리는 깨어 있을 때). → '작물 6칸·가공품 2개가 더 자랐어요' */
   _overnight(slept) {
     const g = this.game, sec = nightSeconds(slept);
-    const crops = g.farm?.sim?.night?.(sec) || 0;
+    const crops = g.farm?.sim?.night?.(sec, g.smartfarm?.boostLeft ?? 0) || 0;
+    if (g.smartfarm) g.smartfarm.boostUntil -= sec; // 잔 만큼 효과도 지나감
     const jars = (g.farmcraft?.proc?.night?.(sec) || 0) + (g.ranch?.work?.night?.(sec) || 0);
     if (!crops && !jars) return '';
     return `${[crops && `작물 ${crops}칸`, jars && `가공품 ${jars}개`].filter(Boolean).join('·')}${jars ? '가' : '이'} 더 자랐어요`;

@@ -145,10 +145,10 @@ export class DecorSim {
     return DECOR_BY_ID[id].price;
   }
 
-  /** 치우기 (보관함으로) */
-  pickUp(i) {
+  /** 치우기 (보관함으로). 보관함이 가득이면 null (moving: 바로 다시 놓을 것이면 괜찮음) */
+  pickUp(i, moving = false) {
     const p = this.placed[i];
-    if (!p) return null;
+    if (!p || (!moving && this.storedOf(p.id) >= 99)) return null;
     this.placed.splice(i, 1);
     this.stored[p.id] = this.storedOf(p.id) + 1;
     return p;
@@ -156,7 +156,7 @@ export class DecorSim {
 
   /** 옮기기: 치운 뒤 바로 새 자리에 (돈 안 듦) */
   move(i, x, z, rot) {
-    const p = this.pickUp(i);
+    const p = this.pickUp(i, true);
     if (!p) return false;
     return this.place(p.id, x, z, rot ?? p.rot, { money: 0, level: 99 }) === 0;
   }

@@ -88,8 +88,8 @@ export class RanchSim {
     if (a.lastPet === day) return null;
     a.lastPet = day;
     const baby = this.isBaby(a);
-    if (baby) a.age = Math.min(GROW_TIME, a.age + 20);
-    this.xp += 2;
+    if (baby) a.age = Math.min(GROW_TIME - 0.01, a.age + 20);
+    this.xp += 2; // 다 자라는 순간은 tick 에서 (알림·소리)
     return { heartUp: this._gain(a, baby ? 8 : 6), hearts: this.hearts(a) };
   }
 

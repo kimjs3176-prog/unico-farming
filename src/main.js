@@ -12,6 +12,7 @@ import { World } from './game/world.js';
 import { Input, lookHold, touchUI } from './game/input.js';
 import { FollowCamera, BASE_FOV, releaseInput } from './game/camera.js';
 const CAM_KEY = 'unico.cam'; // 터치 기기에서 맞춘 카메라 거리·높이각
+const AWAY = new THREE.Vector3(9999, 0, 9999); // 어느 밭 칸에서도 먼 자리
 import { Player, RUN_SPEED } from './game/player.js';
 import { surfaceAt } from './game/footsteps.js';
 import { FarmView } from './game/view/farm_view.js';
@@ -488,7 +489,7 @@ class Game {
     } else {
       prompt = cand.prompt; // 운전 중 안내 (쟁기 상태)
       this.smartfarm.update(dt, input, pp);
-      this.farm.update(dt, pp);
+      this.farm.update(dt, AWAY); // 운전 중엔 내 좌표가 탈것 기준(0,0)이라 엉뚱한 밭 칸이 빛나던 것
       this.ranch.update(dt, pp);
       this.npcs.update(dt, pp);
       this.rice.update(dt, pp);
