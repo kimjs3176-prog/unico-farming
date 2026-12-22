@@ -34,7 +34,7 @@ export class SmartFarmView {
       if (this.sim.newEvent) { g.ui.smartEvent?.(this.sim.newEvent.name); g.audio.play('alert', 0.8); this.sim.newEvent = null; }
       g.ui.updateSmartfarm(this.sim, mgTick(g, this.sim.time, this.tickRef));
       if (done) this.finish();
-      return { d: -1, label: '스마트팜 제어 중… 패널의 버튼으로 환경을 맞추세요', key: 'smart' };
+      return { d: -1, label: '버튼으로 초록 범위에 맞추세요', key: 'smart' };
     }
     const S = LAYOUT.sensor;
     const ds = Math.hypot(S.x - playerPos.x, S.z - playerPos.z);

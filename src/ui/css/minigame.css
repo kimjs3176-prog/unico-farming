@@ -10,7 +10,12 @@
 .gauge.bad .pin { background: #d9534f; }
 .smart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .smart-timer { font-weight: 900; font-size: 18px; text-align: center; margin-top: 6px; }
-@media (max-width: 600px) { .smart-panel { top: calc(var(--map-b, 150px) + 12px); right: 8px; } }
+/* 폰 세로: 엄지가 닿는 아래쪽에 두어 온실·유니코·알림을 가리지 않음. 제어 중에는 움직일 수 없으므로 그 자리의 단추들은 쉬게 함 */
+@media (max-width: 600px) {
+  .smart-panel { top: auto; bottom: calc(12px + var(--sab, 0px)); left: 8px; right: 8px; width: auto; }
+  .smart-actions button { min-height: 48px; }
+  #ui:has(> .smart-panel) > :is(.touch-btn, .jump-btn, .cam-pad, .bar-toggle, .prompt, .chat, .coach) { display: none !important; }
+}
 
 /* 탈것 운전 버튼 (마우스·터치) */
 .drive-pad { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 18px; pointer-events: none; }

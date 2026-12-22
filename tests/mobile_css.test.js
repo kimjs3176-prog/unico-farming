@@ -2,7 +2,7 @@
 // (브라우저 없이 같은 선택자끼리만 단순 계산 — 규칙 목록·화면 크기는 tests/lib/css_env.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, value, mediaMatches, PHONE, LAND, DESK, DESK2, WIDE } from './lib/css_env.js';
+import { read, RULES, value, mediaMatches, PHONE, LAND, DESK, DESK2, WIDE } from './lib/css_env.js';
 
 test('데스크톱 값은 그대로 (모바일 규칙이 새지 않음)', () => {
   assert.equal(value(WIDE, '.chat', 'bottom'), '12px'); // 넓은 창은 채팅이 바닥 그대로 (좁은 창은 아래 시험)
@@ -134,4 +134,17 @@ test('PC: 창이 떠 있어도 위 HUD·행동 막대·미니맵·채팅은 배�
     assert.equal(zOf(PHONE, c), undefined, `폰 ${c}`);
     assert.equal(zOf(LAND, c), undefined, `가로 폰 ${c}`);
   }
+});
+
+test('세로 폰: 스마트팜·논 패널이 떠도 알림은 평소 자리 그대로 (왼쪽 절반이 화면 밖으로 잘리지 않음)', () => {
+  const css = read('src/ui/css/toast.css'), base = /\n {2}\.toasts \{ right: auto; left: ([^;]+);/.exec(css)[1];
+  const over = /\n {2}#ui:has\(> \.smart-panel, > \.rice-panel\) > \.toasts \{([^}]*)\}/.exec(css)[1];
+  assert.equal(/(?:^|;)\s*left: ([^;]+)/.exec(over)?.[1], base);
+});
+
+test('세로 폰: 스마트팜 제어판은 화면 아래에 붙고, 겹치는 단추(점프·행동·시점)는 숨김', () => {
+  assert.equal(value(PHONE, '.smart-panel', 'top'), 'auto');
+  assert.match(value(PHONE, '.smart-panel', 'bottom'), /^calc\(12px/);
+  const rule = /#ui:has\(> \.smart-panel\) > :is\(([^)]*)\) \{ display: none/.exec(read('src/ui/css/minigame.css'))[1];
+  for (const c of ['.touch-btn', '.jump-btn', '.cam-pad', '.prompt']) assert.ok(rule.includes(c), c);
 });

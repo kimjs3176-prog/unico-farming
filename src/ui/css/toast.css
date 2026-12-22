@@ -64,7 +64,8 @@ body.cine .tip-card { opacity: 0; pointer-events: none; }
   .toasts { right: auto; left: calc((100vw / var(--ui-zoom, 1) - 94px - var(--sar)) / 2); transform: translateX(-50%); align-items: center; top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); }
   .toast { min-width: min(220px, calc(100vw / var(--ui-zoom, 1) - 106px - var(--sal) - var(--sar))); max-width: min(280px, calc(100vw / var(--ui-zoom, 1) - 106px - var(--sal) - var(--sar))); }
   #ui:has(> .herd-hud:not(.hidden), > .event-banner:not([style*="none"])) > .toasts { top: calc(var(--hud-b, 40px) + 96px + var(--tip-h, 0px)); }
-  #ui:has(> .smart-panel, > .rice-panel) > .toasts { top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); align-items: center; }
+  /* 자리(left)도 되돌림: 넓은 화면용 left 12px 가 남으면 가운데 맞춤(-50%) 때문에 왼쪽 절반이 화면 밖으로 잘림 */
+  #ui:has(> .smart-panel, > .rice-panel) > .toasts { left: calc((100vw / var(--ui-zoom, 1) - 94px - var(--sar)) / 2); top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); align-items: center; }
   .tip-card { left: calc(4px + var(--sal)); right: calc(88px + var(--sar)); transform: none; width: auto; max-width: none; flex-wrap: wrap; align-items: flex-start; row-gap: 4px; }
   .tip-tx { flex: 1 1 calc(100% - 40px); } /* 그림(약 24px)+간격 8px 옆에 글이 함께 서도록 */
   .tip-ok { margin-left: auto; }
