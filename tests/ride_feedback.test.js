@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FreeField, Vehicle, RIDE_SPECS, resolvedWheelSpin } from '../src/game/sim/tractor.js';
-import { RideView, RIDES, makeFurrowGeometry, rideStatus, PLOW_COIN } from '../src/game/view/ride_view.js';
+import { RideView, RIDES, makeFurrowGeometry, rideStatus, PLOW_COIN, UNPLOWED, PLOWED } from '../src/game/view/ride_view.js';
 
 test('바퀴: 바위에서는 멈추고, 벽을 스칠 땐 주행 방향으로 굴러간 만큼만 회전', () => {
   assert.equal(resolvedWheelSpin(6, 6.2, 0, 0.2, 0.1, 0), 6);
@@ -73,4 +73,18 @@ test('바위로 거부된 이동은 보상이나 고랑을 만들지 않고 유�
   assert.equal(view._plow(input, v), false);
   assert.equal(coins, PLOW_COIN);
   assert.equal(furrows, 1);
+});
+
+test('트랙터 밭: 칸 색이 재질 색과 겹쳐 곱해지지 않고, 갈면 더 짙어짐', () => {
+  const make = RideView.prototype._make;
+  RideView.prototype._make = () => null; // 탈것 모델 없이 밭만
+  try {
+    const world = { scene: new THREE.Scene() };
+    const view = new RideView({ world, assets: { clone: () => new THREE.Group() }, player: {} });
+    assert.equal(view.cellMat.color.getHexString(), 'ffffff', '재질은 흰색이어야 칸 색 그대로 보임');
+    const seen = new THREE.Color();
+    view.cells.getColorAt(0, seen);
+    assert.equal(seen.getHexString(), UNPLOWED.getHexString());
+    assert.ok(UNPLOWED.r > PLOWED.r && UNPLOWED.g > PLOWED.g, '간 흙이 더 짙음');
+  } finally { RideView.prototype._make = make; }
 });

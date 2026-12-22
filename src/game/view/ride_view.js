@@ -6,7 +6,8 @@ import { touchUI } from '../input.js';
 import { heightAt, normalAt } from '../terrain.js';
 import { makeBike, makeCart } from './ride_models.js';
 
-const GRASS = new THREE.Color(0xb08a5a), PLOWED = new THREE.Color(0x6b4430);
+// 밭 칸 색 (재질은 흰색: 칸 색이 그대로 보임): 안 간 마른 흙 → 간 촉촉한 흙
+export const UNPLOWED = new THREE.Color(0x86633f), PLOWED = new THREE.Color(0x6b4430);
 
 /** 밭 전용 로우폴리 흙고랑. 한 인스턴스에 세 줄, 텍스처 다운로드 없음. */
 export function makeFurrowGeometry(cell) {
@@ -79,7 +80,7 @@ export class RideView {
     this.tractor = this.byId.tractor;
     // 밭 칸 (인스턴스)
     const geo = new THREE.PlaneGeometry(F.cell - 0.15, F.cell - 0.15);
-    this.cellMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 1 });
+    this.cellMat = new THREE.MeshStandardMaterial({ roughness: 1 });
     this.cells = new THREE.InstancedMesh(geo, this.cellMat, F.cols * F.rows);
     this.cells.receiveShadow = true;
     const m = new THREE.Matrix4();
@@ -88,7 +89,7 @@ export class RideView {
       m.makeRotationX(-Math.PI / 2);
       m.setPosition(F.x0 + (c + 0.5) * F.cell, 0.02, F.z0 + (r + 0.5) * F.cell);
       this.cells.setMatrixAt(i, m);
-      this.cells.setColorAt(i, GRASS);
+      this.cells.setColorAt(i, UNPLOWED);
     }
     game.world.scene.add(this.cells);
     this.furrows = new THREE.InstancedMesh(makeFurrowGeometry(F.cell),
@@ -250,7 +251,7 @@ export class RideView {
       this._regrowT = 0;
       const back = this.field.regrow(this.t);
       if (back.length) {
-        for (const i of back) { this.cells.setColorAt(i, GRASS); this._setFurrow(i, null); }
+        for (const i of back) { this.cells.setColorAt(i, UNPLOWED); this._setFurrow(i, null); }
         this.cells.instanceColor.needsUpdate = this.furrows.instanceMatrix.needsUpdate = true;
         this.furrows.visible = this.field.plowedCount > 0;
       }

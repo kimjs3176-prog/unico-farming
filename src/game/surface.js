@@ -132,6 +132,8 @@ export function kindOf(name = '') {
  *  - 봄 꽃송이: 과수원(약 절반) + 활엽수 30%(약 1/4)에 잘게 흩어진 분홍 송이
  *  - 눈 쌓임 배율: 활엽수 1.6, 침엽수 1.2
  */
+/** 꽃송이 칸 수(1m 당): 송이 지름 약 20cm */
+const BLOOM_SCALE = '4.6';
 const LEAF_SEASON = `
   float lr = vLeaf.x, tid = vLeaf.y;
   float isOrc = step(4.5, lr);
@@ -146,15 +148,20 @@ const LEAF_SEASON = `
     diffuseColor.rgb = mix(diffuseColor.rgb, lt, lamt);
   }
   if (uBlossom > 0.001) {
-    // 꽃송이: 잎 노이즈보다 잘게 (지름 15cm 안팎) → 큰 얼룩(곰팡이처럼 보임)이 아니라 송이송이
-    float bn = svn(vSW * 7.0);
-    #if SURF_OCT > 2
-      bn = bn * 0.65 + 0.35 * svn(vSW * 15.0 + 4.1);
-    #endif
-    bn = bn * 0.85 + f * 0.15;
-    float bt = mix(0.62, 0.5, isOrc); // 덮는 양: 과수원 약 절반, 활엽수 약 1/4
-    float bl = uBlossom * max(isOrc, isCan * step(tid, 0.3)) * smoothstep(bt - 0.05, bt + 0.05, bn) * smoothstep(-0.3, 0.4, vSN.y);
-    vec3 bc = mix(uBloomA, uBloomB, step(0.5, fract(tid * 7.0 + bn * 5.0)));
+    // 꽃송이: 칸마다 동그란 송이 하나 (중심까지 거리). 노이즈 경계는 지도 등고선 같은 띠로 보여서 쓰지 않음
+    // 흔들리기 전 자리(vBW)로 → 바람이 불어도 꽃이 잎에 붙어 있음
+    vec3 bp = vBW * ${BLOOM_SCALE}, bi = floor(bp - 0.5);
+    float bd = 9.0, bh = 0.0;
+    for (int n = 0; n < 8; n++) {
+      vec3 bc3 = bi + vec3(float(n & 1), float((n >> 1) & 1), float(n >> 2));
+      float h1 = sh31(bc3), h2 = fract(h1 * 57.31), h3 = fract(h1 * 113.7);
+      vec3 bo = bc3 + 0.5 + (vec3(h1, h2, h3) - 0.5) * 0.5 - bp;
+      float d2 = dot(bo, bo) / mix(0.55, 1.0, h3); // 송이마다 크기가 조금씩 다름
+      if (d2 < bd) { bd = d2; bh = h2; }
+    }
+    float bt = mix(0.5, 0.9, isOrc); // 송이가 핀 칸의 비율: 과수원은 가득, 활엽수는 듬성
+    float bl = uBlossom * max(isOrc, isCan * step(tid, 0.3)) * step(fract(bh * 7.13), bt) * (1.0 - smoothstep(0.34, 0.46, bd + (f - 0.5) * 0.25)) * smoothstep(-0.45, 0.2, vSN.y);
+    vec3 bc = mix(uBloomA, uBloomB, bh) * mix(1.12, 0.9, smoothstep(0.0, 0.4, bd)); // 송이마다 한 색, 가운데가 밝음
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bl);
     totalEmissiveRadiance += bc * 0.08 * bl; // 안개·흐림에 잿빛이 되지 않게 살짝 스스로 밝게
   }
@@ -199,7 +206,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     let vs = 'varying vec3 vSW; varying vec3 vSN; varying vec3 vOP; uniform float uSurfTime; uniform float uSurfWind;\n' + sh.vertexShader;
     if (leaf) {
       // 잎 역할·나무 난수: 합친 숲은 정점 속성(aLeaf), 따로 그리는 나무는 재질 역할 + 나무 위치 난수
-      vs = (leafAttr ? '#define USE_LEAF_ATTR\nattribute float aLeaf;\n' : 'uniform float uLeafRole;\n') + 'varying vec2 vLeaf;\n' + vs.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vs = (leafAttr ? '#define USE_LEAF_ATTR\nattribute float aLeaf;\n' : 'uniform float uLeafRole;\n') + 'varying vec2 vLeaf; varying vec3 vBW;\n' + vs.replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_LEAF_ATTR
           vLeaf = vec2(floor(aLeaf + 0.001), fract(aLeaf) * 2.0);
         #else
@@ -226,10 +233,15 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       #ifdef USE_INSTANCING
         sw4 = instanceMatrix * sw4;
       #endif
-      vSW = (modelMatrix * sw4).xyz;
+      vSW = (modelMatrix * sw4).xyz;${leaf ? `
+      vec4 bw4 = vec4(position, 1.0); // 바람에 흔들리기 전 자리 (꽃송이 무늬)
+      #ifdef USE_INSTANCING
+        bw4 = instanceMatrix * bw4;
+      #endif
+      vBW = (modelMatrix * bw4).xyz;` : ''}
       vOP = position; // 바인드 포즈 기준 좌표: 뼈대 애니메이션에도 무늬가 몸에 붙어 다님
       vSN = normalize(mat3(modelMatrix) * objectNormal);`);
-    const leafHead = leaf ? 'varying vec2 vLeaf; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
+    const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
     sh.fragmentShader = 'varying vec3 vOP; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float snowW = 1.0;
       ${kind !== 'fur' ? `// 시야 구멍: 카메라→캐릭터(몸 가운데, 따라가기 점보다 ${SEE_DROP}m 아래) 원뿔 안 조각을 버림. 안쪽은 다 비우고 가장자리만 얇게 점묘

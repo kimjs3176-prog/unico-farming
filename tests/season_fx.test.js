@@ -6,6 +6,7 @@ import { seasonOf, DAYS_PER_SEASON, SEASONS } from '../src/game/sim/season.js';
 import { FX } from '../src/game/fx.js';
 import { SURF, seasonRole, LEAF_ROLE, leafAttrValue, enhanceMaterial } from '../src/game/surface.js';
 import { applyLeafRole } from '../src/game/assets.js';
+import { RiceView } from '../src/game/view/rice_view.js';
 
 const leafMat = (hex, name = 'leaf') => { const m = new THREE.MeshStandardMaterial({ color: hex, name }); enhanceMaterial(m, 'foliage'); return m; };
 const meshOf = (m) => new THREE.Mesh(new THREE.BoxGeometry(), m);
@@ -223,4 +224,30 @@ test('정적 병합: 질감 있는 잎도 나무마다 aLeaf (합친 메시 원�
   }
   assert.equal(vals.size, 2, '나무 두 그루 → 값 두 개');
   for (const v of vals) assert.equal(Math.floor(v + 0.001), LEAF_ROLE.canopy);
+});
+
+const WINTER_LAWN_MIN = 0.6, WINTER_LAWN_CHROMA = 0.12; // 눈빛: 밝고 색이 거의 없음
+test('겨울이 되면 논둑도 눈빛, 봄이 되면 다시 풀빛', () => {
+  const g = seasonGame();
+  g.assets = { clone: () => new THREE.Group() };
+  g.world.place = () => new THREE.Group();
+  new RiceView(g);
+  const lawns = new Set();
+  g.world.scene.traverse((o) => { if (o.material?.userData?.seasonLawn) lawns.add(o.material); });
+  assert.equal(lawns.size, 1, '논둑 재질에 계절 표시가 있어야 물듦');
+  const [bund] = lawns, sv = new SeasonView(g);
+  sv.apply(winter, false);
+  const w = bund.color.clone(), hi = Math.max(w.r, w.g, w.b), lo = Math.min(w.r, w.g, w.b);
+  assert.ok(lo >= WINTER_LAWN_MIN && hi - lo <= WINTER_LAWN_CHROMA, `겨울 논둑 ${w.toArray()}`);
+  sv.apply(spring, false);
+  assert.ok(bund.color.g > bund.color.r * 1.3, `봄 논둑 ${bund.color.toArray()}`);
+});
+
+test('봄 꽃송이 무늬는 흔들리기 전 자리로 계산 (바람에 꽃이 잎 위를 미끄러지지 않음)', () => {
+  const m = leafMat(0x55aa44); m.userData.leafRole = LEAF_ROLE.canopy;
+  const sh = { uniforms: {}, vertexShader: '#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <color_fragment>' };
+  m.onBeforeCompile(sh);
+  assert.match(sh.vertexShader, /bw4 = vec4\(position, 1\.0\)/);
+  const bloom = sh.fragmentShader.slice(sh.fragmentShader.indexOf('uBlossom > 0.001'), sh.fragmentShader.indexOf('totalEmissiveRadiance += bc'));
+  assert.ok(bloom.includes('vBW') && !bloom.includes('vSW'), '꽃 자리는 vBW 만 씀');
 });

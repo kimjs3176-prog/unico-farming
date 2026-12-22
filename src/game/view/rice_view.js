@@ -66,6 +66,7 @@ export class RiceView {
     const scene = game.world.scene;
     // 논두렁 (풀 덮인 흙둑) — 가로/세로 줄을 하나로 병합
     const bundMat = new THREE.MeshStandardMaterial({ color: 0x7fae4e, roughness: 1 });
+    bundMat.userData.seasonLawn = true; // 풀 덮인 둑: 계절 색을 따라감 (겨울엔 눈) — season_view.tintLawns
     const W = P.cols * P.size + (P.cols + 1) * P.bund, H = P.rows * P.size + (P.rows + 1) * P.bund;
     for (let r = 0; r <= P.rows; r++) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.22, P.bund), bundMat);

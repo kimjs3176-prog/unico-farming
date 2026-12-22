@@ -62,6 +62,8 @@ export function fallScale(p, cam, head) {
   return smooth(1.5, 2.5, dc) * (head ? smooth(0.5, 1.1, segDist(p, cam, head)) : 1);
 }
 
+const LAWN_LIGHT_MAX = 0.34;
+
 export class SeasonView {
   constructor(game) {
     this.game = game;
@@ -152,7 +154,7 @@ export class SeasonView {
     }
   }
 
-  /** 계절 잔디색: 원래 색 × 땅 배율을 풀 색(HSL) 쪽으로, 눈이 쌓이면 눈 색으로 */
+  /** 계절 잔디색 (풀잎보다 밝아지지 않게 LAWN_LIGHT_MAX 까지): 원래 색 × 땅 배율을 풀 색(HSL) 쪽으로, 눈이 쌓이면 눈 색으로 */
   tintLawns(L) {
     const tmp = new THREE.Color(), snow = new THREE.Color(0.86, 0.9, 0.95);
     this.game.world.scene.traverse((o) => {
@@ -161,8 +163,8 @@ export class SeasonView {
         if (!m?.userData?.seasonLawn || !m.color) continue;
         m.userData.baseColor ||= m.color.clone();
         const [h, sa, l] = L.grass;
-        m.color.copy(m.userData.baseColor).lerp(tmp.setHSL(h, sa * 0.9, Math.min(0.55, l + 0.08)), 0.5);
-        if (L.snow > 0) m.color.lerp(snow, Math.min(1, L.snow));
+        m.color.copy(m.userData.baseColor).lerp(tmp.setHSL(h, sa * 0.9, Math.min(LAWN_LIGHT_MAX, l)), 0.5);
+        if (L.snow > 0) m.color.lerp(snow, Math.min(1, L.snow * 1.2));
       }
     });
   }

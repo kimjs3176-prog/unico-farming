@@ -32,7 +32,7 @@ export const GameStory = {
     const R = LAYOUT.ranch.gate;
     if (!f.ranchTip && !this.ride?.driving && Math.hypot(pp.x - R.x, pp.z - R.z) < RANCH_TIP_R) {
       f.ranchTip = true;
-      const t = '🐄 여기는 목장이에요! 사료를 주면 우유·달걀이 생기고, 사료는 장터에서 살 수 있어요';
+      const t = '🐄 여기는 목장이에요! 사료를 주면 우유와 달걀이 생기고, 사료는 장터에서 살 수 있어요';
       if (this.ui.tip) this.ui.tip('ranch', t); else this.ui.toast(t);
     }
     const K = LAYOUT.koat.gate;
