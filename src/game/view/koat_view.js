@@ -175,6 +175,17 @@ export class KoatView {
     return r;
   }
 
+  /**
+   * 외부 체험 부스(특허)를 엶: 처음이면 스탬프·보상, 그 뒤로는 누를 때마다 그 본부 카드 한 장 (코인은 처음만)
+   * @returns { newStamp, card } card 는 새로 열린 카드 또는 null
+   */
+  visitLink(id) {
+    if (!this.book.stamps[id]) return this.record(id, 100);
+    const card = this.tech.unlockNext(id);
+    if (card) this.game.saveTimer = Math.max(this.game.saveTimer || 0, 9);
+    return { newStamp: false, card };
+  }
+
   /** 기술 카드 하나를 엶 (드론 방제 미니게임 등) → 새로 열렸으면 카드, 알림 */
   unlockTech(id) {
     const c = this.tech.unlock(id);

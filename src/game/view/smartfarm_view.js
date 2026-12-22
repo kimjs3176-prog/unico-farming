@@ -103,7 +103,7 @@ export class SmartFarmView {
     const r = this.sim.result();
     g.economy.earn(r.money);
     g.onEvent('smartfarm');
-    if (r.boostSeconds) { this.boostUntil = this.t + r.boostSeconds; this.boostMult = r.boost; }
+    if (r.boostSeconds) { this.boostMult = this.boostLeft > 0 ? Math.max(this.boostMult, r.boost) : r.boost; this.boostUntil = Math.max(this.boostUntil, this.t + r.boostSeconds); }
     g.ui.hideSmartfarm();
     g.audio.play(r.score >= 50 ? 'win' : 'deny');
     g.player.unico.playAction(r.score >= 50 ? 'cheer' : 'think', 2);

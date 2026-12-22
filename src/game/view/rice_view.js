@@ -226,7 +226,7 @@ export class RiceView {
           onApex: () => { g.audio.play('harvest'); g.juice.pop(u.group, 0.2); g.juice?.haptic?.(15); },
           onDone: () => reward(g, tier, { sound: null }),
         });
-        if (this.sim.skillLevel > lv0) g.ui.skillLevelUp?.(`🌾 논농사 Lv.${this.sim.skillLevel}!`);
+        if (this.sim.skillLevel > lv0) { g.ui.skillLevelUp?.(`🌾 논농사 Lv.${this.sim.skillLevel}!`); g.checkTown?.(); } // 논 숙련도 마을 등급에 들어감
         g.ui.toast(`🌾 벼 ${r.amount}단 수확! 예상 등급 ${'★'.repeat(RiceSim.grade(r.quality))} · 숙련도 Lv.${this.sim.skillLevel} · 탈곡장에서 쌀로 만드세요`);
         break;
       }

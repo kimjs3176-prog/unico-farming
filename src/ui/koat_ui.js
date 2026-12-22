@@ -43,8 +43,10 @@ export function installKoatUI(UI) {
       a.href = d.game.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.onclick = () => {
         g.audio.play('click');
-        if (!book.stamps[d.id]) { g.koat.record(d.id, 100); this.toast(`🏷️ ${d.name} 스탬프 획득! (${book.count}/${DIVISIONS.length}) · 새 창에서 특허 체험을 즐겨 보세요`); }
+        const r = g.koat.visitLink(d.id);
+        if (r.newStamp) this.toast(`🏷️ ${d.name} 스탬프 획득! (${book.count}/${DIVISIONS.length}) · 새 창에서 특허 체험을 즐겨 보세요`);
         else this.toast('🔗 새 창에서 특허 체험 페이지를 열었어요');
+        if (r.card) this.toast(`🔬 기술 카드 「${r.card.icon} ${r.card.name}」 획득! 안내데스크의 농업기술 도감에서 볼 수 있어요`, { type: 'reward' });
         setTimeout(() => { if (this.panel === p) this.openKoatBooth(d); }, 50); // 스탬프 표시 갱신
       };
       p.append(a);
@@ -345,7 +347,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatSmart = function (d) {
     this.closePanel();
     const sf = this.game.smartfarm;
-    sf.onFinish = (r) => this.koatResult(d, r.score, [`적정 환경 유지율 ${r.score}%`, '김제·상주 스마트팜 혁신밸리 실증단지에서 기업의 스마트팜 기자재와 기술을 실제 온실에서 시험해요.']);
+    sf.onFinish = (r) => this.koatResult(d, r.score, [`적정 환경 유지율 ${r.score}%`, ...(sf.boostLeft > 0 ? [`🌱 내 밭 성장 ×${sf.boostMult} · ${Math.ceil(sf.boostLeft)}초`] : []), '김제·상주 스마트팜 혁신밸리 실증단지에서 기업의 스마트팜 기자재와 기술을 실제 온실에서 시험해요.']);
     mgCountdown(this.game).then(() => sf.start({ events: true }));
   };
 
