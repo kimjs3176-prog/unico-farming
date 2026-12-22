@@ -240,6 +240,9 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
       for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, L0 - 0.8); if (soft(cx + ux * t, cz + uz * t)) n += 0.5; } // 카메라→얼굴 선 (얼굴 앞 0.8m 까지)
       for (const t of [0.8, 1.6, 2.6]) if (soft(S.x + ux * t, S.z + uz * t)) n += 0.4; // 얼굴 바로 뒤 배경 (가로등 기둥이 머리에서 솟지 않게)
     }
+    if (soft && step.profile && W) { // 두 사람이 다 주인공인 옆모습: 받는 쪽 앞의 가로등 기둥도 비킴
+      for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, 1 - 0.5 / (Math.hypot(W.x - cx, W.z - cz) || 1)); if (soft(cx + (W.x - cx) * t, cz + (W.z - cz) * t)) n += 0.5; }
+    }
     if (A && Math.abs(ndcX(sh.pos, sh.look, A, faceY(step.avoid), fov, aspect)) < 1.1) n += 5;
     if (Math.abs(ndcX(sh.pos, sh.look, S, fS, fov, aspect)) > (opts.fit ?? 0.8) + 0.05) n += 8; // 말하는 얼굴이 화면 끝에 걸림
     if (faceL != null) {

@@ -232,3 +232,18 @@ test('주민 답인사: 곁에서 감정표현을 하면 그 주민이 몸을 �
 test('옷장이 열리면 목표 카드가 내 유니코와 이름표를 가리지 않음', () => {
   assert.match(readFileSync(new URL('../src/ui/theme/panels.css', import.meta.url), 'utf8'), /#ui:has\(> \.wardrobe\) > \.objective \{ visibility: hidden/);
 });
+
+test('선물 장면(옆모습): 받는 쪽 앞을 기둥이 가리면 반대편에서 찍음', async () => {
+  const { faceShot } = await import('../src/game/cutscene.js');
+  const who = (x, z) => ({ group: { position: { x, y: 0, z } }, headH: 1.2, scale: 1 });
+  const giver = who(3.5, 10.8), taker = who(0, 9), step = { face: giver, with: taker, profile: true };
+  const at = (soft) => faceShot(step, { x: 0, y: 4, z: 0 }, 45, 1.6, () => false, { soft });
+  const free = at(() => false).pos;
+  // 받는 쪽과 카메라 사이 가운데에 기둥을 세움
+  const px = free[0] / 2, pz = (free[2] + 9) / 2, POLE = 0.35;
+  const pole = (x, z) => Math.hypot(x - px, z - pz) < POLE;
+  const c = at(pole).pos;
+  let hit = 0;
+  for (let k = 1; k <= 20; k++) { const t = k / 20; if (pole(c[0] * (1 - t), c[2] + (9 - c[2]) * t)) hit++; }
+  assert.equal(hit, 0);
+});
