@@ -3,6 +3,7 @@ import { bedPlants } from './view/greenhouse_plants.js';
 import { heightAt, HILLS, CHESTS, shoreR, shoreDist, shorePolygon, sandWidth, SHORES } from './terrain.js';
 import { Scenery } from './scenery.js';
 import { Precipitation } from './precip.js';
+import { nightPanes } from './night_panes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceMaterial, SURF, setSurfaceDetail, leafAttrValue, easeWet } from './surface.js';
 import { timeOfDay, nightFactor } from './sim/tod.js';
@@ -157,9 +158,9 @@ export function pathNear(x, z, pad = 0) {
 }
 
 export const DAY_LENGTH = 360; // 실제 초 = 게임 하루
-// 애니메이션·상호작용이 있어 병합하면 안 되는 모델
 /** 밤 온실 비닐에 번지는 재배등 밝기 */
 const FILM_GLOW = 0.45;
+// 애니메이션·상호작용이 있어 병합하면 안 되는 모델
 const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fruit_tree', 'thresher', 'tractor', 'hen', 'cloud']);
 const GREY = new THREE.Color(0x9aa4ae);
 const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(0x56645e); // 비 오는 날 빛 (서늘한 회청색)
@@ -614,16 +615,19 @@ export class World {
       kp('barrel', T.x - 1.5, T.z - 1.2, 0); kp('barrel', T.x - 2.0, T.z - 0.8, 0.6); kp('resource_lumber', T.x + 0.4, T.z - 2.3, 0.5);
     }
     // 목장 (CC0 Quaternius 농장 건물)
-    this.place('barn', L.barn.x, L.barn.z, 0, 0.9);
+    const barn = this.place('barn', L.barn.x, L.barn.z, 0, 0.9);
+    let mill = null;
     this.place('silo', L.silo.x, L.silo.z, 0, 0.85, { r: 1.3 });
     this.place('coop', L.coop.x, L.coop.z, Math.PI, 0.85);
     if (this.assets.has('water_tower')) this.place('water_tower', L.waterTower.x, L.waterTower.z, 0.3, 0.9, { r: 1.1 });
     if (this.assets.has('open_barn')) this.place('open_barn', L.shed.x, L.shed.z, -Math.PI / 2, 1);
     if (this.assets.has('tower_windmill')) {
-      const mill = this.place('tower_windmill', L.mill.x, L.mill.z, 0.6, 0.85, { r: 1.8 });
+      mill = this.place('tower_windmill', L.mill.x, L.mill.z, 0.6, 0.85, { r: 1.8 });
       const mb = mill.getObjectByName('Blades') || mill.children[0]?.children.find((c) => /^Blades/.test(c.name));
       if (mb) this.animated.push({ update: (dt) => (mb.rotation.z -= dt * (0.25 + (this.weatherCur?.wind || 0) * 1.5)) });
     }
+    this.panes = nightPanes({ barn, mill }); // 밤이면 창에 불이 켜짐
+    if (this.panes) this.scene.add(this.panes);
     this.place('trough', L.trough.x, L.trough.z, 0);
     for (let i = 0; i < 4; i++) this.place('hay_bale', 23 + (i % 2) * 1.1, -9 + Math.floor(i / 2) * 1.1, i * 0.3, 1, { collide: i < 2 });
     this._fenceRect(L.ranch.x0, L.ranch.z0, L.ranch.x1, L.ranch.z1, { gapX: null, gapZ: L.ranch.gate.z });
@@ -1406,6 +1410,7 @@ export class World {
     if (this.groundWet) { this.groundWet.value = SURF.wet.value; this.groundPud.value = q.level === 'low' ? 0 : 1; this.groundNight.value = nightK; this.groundSky.value.copy(sky); }
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + nightK * 3;
     if (this.filmGlow) this.filmGlow.emissiveIntensity = nightK * FILM_GLOW;
+    this.panes?.setNight(nightK);
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
