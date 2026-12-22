@@ -88,6 +88,9 @@ export function lastRowSpan(spans, cols) {
 /** 선택지 한 줄이 격자에서 차지할 칸: 세로 폰은 잠긴 줄·설명 줄이 한 줄 전체, 가로 폰은 잠긴 줄만 두 칸 */
 const GRID = { stack: { cols: 2, span: (b) => (b.classList.contains('locked') || b.classList.contains('has-note') ? 2 : 1) }, inbox: { cols: 3, span: (b) => (b.classList.contains('locked') ? 2 : 1) } };
 
+/** 지금 격자의 칸 수: 글자 '크게' 면 가로 폰도 두 칸 (dialogue.css .ui-big .dlg-choices 와 같게) */
+export const gridCols = (mode, big) => (mode === 'inbox' && big ? 2 : GRID[mode]?.cols ?? 1);
+
 /** 말소리 고르기: 줄에 준 voice → 말하는 주민 종 → 유니코 종소리. 해설(말하는 사람 없음)·반려견은 없음 */
 export function voiceOf(ln) {
   if (ln.voice && typeof ln.voice === 'object') return ln.voice;
@@ -430,7 +433,7 @@ export class Dialogue {
     for (const b of btns) { b.style.gridColumn = ''; b.classList.remove('fill-end'); }
     const g = GRID[this._mode], last = btns.at(-1);
     if (!g || !last) return;
-    const spans = btns.map(g.span), n = lastRowSpan(spans, g.cols);
+    const spans = btns.map(g.span), n = lastRowSpan(spans, gridCols(this._mode, !!document.body?.classList?.contains('ui-big')));
     if (n !== spans.at(-1)) { last.style.gridColumn = `span ${n}`; last.classList.add('fill-end'); }
   }
 

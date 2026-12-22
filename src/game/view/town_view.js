@@ -243,7 +243,7 @@ export class TownView {
       s.tier = tier;
     }
     s.marker.visible = st.state !== 'done';
-    if (s.pool) s.pool.visible = st.state === 'done';
+    s.lit = st.state === 'done';
     s.obstacle.r = st.state === 'empty' ? 0 : 2.1;
   }
 
@@ -258,12 +258,14 @@ export class TownView {
   update(dt, pp) {
     const g = this.game;
     this.t += dt;
-    townGlow(g.world.nightK || 0);
+    const night = g.world.nightK || 0;
+    townGlow(night);
     for (const i of this.sim.tick(dt)) this._finish(i);
     let best = null, bd = 3.2;
     for (const s of this.sites) {
       const st = this.sim.sites[s.i];
       if (s.type !== st.type || (st.state === 'building') !== !!s.scaf || (st.state === 'done' ? st.tier || 1 : 1) !== (s.tier || 1)) this.sync(s.i);
+      if (s.pool) s.pool.visible = s.lit && night > 0.02; // 낮에는 그리지 않음
       if (s.mesh) {
         // 공사 중: 아래부터 차오름 · 완공 직후: 통 튀어나옴
         const k = st.state === 'building' ? 0.08 + 0.92 * this.sim.progress(s.i) : 1;

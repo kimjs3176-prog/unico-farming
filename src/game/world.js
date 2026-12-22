@@ -6,12 +6,12 @@ import { Precipitation } from './precip.js';
 import { nightPanes } from './night_panes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceMaterial, SURF, setSurfaceDetail, leafAttrValue, easeWet } from './surface.js';
-import { timeOfDay, nightFactor, horizonMix } from './sim/tod.js';
+import { timeOfDay, nightFactor, horizonMix, CLEAR_BLUE } from './sim/tod.js';
 import { lightLevels } from './sim/light_levels.js';
 import { Birds } from './birds.js';
 import { whenFontReady } from './label.js';
 import { shadowRadiusFor } from './shadow_soft.js';
-import { createLampHalos, setLampHalo, isLampBulb } from './lamp_halo.js';
+import { createLampHalos, setLampHalo, setLampPools, isLampBulb } from './lamp_halo.js';
 import { peekTownStar } from './save.js';
 import { marketLights } from './view/market_lights.js';
 import { lakeDockArt } from './view/lake_dock_art.js';
@@ -1220,11 +1220,14 @@ export class World {
       const mat = new THREE.ShaderMaterial({
         uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, conv: { value: 0 }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
         vertexShader: 'attribute float hgt; varying float vH; varying float vY; void main(){ vH = hgt; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx, conv; varying float vH; varying float vY;
+        fragmentShader: `#define CLEAR_BLUE ${CLEAR_BLUE}
+          uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx, conv; varying float vH; varying float vY;
           void main(){ float lift = smoothstep(-4.0, 40.0, vY);
             vec3 c = color * (0.85 + 0.25 * lift);
             float fogk = haze + (1.0 - haze) * (1.0 - smoothstep(-6.0, 24.0, vY)) * 0.55; // 산 아랫자락은 안개에 묻힘
-            vec3 hill = mix(c * lit, horizon, clamp(fogk, 0.0, 0.95)); hill = mix(hill, linearToOutputTexel(vec4(hill, 1.0)).rgb, conv);
+            vec3 hill = mix(c * lit, horizon, clamp(fogk, 0.0, 0.95));
+            if (linearToOutputTexel(vec4(0.5)).r < 0.6) hill = mix(hill, sRGBTransferEOTF(vec4(clamp(hill, 0.0, 1.0), 1.0)).rgb, (1.0 - conv) * CLEAR_BLUE); // 하늘 돔과 같은 식 (scenery.js)
+            hill = mix(hill, linearToOutputTexel(vec4(hill, 1.0)).rgb, conv);
             gl_FragColor = vec4(mix(hill, linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
         side: THREE.DoubleSide, fog: false, depthWrite: true,
       });
@@ -1415,6 +1418,7 @@ export class World {
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     setLampHalo(this.lampHalo, dusk);
+    setLampHalo(this.decorHalo, dusk); setLampPools(this.decorPools, dusk); // 직접 놓은 가로등 (decor_view)
     this.marketLights?.update(season, dusk);
     this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)
     this.rim.position.set(fx - Math.cos(sunA) * 50, 25, fz - 35);

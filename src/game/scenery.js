@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LAYOUT, cellKey } from './world.js';
 import { heightAt, shoreR, shoreDist, sandWidth } from './terrain.js';
 import { SURF, enhanceMaterial } from './surface.js';
-import { horizonMix, nightFactor, ridgeLook, skyConvert, starRise } from './sim/tod.js';
+import { horizonMix, nightFactor, ridgeLook, skyConvert, starRise, CLEAR_BLUE } from './sim/tod.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries as mergeGeo } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -45,7 +45,7 @@ export class Scenery {
         fog: false,
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         // 그라데이션 + 해 원반·번짐 + 해 쪽 지평선 노을 띠 + 밤에는 별·달
-        fragmentShader: `#define CLEAR_BLUE 0.6
+        fragmentShader: `#define CLEAR_BLUE ${CLEAR_BLUE}
           uniform vec3 top, horizon, bottom, sunDir, sunColor, glow; uniform float dusk, night, conv, cloudy, time; varying vec3 vDir;
           float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           void main(){

@@ -1,7 +1,8 @@
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { heightAt } from '../terrain.js';
-import { LAYOUT } from '../world.js';
+import { LAYOUT, radialTexture } from '../world.js';
+import { createLampHalos, createLampPools, lampHeadOf, poolPose } from '../lamp_halo.js';
 import { routineSpots } from '../sim/routine.js';
 import { BOOTH } from './festival_view.js';
 import { DecorSim, DECOR_ALL, DECOR_BY_ID, DECOR_CATS_ALL, DECOR_MAX, outsideZones, snapAhead } from '../sim/decor.js';
@@ -106,6 +107,22 @@ export class DecorView {
       if (obstacle) w.obstacles.push(obstacle);
       return { obj, obstacle };
     });
+    this._lights();
+  }
+
+  /** 놓은 가로등들의 밤 빛무리·바닥 빛 (몇 개를 놓아도 그리기 2번) */
+  _lights() {
+    const w = this.game.world;
+    for (const o of [w.decorHalo, w.decorPools]) if (o) { this.group.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); }
+    const heads = [], spots = [];
+    this.sim.placed.forEach((p, i) => {
+      if (DECOR_BY_ID[p.id].model !== 'lamp') return;
+      const head = lampHeadOf(this.items[i].obj);
+      if (head) { heads.push(head); spots.push(poolPose(p.x, p.z, heightAt)); }
+    });
+    w.decorHalo = createLampHalos(heads);
+    w.decorPools = createLampPools(spots, heads.length ? radialTexture() : null);
+    if (w.decorHalo) this.group.add(w.decorHalo, w.decorPools);
   }
 
   /** 집을 넓혔을 때: 벽 속에 들어간 소품을 보관함으로 → 옮긴 개수 */

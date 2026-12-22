@@ -76,6 +76,9 @@ export function horizonMix(daylight, out = HORIZON) {
 const band = (v, from, to) => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
 export const skyConvert = (daylight, cloud = 0) => Math.max(1 - band(daylight, 0.5, 0.9), band(cloud, 0.4, 0.75));
 
+/** 후처리로 그리는 품질에서 맑은 낮 하늘·먼 산을 파랗게 살리는 양 (0~1) */
+export const CLEAR_BLUE = 0.6;
+
 /** 별·달이 뜬 정도: 해가 막 졌을 때 0 → 캄캄할 때 1 */
 const STARS_FROM = 0.2;
 export const starRise = (daylight) => { const k = Math.min(1, Math.max(0, 1 - daylight / STARS_FROM)); return k * k; };
