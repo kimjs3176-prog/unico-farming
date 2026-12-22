@@ -446,7 +446,7 @@ export class NatureView {
     this.splash(2);
     g.audio.play('bite');
     g.juice.shake(0.2);
-    g.ui.toast('🎣 큰 녀석이 물었다! 꾹 눌러 감고, 빨개지거나 몸부림치면 잠깐 놓아 주세요');
+    if ((g.angling?.fights | 0) < 3) g.ui.toast('🎣 큰 녀석이 물었다! 꾹 눌러 감고, 빨개지거나 몸부림치면 잠깐 놓아 주세요');
     return { d: -1, label: '🎣 힘겨루기!', key: 'fishing', onInteract: () => {} };
   }
 

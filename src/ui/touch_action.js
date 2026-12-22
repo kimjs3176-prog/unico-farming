@@ -16,7 +16,7 @@ export const ACTION = {
   tractor: ['🚜', '타기'], ride: [null, '타기'],
   barn: ['🐄', '열기'], workshop: ['🧀', '열기'], trough: ['🌾', '채우기'], lakeshop: ['🎣', '열기'], smart: ['📡', '열기'], market: ['🛒', '열기'],
   orders: ['📋', '보기'], jars: ['🏺', '가공'], compost: ['🟫', '열기'], lakeboard: ['🏆', '보기'], wardrobe: ['👗', '열기'],
-  eggcatch: ['🥚', '시작'], herd: ['🐑', '시작'], decor: ['🪑', '놓기'], koat: [null, '체험'],
+  eggcatch: ['🥚', '시작'], herd: ['🐑', '시작'], decor: ['🪑', '놓기'], decorpick: ['🧺', '치우기'], koat: [null, '체험'],
   build: ['🏗️', '짓기'], rush: ['🔨', '완성'], player: ['👋', '인사'],
 };
 

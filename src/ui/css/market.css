@@ -113,3 +113,9 @@
 @keyframes mkgainfade { from { opacity: 0; transform: translate(-50%, -80%); } 25% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -80%); } }
 .mk-row .nm .qty { white-space: nowrap; }
 .seed-grid .need-tag { margin-top: 3px; }
+
+/* 팔기: 종류별로 골라 보기 */
+.mk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.mk-chips button { min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: rgba(107,74,46,0.08); color: var(--brown); box-shadow: none; }
+.mk-chips button.on { background: var(--teal-t, #17736b); color: #fff; }
+@media (pointer: coarse) { .mk-chips button { min-height: 44px; } }

@@ -164,8 +164,9 @@ export const QuestsPanel = {
     const mail = h('details', 'lt-box');
     const paintMail = () => {
       const got = g.flags.letters?.got?.length || 0, unread = unreadLetters(g.flags).length;
-      mail.style.display = got ? '' : 'none';
-      if (!got) return;
+      const on = got > 0 && tabNow === 'story'; // 다른 탭에서는 그 탭 내용이 바로 보이게
+      mail.style.display = on ? '' : 'none';
+      if (!on) return;
       mail.innerHTML = '';
       mail.append(h('summary', '', `📬 편지함 <span class="qprog">${unread ? `새 편지 ${unread}` : got}</span>`));
       mail.append(this.letterList());

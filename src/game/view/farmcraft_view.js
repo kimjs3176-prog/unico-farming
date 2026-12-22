@@ -1,4 +1,5 @@
 import { josa } from '../sim/josa.js';
+import { keepFocus } from '../../ui/keep_focus.js';
 import * as THREE from 'three';
 import { LAYOUT } from '../world.js';
 import { CROPS, PRODUCTS } from '../sim/crops.js';
@@ -186,7 +187,8 @@ export class FarmCraftView {
     const p = g.ui.openPanel('🟫 퇴비통');
     const line = () => `재료 ${cm.mats}/${COMPOST_MAX} · 재료 ${COMPOST_PER}개 = 퇴비 1개 (${cm.brewing ? `숙성 중 ${Math.floor(cm.progress * 100)}%` : '재료를 넣으면 숙성 시작'}) · 완성 ${cm.ready}개`;
     let chip = null, ready = 0;
-    const render = () => {
+    const render = () => keepFocus(p, draw);
+    const draw = () => {
       ready = cm.ready;
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');

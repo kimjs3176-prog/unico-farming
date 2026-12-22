@@ -1,5 +1,6 @@
 // 장터 창: 사기·팔기·의상·시설 탭
 import { h, esc } from '../dom.js';
+import { keepFocus } from '../keep_focus.js';
 import { wantedGoods, neededGoods, needText } from '../needs.js';
 import { cropFacts } from '../crop_facts.js';
 import { josa } from '../../game/sim/josa.js';
@@ -10,6 +11,17 @@ import { reward, BUY_SOUND } from '../../game/reward.js';
 import { DECOR_BY_ID } from '../../game/sim/decor.js';
 import { COSTUME } from '../../game/sim/costume.js';
 import { todaySpecial, untilNextShelf, shelfTint } from '../../game/sim/shelf.js';
+
+/** 팔기 목록 묶음 (가진 것이 많을 때만 단추로 골라 봄) */
+export const SELL_CATS = [['all', '전체'], ['crop', '🥕 농작물'], ['ranch', '🥚 목장'], ['fish', '🐟 물고기'], ['bug', '🦋 곤충'], ['etc', '🏺 가공·기타']];
+export const SELL_CHIPS_MIN = 12;
+export function sellCat(k) {
+  if (CROPS[k]) return 'crop';
+  const c = ITEMS[k]?.cat;
+  if (c === 'fish' || c === 'bug' || c === 'ranch') return c;
+  if (c === 'rice' || c === 'fruit') return 'crop';
+  return PRODUCTS[k] ? 'ranch' : 'etc';
+}
 
 /** 설명 줄: 짧은 마디는 한 덩어리(줄바꿈은 마디 사이에서만) → '판매 42🪙' 가 쪼개지지 않음 */
 const meta = (segs) => {
@@ -62,6 +74,7 @@ export const MarketPanel = {
       return r;
     };
     const btnsOf = (r) => r.querySelector('.btns');
+    let pickCat = 'all'; // 팔기 목록에서 고른 묶음
     let baked = false; // 이 탭 묶음을 구운 그림으로 그릴지 (한 탭 안에 이모지와 섞지 않음)
     const icon = (key) => this.itemIcon ? this.itemIcon(key, { baked }) : '';
     const buyRow = (key, _emoji, name, have, price, opts, note = '', locked = '') => {
@@ -102,7 +115,8 @@ export const MarketPanel = {
       const p0 = this.panel;
       setTimeout(() => { if (body.isConnected && this.panel === p0 && this.marketTab === 'sell') render(); }, 290); // 0.12초 흐려짐 + 0.16초 접힘 뒤
     };
-    const render = () => {
+    const render = () => keepFocus(p, draw);
+    const draw = () => {
       const scroll = body.scrollTop;
       const cur = this.marketTab;
       top.innerHTML = '';
@@ -146,6 +160,21 @@ export const MarketPanel = {
         tg.onclick = () => { this.marketAll = !all; render(); };
         head.append(tg);
         body.append(head);
+        const listed = sellables().filter(([k]) => all || eco.count(k) > 0);
+        const cats = SELL_CATS.filter(([id]) => id === 'all' || listed.some(([k]) => sellCat(k) === id));
+        const chips = listed.length > SELL_CHIPS_MIN && cats.length > 2;
+        if (!chips || !cats.some(([id]) => id === pickCat)) pickCat = 'all';
+        if (chips) {
+          const bar = h('div', 'mk-chips');
+          bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '종류별로 보기');
+          for (const [id, label] of cats) {
+            const b = h('button', id === pickCat ? 'on' : '', label);
+            b.setAttribute('aria-pressed', String(id === pickCat));
+            b.onclick = () => { pickCat = id; g.audio.play('click', 0.5); render(); };
+            bar.append(b);
+          }
+          body.append(bar);
+        }
         const rows = h('div', 'rows');
         let shown = 0;
         baked = this.itemIconsBaked?.(sellables().filter(([k]) => all || eco.count(k) > 0).map(([k]) => k)) ?? false;
@@ -155,6 +184,7 @@ export const MarketPanel = {
           const need = needText(want.get(k));
           const have = eco.count(k);
           if (!all && have <= 0) continue;
+          if (pickCat !== 'all' && sellCat(k) !== pickCat) continue;
           shown++;
           const tr = eco.prices[k]?.trend || 0;
           const trend = tr > 0 ? '<span class="trend-up">▲</span>' : tr < 0 ? '<span class="trend-down">▼</span>' : '<span class="trend-flat">–</span>';
@@ -176,7 +206,7 @@ export const MarketPanel = {
         if (!shown) rows.append(h('div', 'mk-empty', '🧺 팔 물건이 없어요. 밭과 목장에서 수확해 오세요!<br><small>‘시세 전체 보기’로 오늘 시세를 볼 수 있어요</small>'));
         body.append(rows);
         const total = ownedValue();
-        if (total > 0) {
+        if (total > 0 && pickCat === 'all') { // 골라 보는 중에는 '모두 판매' 숨김 (보이지 않는 것까지 팔리지 않게)
           foot.style.display = '';
           foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b style="white-space:nowrap">${total.toLocaleString()}🪙</b>`));
           const ab = h('button', 'gold', '🧺 모두 판매하기');

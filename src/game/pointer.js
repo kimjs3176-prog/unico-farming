@@ -39,7 +39,7 @@ export class PromptPick {
  */
 export function arrivalStep(cand, arrivedAt) {
   const p = cand.arrival();
-  if (p?.onInteract && p.key !== 'decor') return { run: p };
+  if (p?.onInteract && p.key !== 'decor' && p.key !== 'decorpick') return { run: p };
   // 비가 오거나 다 익어 표식이 바뀌면 자동 작업 취소 (물 대신 퇴비를 쓰지 않게).
   if (typeof arrivedAt?.key === 'string' && arrivedAt.key.startsWith('plot:')) return {};
   if (!p && arrivedAt?.key && !arrivedAt.closer) return { closer: true };

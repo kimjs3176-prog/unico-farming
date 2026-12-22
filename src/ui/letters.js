@@ -55,6 +55,9 @@ export function unreadCount(flags) {
   return n;
 }
 
+/** 새 편지가 많아도 처음에는 이만큼만 (아래 퀘스트가 밀리지 않게) */
+const NEW_SHOWN = 3;
+
 /** 편지 UI 메서드 (objective.js 를 거쳐 UI.prototype 에 합쳐짐) */
 export const LettersUI = {
   /**
@@ -90,7 +93,7 @@ export const LettersUI = {
       row.append(t);
     }
     const b = h('button', 'gold lt-ok', '확인');
-    b.onclick = () => this.closePanel();
+    b.onclick = () => { this.closePanel(); if (o.back) this.openQuests?.('story'); }; // 편지함에서 열었으면 편지함으로
     row.append(b);
     p.append(row);
     return p;
@@ -101,15 +104,16 @@ export const LettersUI = {
     const L = box(this.game);
     const unread = unreadLetters(this.game.flags);
     const ids = [...unread, ...L.got.filter((id) => !unread.includes(id)).reverse()];
-    const wrap = h('div', 'lt-list');
+    const wrap = h('div', 'lt-list'), old = h('details', 'lt-old'); // 새 편지가 있으면 앞의 몇 통만, 나머지는 접어 둠
     for (const id of ids) {
       const Lt = LETTERS[id];
       if (!Lt) continue;
       const new_ = unread.includes(id);
       const b = h('button', `lt-row${new_ ? ' new' : ''}`, `<span class="ic">${new_ ? '📬' : Lt.icon}</span><span class="nm">${esc(Lt.title)}<small>${esc(Lt.from)}</small></span>${new_ ? '<b class="lt-new">새 편지</b>' : ''}`);
-      b.onclick = () => this.openLetter(id);
-      wrap.append(b);
+      b.onclick = () => this.openLetter(id, { back: true });
+      (!unread.length || (new_ && wrap.childElementCount < NEW_SHOWN) ? wrap : old).append(b);
     }
+    if (old.childElementCount) { old.prepend(h('summary', '', `편지 더 보기 ${old.childElementCount}통`)); wrap.append(old); }
     return wrap;
   },
 };

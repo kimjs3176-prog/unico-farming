@@ -72,3 +72,6 @@
 .book-reward .br-titles small { flex-basis: 100%; font-size: 12px; }
 .book-reward .br-quests { margin: 0 0 8px; }
 .book-reward .br-ok { display: block; width: 100%; margin-top: 4px; font-size: 16px; }
+
+/* 고른 칸 설명: 창 맨 아래에 붙어 다님 */
+.panel > .bag-detail { position: sticky; bottom: -8px; z-index: 3; margin: 8px 0 0; box-shadow: 0 -8px 14px -8px rgba(74,46,24,0.35); }

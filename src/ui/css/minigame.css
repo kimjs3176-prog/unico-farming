@@ -201,3 +201,12 @@
 
 /* 가공 창: 오늘은 재료값이 더 높음 */
 .row .proc-warn { color: #9a4a10; }
+
+/* 가로로 눕힌 폰의 드론 방제: 뿌리기 단추를 판 오른쪽에 (아래에 두면 위아래가 잘림) */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .drone-wrap:not(.portrait) { grid-auto-flow: column; justify-content: center; align-items: center; }
+  .drone-wrap:not(.portrait) .mg-box { width: min(calc(96vw - 116px), calc((100vh - 34px) * 720 / 460 + 10px)); width: min(calc(96vw - 116px), calc((100dvh - 34px) * 720 / 460 + 10px)); }
+  .drone-wrap:not(.portrait) .drone-spray { width: 92px; height: 120px; flex-direction: column; }
+}
+@media (max-width: 600px) { .herd-hud { white-space: nowrap; } }
+.rod-lock { color: #7a5b3a; white-space: nowrap; }

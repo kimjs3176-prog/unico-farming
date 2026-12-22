@@ -175,7 +175,7 @@ export class DecorView {
     const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = (e) => { e.stopPropagation(); fn(); }; bar.append(b); return b; };
     if (m.id) {
       const d = DECOR_BY_ID[m.id];
-      const t = document.createElement('span'); t.className = 'decor-what'; t.textContent = `${d.icon} ${d.name} · ${this.sim.storedOf(m.id) > 0 ? '보관함 (무료)' : `${d.price}🪙`}`; bar.append(t);
+      const t = document.createElement('span'); t.className = 'decor-what'; t.textContent = `${d.icon} ${d.name} · ${this.sim.storedOf(m.id) > 0 ? '보관함 (무료)' : `${d.price.toLocaleString()}🪙`}`; bar.append(t);
       btn('⟳ 돌리기', 'ghost', () => this.rotate());
       btn('✔ 놓기', 'gold', () => this.confirm());
     } else {
@@ -249,7 +249,7 @@ export class DecorView {
     const d = i >= 0 ? DECOR_BY_ID[this.sim.placed[i].id] : null;
     const label = d ? (T ? `✋ ${d.icon} ${d.name} · 눌러서 치우기 (보관함) · ↔ 버튼으로 옮기기` : `✋ ${d.icon} ${d.name} · E 치우기 (보관함) · 아래 버튼으로 옮기기`)
       : T ? '✋ 옮기거나 치울 소품 앞으로 가세요 · ✖ 그만' : '✋ 옮기거나 치울 소품 앞으로 가세요 · Esc 그만';
-    return { d: -1, label, key: 'decor', onInteract: () => this.confirm('pick') };
+    return { d: -1, label, key: 'decorpick', onInteract: () => this.confirm('pick') };
   }
 
   // ------------------------------------------------------------ 꾸미기 창
@@ -263,12 +263,18 @@ export class DecorView {
     p.append(el('p', 'mk-note', '🏡 집 주변과 빈 풀밭에 놓을 수 있어요 (밭·논·목장·트랙터 마당·낚시터·길목·문 앞은 비워 둬요)'));
     const tabs = el('div', 'mk-tabs');
     for (const [id, label] of DECOR_CATS_ALL) { const t = el('button', id === cat ? 'on' : '', label); t.onclick = () => this.open(id); tabs.append(t); }
-    p.append(tabs);
+    // 이미 놓은 것 다루기: 목록 끝이 아니라 탭 바로 아래
+    const row = el('div', 'decor-foot');
+    const mv = el('button', 'ghost', '✋ 놓은 소품 옮기기·치우기');
+    mv.disabled = sim.count === 0;
+    mv.onclick = () => this.start(null);
+    row.append(mv);
+    p.append(tabs, row);
     const grid = el('div', 'cos-grid decor-grid');
     for (const d of DECOR_ALL.filter((x) => x.cat === cat && (!(x.limited || x.tokens) || sim.storedOf(x.id) > 0))) {
       const st = sim.storedOf(d.id), locked = st <= 0 && g.quests.level < d.lv;
       const b = el('button', `cos-slot${locked ? ' locked' : ''}`);
-      b.append(el('span', 'ic', d.icon), el('b', '', d.name), el('small', '', st > 0 ? `🧺 보관함 ${st}개 · 무료` : locked ? `🔒 Lv.${d.lv}` : `${d.price}🪙`));
+      b.append(el('span', 'ic', d.icon), el('b', '', d.name), el('small', '', st > 0 ? `🧺 보관함 ${st}개 · 무료` : locked ? `🔒 Lv.${d.lv}` : `${d.price.toLocaleString()}🪙`));
       b.disabled = locked;
       b.onclick = () => this.start(d.id);
       grid.append(b);
@@ -276,12 +282,6 @@ export class DecorView {
     p.append(grid);
     if (cat === 'fest') p.append(el('p', 'mk-note', '🎪 계절 축제(마지막 날) 장터에서 엽전으로 바꾼 소품이 여기 모여요'));
     if (cat === 'special') p.append(el('p', 'mk-note', '✨ 색이 다른 한정 소품은 장터의 ‘✨ 오늘’ 탭에 날마다 바뀌어 나와요'));
-    const row = el('div', 'decor-foot');
-    const mv = el('button', 'ghost', '✋ 옮기기·치우기');
-    mv.disabled = sim.count === 0;
-    mv.onclick = () => this.start(null);
-    row.append(mv);
-    p.append(row);
   }
 
   toJSON() { return this.sim.toJSON(); }

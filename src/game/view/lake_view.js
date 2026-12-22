@@ -1,4 +1,5 @@
 import { cloneMaterial } from '../surface.js';
+import { keepFocus } from '../../ui/keep_focus.js';
 import { shoreR, shoreDist } from '../terrain.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
@@ -324,7 +325,8 @@ export class LakeView {
     const g = this.game, A = g.angling, eco = g.economy, ui = g.ui;
     const p = ui.openPanel('🎣 유니코 낚시 가게');
     p.dataset.kind = 'lakeshop';
-    const render = () => {
+    const render = () => keepFocus(p, draw);
+    const draw = () => {
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
       body.append(h('div', 'chip', `🪙 보유 <span class="money">${eco.money.toLocaleString()}</span> 코인`));
@@ -347,7 +349,7 @@ export class LakeView {
             render();
           };
           row.append(b);
-        }
+        } else if (!own) row.append(h('small', 'rod-lock', `🔒 ${RODS[i - 1].name} 먼저`));
         rows.append(row);
       }
       body.append(rows);

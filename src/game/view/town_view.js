@@ -343,7 +343,7 @@ export class TownView {
       const why = isNext ? this.sim.whyNotUpgrade(i, eco.money, g.quests.level) : `★${t - 1} 다음에`;
       b.className = 'tier-buy ' + (why ? (/Lv|다음/.test(why) ? 'locked' : '') : 'gold');
       // 단추에 값과 레벨 조건을 함께: '2,000🪙 · Lv.4'
-      b.innerHTML = `${isNext ? '' : '🔒 '}${price.toLocaleString()}🪙 · Lv.${lv}`;
+      b.innerHTML = `${isNext ? (why ? '' : '⬆️ 올리기 ') : '🔒 '}${price.toLocaleString()}🪙 · Lv.${lv}`;
       b.disabled = !!why;
       if (why) { b.title = why; r.querySelector('small').insertAdjacentHTML('afterend', `<small class="tier-why">${/Lv/.test(why) ? '🔒 ' : ''}${why}</small>`); }
       b.onclick = () => this.upgradeTier(i);

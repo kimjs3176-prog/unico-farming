@@ -201,8 +201,6 @@ export const BagPanel = {
     if (!all.length) {
       p.append(h('div', 'bag-empty', '<span class="be-ic" aria-hidden="true">🧺</span><b>가방이 비었어요</b><small>밭에서 수확하거나 낚시·곤충 잡기로 채워 보세요!</small>'));
     }
-    // 설명 카드는 맨 위 (폰에서 칸을 눌러도 화면 안에 보이게)
-    if (all.length) { detail.innerHTML = '<small>칸을 누르면 이름·값·나는 곳을 보여 줘요</small>'; p.append(detail); }
     for (const [sec, title] of SECTIONS) {
       const items = all.filter((x) => x[2] === sec);
       if (!items.length) continue;
@@ -224,6 +222,8 @@ export const BagPanel = {
     p.append(h('p', 'mk-note bag-foot', `🥕 밭농사 Lv.${g.farm.sim.level} · 🌾 논농사 Lv.${g.rice.sim.skillLevel} · 📖 도감 ${BOOK_CATS_3D.map((k) => { const pr = c.progress(k); return `${CATEGORY_NAMES[k]} ${pr.got}/${pr.total}`; }).join(' · ')}`));
     const s = eco.stats;
     p.append(h('p', 'mk-note bag-foot', `누적 수입 ${s.earned.toLocaleString()}🪙 · 지출 ${s.spent.toLocaleString()}🪙 · 판매 ${s.sold.toLocaleString()}개`));
+    // 설명 카드는 창 아래에 붙어 있음 (목록이 길어도 어느 칸을 누르든 늘 보이게)
+    if (all.length) { detail.innerHTML = '<small>칸을 누르면 이름·값·나는 곳을 보여 줘요</small>'; p.append(detail); }
   },
 
   openSeedPicker(onPick, { fert = 0 } = {}) {

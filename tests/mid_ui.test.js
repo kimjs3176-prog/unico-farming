@@ -1,0 +1,56 @@
+// 중반 플레이 화면: 초점 유지 · 팔기 묶음 · 치우기 단추 말 · 가로 폰 드론·낚시 · 가방 설명 · 편지함
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { LAND, PHONE, DESK, value } from './lib/css_env.js';
+import * as market from '../src/ui/panels/market.js';
+import * as touch from '../src/ui/touch_action.js';
+
+const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+test('사고판 뒤 초점: 같은 물건의 같은 단추로, 물건이 사라지면 그 자리의 다음 단추로', async () => {
+  const { refocusIndex } = await import('../src/ui/keep_focus.js');
+  const b = (row, text, disabled = false) => ({ row, text, disabled });
+  const list = [b('', '사기'), b('a', '1개'), b('a', '5개'), b('b', '1개'), b('b', '5개', true)];
+  assert.equal(refocusIndex(list, { row: 'b', text: '1개', index: 3 }), 3);
+  assert.equal(refocusIndex(list, { row: 'b', text: '5개', index: 4 }), 3, '못 누르게 되면 같은 줄의 다른 단추');
+  assert.equal(refocusIndex(list, { row: 'gone', text: '전부 90', index: 2 }), 2, '사라진 줄이면 그 차례');
+  assert.equal(refocusIndex([], { row: '', text: '', index: 0 }), -1);
+});
+
+test('팔기 목록: 작물·목장·물고기·곤충·가공품으로 나뉘어 골라 볼 수 있음', () => {
+  assert.equal(market.sellCat('carrot'), 'crop');
+  assert.equal(market.sellCat('egg'), 'ranch');
+  assert.equal(market.sellCat('fish_carp'), 'fish');
+  assert.equal(market.sellCat('rice_1'), 'crop');
+  const ids = market.SELL_CATS.map(([id]) => id);
+  for (const k of ['carrot', 'egg', 'fish_carp', 'rice_1', 'goods_jam']) assert.ok(ids.includes(market.sellCat(k)), k);
+});
+
+test('꾸미기에서 치울 소품 앞에 서면 큰 단추가 놓기가 아니라 치우기라고 말함', () => {
+  assert.match(read('src/game/view/decor_view.js'), /key: 'decorpick', onInteract/);
+  assert.match(read('src/ui/touch_action.js'), /decorpick: \['🧺', '치우기'\]/);
+  assert.ok(touch);
+});
+
+test('가로 폰: 드론 뿌리기 단추는 판 옆에, 힘겨루기 중 알림은 왼쪽에', () => {
+  assert.equal(value(LAND, '.drone-wrap:not(.portrait)', 'grid-auto-flow'), 'column');
+  assert.notEqual(value(PHONE, '.drone-wrap:not(.portrait)', 'grid-auto-flow'), 'column');
+  assert.equal(value(LAND, '#ui:has(> .reel-hud:not(.hidden)) > .toasts', 'right'), 'auto');
+});
+
+test('폰에서 창이 떠 있으면 알림은 가장 새 것 한 장만, PC 는 그대로', () => {
+  const sel = 'body.panel-open:not(.panel-see) #ui > .toasts > .toast:not(:last-child)';
+  assert.equal(value(LAND, sel, 'display'), 'none');
+  assert.equal(value(PHONE, sel, 'display'), 'none');
+  assert.notEqual(value(DESK, sel, 'display'), 'none');
+});
+
+test('가방: 고른 칸 설명은 창 아래에 붙어 목록이 길어도 보임', () => {
+  for (const env of [DESK, PHONE, LAND]) assert.equal(value(env, '.panel > .bag-detail', 'position'), 'sticky');
+});
+
+test('편지함에서 연 편지를 닫으면 편지함으로 돌아가고, 다른 탭에서는 편지함이 내용을 밀지 않음', () => {
+  assert.match(read('src/ui/letters.js'), /if \(o\.back\) this\.openQuests/);
+  assert.match(read('src/ui/panels/quests.js'), /got > 0 && tabNow === 'story'/);
+});

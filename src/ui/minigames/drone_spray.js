@@ -154,7 +154,7 @@ export function playDrone(game) {
       c.fillText(low ? (P ? '충전!' : '충전대로!') : (P ? '💧' : '💧 약통'), b3[0] + kw + 18, HY + 29);
       // 아래 안내
       c.fillStyle = 'rgba(60,40,20,0.75)'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'center';
-      c.fillText(P ? '밭을 끌어 이동 · 💧 누르는 동안 뿌리기' : T ? '밭을 끌어 이동 · 아래 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
+      c.fillText(P ? '밭을 끌어 이동 · 💧 누르는 동안 뿌리기' : T ? '밭을 끌어 이동 · 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
         : '마우스로 이동·꾹 눌러 뿌리기 · 방향키+스페이스 · 빈 약통은 H 에서 충전', W / 2, H - 14);
     }
 
