@@ -200,7 +200,7 @@ export function cloneMaterial(m) {
 /** 나무(통나무·상자·울타리)는 흙보다 약하게 */
 export const WOOD_NIGHT = 0.6;
 const soilGlowGlsl = (k) => `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSoilNight${k === 1 ? '' : ` * ${k.toFixed(2)}`};`;
-const addSoilGlow = (sh, k = 1) => {
+export const addSoilGlow = (sh, k = 1) => {
   sh.uniforms.uSoilNight = SURF.soilNight;
   sh.fragmentShader = 'uniform float uSoilNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', soilGlowGlsl(k));
 };

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { soilGlow, enhanceMaterial, SURF, WOOD_NIGHT } from '../src/game/surface.js';
+import { warmWood } from '../src/game/assets.js';
 import { SOIL_NIGHT } from '../src/game/world.js';
 
 const compile = (m) => {
@@ -31,4 +32,10 @@ test('밤의 나무(통나무·상자)는 흙보다 약하게 밝히고, 돌·�
   const wood = compile(enhanceMaterial(new THREE.MeshStandardMaterial({ name: 'wood' }), 'wood'));
   assert.ok(wood.fragmentShader.includes(`uSoilNight * ${WOOD_NIGHT.toFixed(2)}`));
   for (const kind of ['stone', 'paint']) assert.doesNotMatch(compile(enhanceMaterial(new THREE.MeshStandardMaterial({ name: kind }), kind)).fragmentShader, /uSoilNight/, kind);
+});
+
+test('KayKit 통나무·자재 묶음도 밤에 나무만큼 밝힘', () => {
+  const m = new THREE.MeshStandardMaterial({ name: 'hexagons_medieval' });
+  warmWood(m);
+  assert.ok(compile(m).fragmentShader.includes(`uSoilNight * ${WOOD_NIGHT.toFixed(2)}`));
 });

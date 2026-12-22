@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadUnicoMesh, prebuildTemplates } from './unico.js';
 import { SPECIES_IDS } from './species.js';
 import { loadSettings, resolveQuality } from './quality.js';
-import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE } from './surface.js';
+import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE, addSoilGlow, WOOD_NIGHT } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 부품이 많은 움직이는 모델: 같은 부모 아래 같은 질감 종류의 부품을 정점 색으로 합쳐 그리기 횟수 감소 */
@@ -274,11 +274,12 @@ export function skinSpheres(scene, pad = SKIN_SPHERE_PAD) {
 }
 
 /** KayKit 소품의 붉은 나무·흙을 게임의 따뜻한 갈색으로 (한 장짜리 색 그림이라 셰이더에서 붉은 쪽만 옮김) */
-function warmWood(m) {
+export function warmWood(m) {
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { float redW = smoothstep(1.6, 2.6, diffuseColor.r / max(diffuseColor.g, 1e-3));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.2, 0.095) * clamp(diffuseColor.r / 0.34, 0.45, 1.2), redW); }`);
+    addSoilGlow(sh, WOOD_NIGHT); // 밤에 통나무·자재가 까맣지 않게
   };
 }
 
