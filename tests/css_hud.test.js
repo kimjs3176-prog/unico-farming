@@ -159,3 +159,10 @@ test('setOnline: 붙어 있다가 끊기면 2.5초 뒤 알림 한 번, 바로 �
     assert.match(toasts[1][0], /다시 연결됐어요/);
   } finally { t.mock.timers.reset(); }
 });
+
+test('미니게임 안내: 키보드 글(숫자 키·←→·WASD)은 터치 화면에 나오지 않음', () => {
+  for (const line of read('src/ui/koat_ui.js').split('\n').filter((l) => /^\s*how: /.test(l))) {
+    assert.doesNotMatch(line.replace(/<span class="hint-kbd">.*?<\/span>/g, ''), /숫자 키|←|→/, line.trim());
+  }
+  for (const f of ['smartfarm_view', 'herding_game']) assert.match(read(`src/game/view/${f}.js`), /controls: touchUI\(\) \? /, f);
+});

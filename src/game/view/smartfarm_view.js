@@ -1,6 +1,7 @@
 import { SmartFarmSim, SMART_TIME } from '../sim/smartfarm.js';
 import { LAYOUT } from '../world.js';
 import { mgIntro, mgLoadFail, mgResult, mgTick } from '../../ui/minigame_frame.js';
+import { touchUI } from '../input.js';
 import { DRONE_STARS, DRONE_TIME, SPREAD_AFTER } from '../sim/drone.js';
 import { h } from '../../ui/dom.js';
 
@@ -64,7 +65,7 @@ export class SmartFarmView {
       rules: [['🐛', `${DRONE_TIME}초 동안 밭에 생기는 병해충 칸으로 날아가 약을 뿌려 고쳐요 (빨리 고치면 보너스)`],
         ['⏱️', `그대로 두면 ${SPREAD_AFTER}초 뒤 옆 칸으로 번져요 — 고리가 빨개지면 급해요!`],
         ['💧', '깨끗한 칸에 뿌리면 약 낭비로 감점 · 약통이 비면 충전대(H)에 내려앉아 채워요']],
-      controls: ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스', '터치: 끌어서 이동 + 💧 버튼'],
+      controls: touchUI() ? ['끌어서 이동', '💧 버튼을 꾹 눌러 뿌리기'] : ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스'],
       onStart: () => this.drone(),
     });
   }

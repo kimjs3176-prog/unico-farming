@@ -27,6 +27,7 @@
 .mk-sellhead button { padding: 6px 10px; font-size: 13px; }
 .mk-empty { text-align: center; padding: 26px 10px; color: #74604c; line-height: 1.6; }
 .mk-note { font-size: 13px; color: #74604c; margin: 12px 2px 0; }
+.mk-note + .mk-tabs { margin-top: 8px; }
 .trend-flat { color: #aaa; }
 .need-tag { display: inline-block; padding: 1px 7px; border-radius: 9px; background: #fff0c9; color: #7a4f12; font-size: 12px; white-space: nowrap; }
 .mk-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 2px dashed rgba(107,74,46,0.18); }

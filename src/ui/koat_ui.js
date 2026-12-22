@@ -257,7 +257,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatStages = function (d) {
     const round = makeStagesRound();
     this.koatRun(d, {
-      how: '스타트업에 지금 가장 필요한 지원을 골라 단계를 올려 주세요! (숫자 키 1·2·3)',
+      how: '스타트업에 지금 가장 필요한 지원을 골라 단계를 올려 주세요!<span class="hint-kbd"> (숫자 키 1·2·3)</span>',
       items: round, timePer: 10,
       render: (s, el) => {
         const k = round.indexOf(s);
@@ -361,7 +361,7 @@ export function installKoatUI(UI) {
       return `<div class="koat-meter"><div class="scale"><i class="ok" style="${le ? `left:0;width:${pos(lim)}%` : `left:${pos(lim)}%;right:0`}"></i><i class="lim" style="left:${pos(lim)}%"></i><i class="needle" style="--to:${pos(it.value)}%"></i></div><div class="read"><b>${it.value.toLocaleString()}</b> ${it.unit}</div></div>`;
     };
     this.koatRun(d, {
-      how: '검정 라인에 올라온 트랙터의 측정값을 기준과 비교해 판정하세요. (← 적합 · → 부적합)',
+      how: '검정 라인에 올라온 트랙터의 측정값을 기준과 비교해 판정하세요.<span class="hint-kbd"> (← 적합 · → 부적합)</span>',
       items: round, timePer: 8,
       render: (it, el) => { el.innerHTML = `<div class="koat-insp1"><div class="nm">🚜 ${it.name}</div><div class="std">기준 ${it.std}${it.unit ? ' ' + it.unit : ''}</div>${gauge(it)}</div>`; },
       choices: () => [{ label: '✅ 적합', value: true, key: '←', code: ['ArrowLeft', 'KeyA'], cls: 'okc' }, { label: '⛔ 부적합', value: false, key: '→', code: ['ArrowRight', 'KeyD'], cls: 'ngc' }],
@@ -376,7 +376,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatCarbon = function (d) {
     const round = makeCarbonRound();
     this.koatRun(d, {
-      how: '영농 방법 카드가 한 장씩 나와요. 온실가스를 줄이면 <b>🌿 감축</b>, 늘리면 <b>💨 배출</b>! (← · →)',
+      how: '영농 방법 카드가 한 장씩 나와요. 온실가스를 줄이면 <b>🌿 감축</b>, 늘리면 <b>💨 배출</b>!<span class="hint-kbd"> (← · →)</span>',
       items: round, timePer: 7,
       render: (c, el) => { el.innerHTML = `<div class="koat-bigcard">${c.text}</div>`; },
       choices: () => [{ label: '🌿 감축', value: true, key: '←', code: ['ArrowLeft', 'KeyA'], cls: 'okc' }, { label: '💨 배출 증가', value: false, key: '→', code: ['ArrowRight', 'KeyD'], cls: 'ngc' }],

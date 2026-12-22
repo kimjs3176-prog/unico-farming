@@ -1,4 +1,5 @@
 // 미니게임: 양 몰이 — 놀이 코드 (시작 안내를 누를 때 받음, herding.js 의 Herding 에 붙음)
+import { touchUI } from '../input.js';
 import * as THREE from 'three';
 import { LAYOUT } from '../world.js';
 import { heightAt } from '../terrain.js';
@@ -13,7 +14,7 @@ export const HerdingGame = {
     mgIntro(this.game, {
       id: 'herd', icon: '🐑', title: '양 몰이', unit: '마리', th: [3, 5, 6], countdown: false,
       rules: [['🐑', `흩어진 양 ${N}마리를 ${DUR}초 안에 오른쪽 우리로 몰아요 (입구는 서쪽)`], ['🏃', '양은 나와 콩이를 피해 달아나요. 뒤에서 살살 밀어 주세요'], ['⏱️', '모두 넣으면 남은 시간만큼 보너스']],
-      controls: ['WASD·방향키', '조이스틱', '화면 클릭 이동'],
+      controls: touchUI() ? ['조이스틱', '화면을 눌러 이동'] : ['WASD·방향키', '화면 클릭 이동'],
       onStart: () => this.start(),
     });
   },
