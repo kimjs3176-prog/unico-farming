@@ -15,7 +15,7 @@ import { marketLights } from './view/market_lights.js';
 import { lakeDockArt } from './view/lake_dock_art.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
-export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [-6.2, -4.4], [4.2, -15.6], [-4.6, -16.4]];
+export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [4.2, -15.6], [-4.6, -16.4]];
 
 /** 월드 레이아웃 상수 (m). +X 동쪽, +Z 남쪽, 스폰 (0,0,9) */
 export const LAYOUT = {
@@ -775,6 +775,7 @@ export class World {
     boat.add(hull, rim, seat, inner, oar);
     boat.position.set(K.pier[1].x0 - 1.0, 0.16, (K.pier[1].z0 + K.pier[1].z1) / 2 - 0.4);
     boat.rotation.y = 0.15;
+    for (const k of [-0.95, 0, 0.95]) this.obstacles.push({ x: boat.position.x + Math.sin(0.15) * k, z: boat.position.z + Math.cos(0.15) * k, r: k ? 0.42 : 0.56 }); // 헤엄쳐 배를 뚫고 지나가지 않게
     this.scene.add(boat);
     this.staticObjs.push(boat);
     // 뱃머리에서 부두 기둥까지 느슨한 밧줄

@@ -428,6 +428,7 @@ export class HomeView {
     this.roomLight.intensity = 0.9 + night * 2.4;
     this.roomLampMat.emissiveIntensity = 0.3 + night * 1.8;
     this.roomGlass.emissive.setHex(night > 0.5 ? 0x1b2a55 : 0x9fd3ea);
+    this.roomGlass.color.setHex(night > 0.5 ? 0x24345e : (this._glassDay ??= this.roomGlass.color.getHex())); // 방 불빛을 받아 밤에도 하늘색으로 보이던 것
     this.roomGlass.emissiveIntensity = night > 0.5 ? 0.6 : 0.5;
     if (this.room.fire) { const f = this.room.fire; f.scale.y = 1 + Math.sin(performance.now() / 90) * 0.12; f.material.emissiveIntensity = 1.4 + Math.sin(performance.now() / 70) * 0.3; }
     // 옷장 미리보기: 창이 닫히면 카메라를 원래대로

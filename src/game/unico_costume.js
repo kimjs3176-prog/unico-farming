@@ -106,8 +106,8 @@ const BUILD = {
       [torus(0.17, 0.035, { r: [Math.PI / 2, 0, 0], s: [1, 0.9, 1], p: [0, 0.84 - BODY.y, 0.01] }), yD], // 깃
     ];
     for (const h of [0.72, 0.6, 0.48]) body.push([sph(0.024, { p: onBody(h, 0, 0.05 + Math.max(0, 0.5 - h) * 0.18).toArray() }), btn]);
-    const arm = (sx) => [sleeve(sx, 0.78, 0.09, y), [torus(0.085, 0.016, { q: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), handLocal(sx).normalize()), p: handLocal(sx).multiplyScalar(0.78).toArray() }), yD]];
-    const boot = (sx) => [[cyl(0.124, 0.13, 0.19, { p: legLocal(sx, 0.095).toArray() }, 20), yD]];
+    const arm = (sx) => [sleeve(sx, 0.78, 0.103, y), [torus(0.097, 0.016, { q: new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), handLocal(sx).normalize()), p: handLocal(sx).multiplyScalar(0.78).toArray() }), yD]];
+    const boot = (sx) => [[cyl(0.124, 0.13, 0.19, { p: legLocal(sx, 0.095).toArray() }, 20), yD], [sph(0.138, { s: [1, 0.62, 1.22], p: legLocal(sx, 0.075).add(V(0, 0, 0.05)).toArray() }), yD]]; // 장화 코: 발끝까지 덮음
     // 비 모자 (챙 넓은 모자, 뒤로 길게)
     const head = [
       [cyl(0.5, 0.56, 0.03, { s: [1, 1, 1.12], r: [-0.12, 0, 0], p: [0, 0.32, -0.06] }, 32), y],

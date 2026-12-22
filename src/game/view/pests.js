@@ -35,7 +35,7 @@ export class Pests {
 
   _warn(p, text) {
     const g = this.game;
-    p.mark = makeLabel('❗', { color: '#ffffff', bg: 'rgba(217,56,76,0.95)', size: 40 });
+    p.mark = makeLabel('!', { color: '#231916', bg: '#ffe066', size: 40 });
     p.mark.position.y = p.kind === 'crow' ? 0.9 : 1.7;
     p.root.add(p.mark);
     g.ui.toast(text);

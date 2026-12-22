@@ -5,7 +5,8 @@ import { touchUI } from '../input.js';
 
 const THRESH_TIME = 6;
 const THRESH_BAND = [0.55, 0.9]; // 알맞은 드럼 속도
-import { RiceSim, RICE_STAGES, WATER_MAX, thresh } from '../sim/rice.js';
+import { RiceSim, RICE_STAGES, WATER_MAX, thresh, bundLift } from '../sim/rice.js';
+import { setLift } from '../terrain.js';
 import { LAYOUT } from '../world.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
@@ -67,6 +68,7 @@ export class RiceView {
     this.paddies = [];
     const scene = game.world.scene;
     // 논두렁 (풀 덮인 흙둑) — 가로/세로 줄을 하나로 병합
+    setLift((x, z) => bundLift(P, x, z)); // 두렁을 밟으면 그 위로 올라섬 (발이 흙에 묻히던 것)
     const bundMat = new THREE.MeshStandardMaterial({ color: 0x7fae4e, roughness: 1 });
     bundMat.userData.seasonLawn = true; // 풀 덮인 둑: 계절 색을 따라감 (겨울엔 눈) — season_view.tintLawns
     const W = P.cols * P.size + (P.cols + 1) * P.bund, H = P.rows * P.size + (P.rows + 1) * P.bund;

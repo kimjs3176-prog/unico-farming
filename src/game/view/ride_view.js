@@ -60,7 +60,7 @@ export function dismountSpot(v, yard, isBlocked = () => false, D = 2.4, pad = 0.
  * 내릴 때 D = 차체 옆으로 비켜서는 거리
  */
 export const RIDES = [
-  { id: 'tractor', name: '트랙터', icon: '🚜', seat: { back: 0.72, side: 0, h: 1.42, scale: 0.72 }, reach: 3.2, D: 2.4, plow: true, sound: 'ignite', engine: 'tractor' },
+  { id: 'tractor', name: '트랙터', icon: '🚜', seat: { back: 0.72, side: 0, h: 1.36, scale: 0.65 }, reach: 3.2, D: 2.4, plow: true, sound: 'ignite', engine: 'tractor' },
   { id: 'bike', name: '자전거', icon: '🚲', seat: { back: 0.22, side: 0, h: 0.62, scale: 0.72 }, reach: 2.2, D: 1.3, pedal: true, sound: 'click', engine: 'bike' },
   { id: 'cart', name: '농장 카트', icon: '🛻', seat: { back: -0.02, side: -0.28, h: 0.66, scale: 0.72 }, reach: 2.8, D: 2.0, sound: 'ignite', engine: 'cart' },
 ];

@@ -117,6 +117,24 @@ export class RiceSim {
 
 function fresh() { return { state: 'dry', stage: 0, progress: 0, water: 0, quality: 50, weeds: 0 }; }
 
+/** 논두렁 높이(m)와 가장자리에서 올라서는 거리 */
+export const BUND_H = 0.22, BUND_EASE = 0.2;
+/** (x, z) 에서 논두렁을 밟는 높이. P = LAYOUT.paddy { cols, rows, size, bund, x0, z0 } */
+export function bundLift(P, x, z) {
+  const per = P.size + P.bund, off = (v, n) => { // 한 방향: 둑까지 거리(위면 0), 논 밖이면 바깥 둑까지
+    const len = n * per + P.bund;
+    if (v < 0) return [-v, -v];
+    if (v > len) return [v - len, v - len];
+    const u = v % per;
+    return [u <= P.bund ? 0 : Math.min(u - P.bund, per - u), 0];
+  };
+  const [dx, ox] = off(x - P.x0, P.cols), [dz, oz] = off(z - P.z0, P.rows);
+  const d = Math.min(Math.max(dx, oz), Math.max(dz, ox)); // 세로 둑 / 가로 둑 가운데 가까운 쪽
+  if (d >= BUND_EASE) return 0;
+  const t = 1 - d / BUND_EASE;
+  return BUND_H * t * t * (3 - 2 * t);
+}
+
 /** 탈곡: 연타 게이지(0~1) → 벼 → 쌀 변환 효율 */
 export function thresh(paddyCount, gauge) {
   const eff = 0.6 + 0.4 * Math.max(0, Math.min(1, gauge));

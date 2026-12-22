@@ -1,6 +1,6 @@
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
-import { heightAt } from '../terrain.js';
+import { groundAt } from '../terrain.js';
 import { playClip } from './ranch_view.js';
 import { makeLabel } from '../label.js';
 import { PetSim, TRICKS, TRICK_TIME } from '../sim/pet.js';
@@ -36,6 +36,14 @@ export function petShotBlock(shot, dog, me, world, fov = 45, aspect = 1.6) {
   const tanH = Math.tan(((fov * Math.PI) / 180) / 2) * aspect;
   for (const z of PET_NEAR) for (const u of PET_NEAR_X) if (inside(cx + ux * z - uz * u * z * tanH, cz + uz * z + ux * u * z * tanH, 0)) n++;
   return n;
+}
+
+const ease = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+/** 앉기·손 자세의 세기 0..1 (t: 재주 시작부터 초, dur: 재주 길이). 앉았다가 끝나기 전에 일어섬 */
+export function trickPose(id, t, dur) {
+  const sit = ease(t / 0.35) * ease((dur - t) / 0.3);
+  const paw = id === 'paw' ? ease((t - 0.45) / 0.25) * ease((dur - 0.3 - t) / 0.25) : 0;
+  return { sit, paw };
 }
 
 /**
@@ -125,8 +133,9 @@ export class Pet {
       else playClip(e, this.idleT > 6 ? 'idle2' : this.idleT > 3 ? 'look' : 'idle', 0.4);
       if (this.idleT > 12) this.idleT = 0;
     }
-    p.y = heightAt(p.x, p.z);
+    p.y = groundAt(p.x, p.z);
     const rate = e.cur === 'walk' ? this.vel / 1.6 : e.cur === 'run' ? this.vel / 4.5 : 1;
+    this._unpose();
     e.mixer.update(dt * THREE.MathUtils.clamp(rate, 0.5, 1.8));
     // 이름표는 가까울 때만 (화면 정리), 대화창이 떠 있으면 숨김. 쓰다듬기는 다른 할 일보다 우선순위 낮게
     this.label.visible = d < 4.5 && !this.game.dialogue?.active;
@@ -135,7 +144,30 @@ export class Pet {
     return null;
   }
 
-  _mix(dt, rate = 1) { this.e.mixer.update(dt * rate); this.e.m.position.y = heightAt(this.e.m.position.x, this.e.m.position.z) + (this._hop || 0); }
+  _mix(dt, rate = 1) { this._unpose(); this.e.mixer.update(dt * rate); this._pose(); this.e.m.position.y = groundAt(this.e.m.position.x, this.e.m.position.z) + (this._hop || 0); }
+
+  /** 앉은 자세를 걷어 냄 (클립이 안 움직이는 뼈에 자세가 쌓이지 않게, 클립을 돌리기 전에) */
+  _unpose() {
+    if (!this._posed) return;
+    this._posed = false;
+    for (const b of this._bones) { b.o.position.copy(b.p); b.o.quaternion.copy(b.q); }
+  }
+
+  /** 앉기·손: 모델에 없는 동작이라 클립 위에 뼈를 덧움직임 (엉덩이를 내리고 뒷발을 당김, 손은 오른 앞발을 듦) */
+  _pose() {
+    const tr = this.trick;
+    if (!tr || (tr.id !== 'sit' && tr.id !== 'paw')) return;
+    this._bones ||= ['Body', 'Neck1', 'IKBackLegL', 'IKBackLegR', 'IKFrontLegR', 'FrontUpperLegR'].map((n) => this.e.m.getObjectByName(n)).filter(Boolean).map((o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion() }));
+    if (this._bones.length < 6) return; // 뼈대가 다른 모델
+    for (const b of this._bones) { b.p.copy(b.o.position); b.q.copy(b.o.quaternion); }
+    this._posed = true;
+    const [body, neck, hl, hr, foot, leg] = this._bones.map((b) => b.o);
+    const { sit, paw } = trickPose(tr.id, tr.t, TRICK_TIME[tr.id] || 1.2);
+    body.rotateX(-0.6 * sit); body.position.y -= 0.55 * sit; body.position.z += 0.22 * sit;
+    neck.rotateX(-0.1 * sit);
+    hl.position.z += 0.4 * sit; hr.position.z += 0.4 * sit;
+    foot.position.y += 0.9 * paw; foot.position.z += 0.7 * paw; leg.rotateX(-0.9 * paw);
+  }
 
   /** 재주: 앉아(앉는 동작) · 빙글빙글(제자리 한 바퀴 달리기) · 점프 · 손!(앉아서 앞발 톡) · 춤추기(통통 뛰며 좌우로 흔들고 한 바퀴) */
   _doTrick(dt, d) {
@@ -147,10 +179,9 @@ export class Pet {
     else if (tr.id === 'spin') { playClip(e, 'run', 0.15); e.m.rotation.y += dt * Math.PI * 2 / 1.1; }
     else if (tr.id === 'jump') { playClip(e, 'jump', 0.1); this._hop = Math.max(0, Math.sin(Math.min(1, tr.t / 0.7) * Math.PI)) * 0.55; }
     else if (tr.id === 'paw') {
-      // 주인 쪽을 보고 앉았다가 앞발을 톡 (몸이 살짝 들림), 주인은 손바닥을 내밀며 하트
+      // 주인 쪽을 보고 앉았다가 앞발을 톡 (_pose 가 듦), 주인은 손바닥을 내밀며 하트
       const pp = g.player.position; e.m.rotation.y = Math.atan2(pp.x - p.x, pp.z - p.z);
       playClip(e, 'idle2', 0.2);
-      this._hop = tr.t > 0.7 && tr.t < 1.3 ? Math.sin((tr.t - 0.7) / 0.6 * Math.PI) * 0.12 : 0;
       if (at(0.75)) { g.fx.pop(p.x, p.z, '🐾'); g.audio.play('pop', 0.6); g.player.unico.playAction('heart', 1.1); }
     } else if (tr.id === 'dance') {
       // 통통 뛰며 좌우로 흔들다가 마지막에 한 바퀴, 박자마다 음표

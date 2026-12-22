@@ -35,6 +35,12 @@ export function heightAt(x, z) {
   return h;
 }
 
+/** 지형 위에 얹힌 낮은 둑(논두렁)의 높이. 논 화면이 알려 줌 */
+let lift = null;
+export const setLift = (fn) => { lift = fn; };
+/** 발이 닿는 높이: 땅 + 둑 */
+export const groundAt = (x, z) => heightAt(x, z) + (lift ? lift(x, z) : 0);
+
 /** 지면 법선 (기울기 확인·소품 기울이기용) */
 export function normalAt(x, z, e = 0.3) {
   const hx = heightAt(x + e, z) - heightAt(x - e, z), hz = heightAt(x, z + e) - heightAt(x, z - e);

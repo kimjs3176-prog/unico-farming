@@ -1,7 +1,7 @@
 import { fetchModel } from './fetch_gz.js';
 import { ACTION_BEATS, beatsPassed, beatWave } from './action_beats.js';
 import * as THREE from 'three';
-import { heightAt } from './terrain.js';
+import { groundAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeLabel } from './label.js';
 import { enhanceMaterial } from './surface.js';
@@ -1937,7 +1937,7 @@ export class Unico {
     const sinkT = this.swimming ? (this.action === 'dive' ? -0.68 - Math.sin(Math.min(1, this.actionT / 1.3) * Math.PI) * 1.3 : -0.68) : 0;
     this.sink += (sinkT - this.sink) * (1 - Math.exp(-dt * (this.swimming ? 5 : 8)));
     // floorY: 실내 등 지형 대신 정해진 바닥 높이
-    if (this.group.parent?.isScene) this.group.position.y = (this.floorY ?? heightAt(this.group.position.x, this.group.position.z)) + this.sink;
+    if (this.group.parent?.isScene) this.group.position.y = (this.floorY ?? groundAt(this.group.position.x, this.group.position.z)) + this.sink;
     // 이름표: 가까울 때만 또렷하게 (멀면 흐려져 화면이 복잡하지 않게). 내 캐릭터는 항상 표시
     let d = Infinity;
     const low = charQ() === 'low';
@@ -2520,7 +2520,7 @@ export class Unico {
             const c = rest ? (i ? -0.5 : 0.5) : Math.sin(pp + i * Math.PI); // 크랭크 위치 (+ = 앞·위)
             l.rotation.x = -0.72 - c * 0.42; l.scale.y = 1 - Math.max(0, c) * 0.12; // 위로 올라온 발은 무릎을 굽힌 만큼 짧게
           });
-          arms[0].rotation.set(-1.25, 0, 0.22); arms[1].rotation.set(-1.25, 0, -0.22);
+          arms[0].rotation.set(-1.02, 0, 0.22); arms[1].rotation.set(-1.02, 0, -0.22);
         }
         tailBase = 0.4;
       } else {

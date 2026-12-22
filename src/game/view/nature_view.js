@@ -13,6 +13,7 @@ import { ReelFight, needsFight, BAIT_RARE } from '../sim/angling.js';
 let FM = null;
 let fishLoading = null;
 const loadFish = () => (fishLoading ||= import('../fishmesh.js').then((m) => (FM = m), (e) => { fishLoading = null; throw e; })); // 실패하면 다음에 다시
+import { bugModel, FLAP } from './bug_models.js';
 import { makeLabel } from '../label.js';
 import { touchUI } from '../input.js';
 
@@ -33,7 +34,6 @@ const FRUIT_GLOW = 0.15, BLOSSOM_GLOW = 0.12;
 const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 /** '여름에 열려요' 의 계절 이름 */
 const seasonsText = (fruit) => (ITEMS[fruit]?.seasons || []).map((k) => SEASON[k]?.name).filter(Boolean).join('·');
-const BUG_COLOR = { bug_butterfly: 0xffffff, bug_swallowtail: 0xf6d64a, bug_dragonfly: 0xe0413a, bug_ladybug: 0xd93025, bug_beetle: 0x5a3a22, bug_firefly: 0xd8ff6a };
 
 const PAUSED = { d: -1, label: '⏸️ 창을 닫으면 이어서 낚시해요', key: 'fish' };
 const CATCH_WAIT = 0.6; // 채를 휘두르는 동안 곤충이 남아 있는 한도(초)
@@ -44,6 +44,9 @@ const CATCH_WAIT = 0.6; // 채를 휘두르는 동안 곤충이 남아 있는 �
  * - 나비/잠자리(낮), 반딧불이(밤): 가까이 가서 잡기
  * - 연못 낚시: 찌, 물고기 그림자, 입질 타이밍
  */
+/** 잡은 물고기를 들어 보이는 높이 (뿔 끝보다 위: 뿔에 꿰이지 않게) */
+const CATCH_RISE = 0.98;
+
 export class NatureView {
   constructor(game) {
     this.game = game;
@@ -77,19 +80,19 @@ export class NatureView {
     }
     this._fruitDirty = true;
     // ---- 곤충 ----
-    const wing = new THREE.PlaneGeometry(0.16, 0.12).translate(0.08, 0, 0);
+    this.bugMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
     this.bugs = [];
     const n = game.quality?.level === 'low' ? 5 : 8;
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.6 });
-      const l = new THREE.Mesh(wing, mat), r = new THREE.Mesh(wing, mat);
-      r.scale.x = -1;
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.08, 3, 6), new THREE.MeshStandardMaterial({ color: 0x2b2b2b }));
-      body.rotation.z = Math.PI / 2;
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 });
+      const shape = bugModel(null); // 종류가 정해지면 spawnBug 가 바꿔 끼움
+      const l = new THREE.Mesh(shape.wing, mat), r = new THREE.Mesh(shape.wing, mat);
+      l.scale.x = -1;
+      const body = new THREE.Mesh(shape.body, this.bugMat);
       g.add(l, r, body);
       scene.add(g);
-      const bug = { g, l, r, mat, home: null, phase: Math.random() * 6, respawn: 0 };
+      const bug = { g, l, r, body, mat, home: null, phase: Math.random() * 6, respawn: 0 };
       this.spawnBug(bug);
       this.bugs.push(bug);
     }
@@ -181,8 +184,13 @@ export class NatureView {
     }
     b.home = b.home || new THREE.Vector3(-6, 0, 4);
     const glow = b.kind === 'bug_firefly';
-    b.mat.color.setHex(BUG_COLOR[b.kind] ?? ITEMS[b.kind]?.color ?? 0xffffff);
-    b.mat.emissive = new THREE.Color(glow ? 0xd8ff6a : 0x000000);
+    const m = bugModel(b.kind);
+    b.shape = m.shape;
+    b.body.geometry = m.body;
+    b.l.visible = b.r.visible = !!m.wing;
+    if (m.wing) b.l.geometry = b.r.geometry = m.wing;
+    b.g.scale.setScalar(m.scale);
+    b.mat.emissive.setHex(glow ? 0xd8ff6a : 0x000000);
     b.mat.emissiveIntensity = glow ? 3 : 0;
     b.g.visible = true;
     b.respawn = 0;
@@ -229,10 +237,11 @@ export class NatureView {
       const fly = b.kind !== 'bug_ladybug' && b.kind !== 'bug_beetle' && !ITEMS[b.kind]?.ground;
       const r = fly ? 1.6 : 0.3;
       const bx = b.home.x + Math.sin(b.phase * 0.7) * r + Math.sin(b.phase * 1.9) * 0.4, bz = b.home.z + Math.cos(b.phase * 0.5) * r;
-      b.g.position.set(bx, heightAt(bx, bz) + (fly ? 0.7 + Math.sin(b.phase * 2.3) * 0.35 : 0.08), bz);
-      b.g.rotation.y = b.phase * 0.7 + Math.PI / 2;
-      const flap = fly ? Math.sin(b.phase * (b.kind === 'bug_dragonfly' ? 50 : 18)) * 0.9 : 0;
-      b.l.rotation.y = flap; b.r.rotation.y = -flap;
+      b.g.position.set(bx, heightAt(bx, bz) + (fly ? 0.7 + Math.sin(b.phase * 2.3) * 0.35 : 0.04), bz);
+      // 가는 쪽을 봄 (위 자리 식을 미분한 방향)
+      b.g.rotation.y = Math.atan2(Math.cos(b.phase * 0.7) * 0.7 * r + Math.cos(b.phase * 1.9) * 0.76, -Math.sin(b.phase * 0.5) * 0.5 * r);
+      const [sp, wide, rest] = FLAP[b.shape], flap = rest + Math.sin(b.phase * sp) * wide;
+      b.r.rotation.z = flap; b.l.rotation.z = -flap;
       const d = Math.hypot(b.g.position.x - playerPos.x, b.g.position.z - playerPos.z);
       if (d < 1.9) consider(d, { label: `곤충 잡기 (${ITEMS[b.kind].emoji} ${ITEMS[b.kind].name})`, key: 'bug', onInteract: () => this.catchBug(b) });
     }
@@ -515,7 +524,7 @@ export class NatureView {
     c.t += dt;
     const p = this.game.player.position, u = this.game.player.unico;
     const rise = Math.min(1, c.t / 0.25);
-    c.m.position.set(p.x, p.y + 1.55 + rise * 0.6 + Math.sin(c.t * 6) * 0.03, p.z);
+    c.m.position.set(p.x, p.y + 1.55 + rise * CATCH_RISE + Math.sin(c.t * 6) * 0.03, p.z);
     c.m.rotation.set(0, u.yaw + Math.PI / 2, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
     c.m.userData.tail.rotation.y = Math.sin(c.t * 22) * 0.6 * Math.max(0.2, 1 - c.t);
     if (c.t > 1.9) {
