@@ -9,6 +9,8 @@ export const ACTION_BEATS = {
   plant: { at: [0.3, 0.62, 0.86] },                // 씨앗 놓기 → 토닥 → 토닥
   scatter: { first: 0.24, every: 0.5 },            // 한 줌씩 뿌리기
   brush: { first: 0.12, every: 0.38 },             // 솔질 (소리 bristle 과 같은 간격)
+  milk: { first: 0.3, every: 0.26, tail: 0.2 },    // 젖 짜기 (왼손·오른손 번갈아)
+  shear: { first: 0.2, every: 0.3, tail: 0.15 },   // 양털 깎기 (가위를 다무는 순간)
   pet: { first: 0.3, every: 0.45 },                // 쓰다듬기
   push: { first: 0.22, every: 0.42 },              // 줄기를 미는 순간
   net: { at: [0.34] },                             // 채가 앞으로 내려온 순간

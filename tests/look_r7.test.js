@@ -134,3 +134,24 @@ test('전망대: "한눈에 보여!"라고 말하는 동안 마을 가운데가 
     assert.ok(Math.abs(v.x) < 0.5 && v.y > 0 && v.y < 0.9, `${H.name}: ${v.x.toFixed(2)}, ${v.y.toFixed(2)}`);
   }
 });
+
+test('젖소는 짜기, 양은 깎기, 닭은 줍기 동작으로 얻음 — 생산물은 동작이 끝날 즈음 솟음', async () => {
+  const { RanchView } = await import('../src/game/view/ranch_view.js');
+  const run = (type) => {
+    let act = null, len = 0;
+    const game = { world: { scene: { add() {} }, heightAt: () => 0 }, audio: { play() {} }, fx: { toss() {}, burst() {} }, juice: { pop() {} },
+      player: { position: { x: 0, z: 0 }, unico: { playAction(a, s, beat) { act = a; len = s; beat?.(0); } } } };
+    const v = Object.assign(Object.create(RanchView.prototype), { game });
+    const e = { a: { type }, wait: 0, top: 1, m: { position: { x: 0, z: 1.6 }, rotation: { y: 0 } } };
+    const wait = v._gather(e);
+    for (let i = 0; i < 30; i++) v._stepIn(1 / 60);
+    return { act, len, wait, d: Math.hypot(e.m.position.x, e.m.position.z), pail: !!v.pail?.visible };
+  };
+  const cow = run('cow'), sheep = run('sheep'), hen = run('chicken');
+  assert.deepEqual([cow.act, sheep.act, hen.act], ['milk', 'shear', 'plant']);
+  assert.deepEqual([cow.pail, sheep.pail, hen.pail], [true, false, false]);
+  for (const r of [cow, sheep]) {
+    assert.ok(r.wait > r.len * 0.7 && r.wait <= r.len, '다 짠/깎은 뒤에 솟음');
+    assert.ok(r.d < 1.1, `손 닿는 거리로 다가옴 (${r.d.toFixed(2)}m)`);
+  }
+});

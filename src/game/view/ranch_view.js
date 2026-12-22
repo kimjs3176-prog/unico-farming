@@ -11,6 +11,21 @@ import { LAYOUT } from '../world.js';
 import { PRODUCTS, ANIMALS } from '../sim/crops.js';
 import { makeLabel } from '../label.js';
 
+/** 젖 짜기·털 깎기 길이(초) */
+const GATHER_T = 1.35;
+/** 돌보는 동안 동물이 다가와 서는 거리(m): 가위·빗이 옆구리에 닿음. 다가오는 데 걸리는 시간(초) */
+const REACH = { chicken: 0.75, cow: 1.02, sheep: 0.95 }, REACH_T = 0.3;
+/** 젖 짤 때 앞에 놓는 양동이 (한 개를 옮겨 가며 씀, 우유가 담긴 윗면까지 그리기 2번) */
+function milkPail(scene) {
+  const g = new THREE.Group(), tin = new THREE.MeshStandardMaterial({ color: 0xb9c4cc, roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.17, 0.13, 0.24, 14, 1, true).translate(0, 0.12, 0), new THREE.TorusGeometry(0.17, 0.012, 5, 16).rotateX(Math.PI / 2).translate(0, 0.24, 0)].map((q) => q.toNonIndexed())), tin);
+  const milk = new THREE.Mesh(new THREE.CircleGeometry(0.155, 14).rotateX(-Math.PI / 2).translate(0, 0.17, 0), new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.3 }));
+  body.castShadow = true;
+  g.add(body, milk); g.name = 'milkPail';
+  scene.add(g);
+  return g;
+}
+
 /** 목장 생산물 모양 (손에 든 크기, 지오메트리·재질은 한 번만 만들어 함께 씀 → 끝나도 해제하지 않음) */
 let PROD_KIT = null;
 function productKit() {
@@ -403,6 +418,8 @@ export class RanchView {
   update(dt, playerPos) {
     const g = this.game, day = g.world.day, S = this.sim;
     this.t += dt;
+    this._stepIn(dt);
+    if (this.pail?.visible && (this.pailT -= dt) <= 0) this.pail.visible = false;
     // 뒤에서 받는 구경 동물: 1초마다 도착했는지 보고 화면 밖에 풀어 놓음 (받은 것을 다 풀면 멈춤)
     if (!this._visDone && (this._visT = (this._visT || 0) - dt) <= 0) {
       this._visT = 1;
@@ -519,6 +536,7 @@ export class RanchView {
       g.juice.pop(e.m, 0.05, 0.3);
     });
     e.petT = 1.8; e.wait = Math.max(e.wait, 1.8);
+    this._comeClose(e);
     e.m.rotation.y = Math.atan2(g.player.position.x - e.m.position.x, g.player.position.z - e.m.position.z) + Math.PI / 2; // 옆구리를 내줌
     g.audio.play('bristle'); // 솔질 세 번 (동작 박자 0.38초와 같은 간격)
     this._call(e, 0.6, 1.1);
@@ -705,6 +723,40 @@ export class RanchView {
     });
   }
 
+  /** 손이 안 닿게 멀면 동물이 내 쪽으로 한 걸음 (이미 가까우면 그대로) */
+  _comeClose(e) {
+    const at = e.m.position, pp = this.game.player.position, d = Math.hypot(at.x - pp.x, at.z - pp.z), want = REACH[e.a.type] || 1;
+    this._near = d > want ? { e, t: 0, x0: at.x, z0: at.z, x1: pp.x + (at.x - pp.x) * want / d, z1: pp.z + (at.z - pp.z) * want / d } : null;
+    return Math.min(d, want);
+  }
+  _stepIn(dt) {
+    const N = this._near;
+    if (!N) return;
+    N.t = Math.min(REACH_T, N.t + dt);
+    const k = N.t / REACH_T;
+    N.e.m.position.x = N.x0 + (N.x1 - N.x0) * k; N.e.m.position.z = N.z0 + (N.z1 - N.z0) * k;
+    if (k >= 1) this._near = null;
+  }
+
+  /** 얻는 동작: 닭은 줍기, 젖소는 양동이 놓고 짜기, 양은 가위로 깎기. 돌려주는 값: 생산물이 솟을 때까지(초) */
+  _gather(e) {
+    const g = this.game, u = g.player.unico, at = e.m.position, pp = g.player.position;
+    if (e.a.type !== 'cow' && e.a.type !== 'sheep') { u.playAction('plant', 0.8); return 0.3; }
+    // 옆구리를 내주고 그대로 서 있음 (빗질과 같은 자세)
+    e.petT = GATHER_T; e.wait = Math.max(e.wait, GATHER_T);
+    e.m.rotation.y = Math.atan2(pp.x - at.x, pp.z - at.z) + Math.PI / 2;
+    const cow = e.a.type === 'cow', d0 = Math.hypot(at.x - pp.x, at.z - pp.z) || 1, d = this._comeClose(e);
+    const mx = pp.x + (at.x - pp.x) / d0 * d * 0.55, mz = pp.z + (at.z - pp.z) / d0 * d * 0.55;
+    if (cow) { this.pail ||= milkPail(g.world.scene); this.pail.position.set(mx, g.world.heightAt?.(mx, mz) || 0, mz); this.pail.visible = true; this.pailT = GATHER_T; }
+    u.playAction(cow ? 'milk' : 'shear', GATHER_T, (n) => {
+      g.audio.play(cow ? 'scatter' : 'swish', 0.5);
+      if (cow) g.fx.toss({ x: mx, y: 0.62, z: mz }, mx, 0.2, mz, { n: 2, spread: 0.06, time: 0.16, color: 0xffffff });
+      else g.fx.burst(at.x + (pp.x - at.x) * 0.3, (e.top || 1) * 0.6, at.z + (pp.z - at.z) * 0.3, 0xffffff, 5);
+      if (n % 2 === 0) g.juice.pop(e.m, 0.04, 0.24);
+    });
+    return GATHER_T - 0.15;
+  }
+
   collect(e) {
     const g = this.game;
     const r = this.sim.harvest(e.a);
@@ -715,7 +767,7 @@ export class RanchView {
     g.onEvent('collect', r.amount);
     if (r.gold) g.onEvent('rgold');
     this._face(e);
-    g.player.unico.playAction(e.a.type === 'chicken' ? 'plant' : 'pull', 0.8);
+    const wait = this._gather(e);
     g.ui.toast(`${P.emoji} ${e.a.name}의 ${P.name} ×${r.amount}${r.gold ? ` + ✨ ${ITEMS[r.gold].name}!` : ''}${r.amount > 1 ? ' (♥3 보너스)' : ''}`);
     g.juice.pop(e.m, 0.2);
     // 얻는 순간: 동물 곁에서 생산물이 솟아 머리 위에 잠깐 → 가방 (모양이 없는 종류는 예전처럼 글자만)
@@ -723,7 +775,7 @@ export class RanchView {
     if (mesh) {
       const at = e.m.position;
       g.fx.itemGet(mesh, g.player, {
-        tier: r.gold ? 2 : 1, emoji: P.emoji, scale: 2.2, delay: 0.3,
+        tier: r.gold ? 2 : 1, emoji: P.emoji, scale: 2.2, delay: wait,
         from: new THREE.Vector3((at.x + g.player.position.x) / 2, 0.5, (at.z + g.player.position.z) / 2),
         onApex: () => { g.audio.play(r.gold ? 'win' : 'harvest'); g.juice?.haptic?.(12); },
       });

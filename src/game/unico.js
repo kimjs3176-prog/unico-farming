@@ -1137,7 +1137,7 @@ function applyPalette(root, id) {
 
 // 감정표현 → 머리 위 아이콘
 // 행동별 손에 드는 도구 (두 발 캐릭터 오른손)
-const PROP_OF = { hoe: 'hoe', water: 'can', net: 'net', cast: 'rod', fishwait: 'rod', reel: 'rod', brush: 'brush', count: 'coins' };
+const PROP_OF = { hoe: 'hoe', water: 'can', net: 'net', cast: 'rod', fishwait: 'rod', reel: 'rod', brush: 'brush', shear: 'shears', count: 'coins' };
 const HAND_R = armOut([0.16, -0.34, 0.045], 1); // 오른팔 뼈 기준 손 위치 (주민 동물) — 몸 모양과 같이 바깥으로 ARM_OUT 만큼 벌림
 /** 주민이 플레이어를 알아보는 순간: 웃는 눈 시간(초), 고개 갸웃(rad), 다시 하기까지(초) */
 const NOTICE_T = 0.6, NOTICE_TILT = 0.04, NOTICE_GAP = 8;
@@ -1210,6 +1210,13 @@ function makeProp(kind) {
     const bristle = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.07), new THREE.MeshStandardMaterial({ color: 0xf1e6c8, roughness: 1 }));
     bristle.position.set(0, -0.2, 0.02);
     g.add(handle, head, bristle);
+  } else if (kind === 'shears') { // 털 가위: 두 날이 V 로 벌어진 쇠 가위 + 빨강 손잡이
+    const blades = [-1, 1].map((s) => new THREE.ConeGeometry(0.03, 0.24, 4).rotateX(Math.PI).translate(0, -0.1, 0).rotateZ(s * 0.16).translate(0, -0.12, 0.02));
+    const cut = new THREE.Mesh(mergeGeometries(blades), metal);
+    const grips = [-1, 1].map((s) => new THREE.TorusGeometry(0.036, 0.013, 6, 12).translate(s * 0.036, -0.06, 0.02));
+    const grip = new THREE.Mesh(mergeGeometries(grips), new THREE.MeshStandardMaterial({ color: 0xe35d5d, roughness: 0.6 }));
+    for (const q of [...blades, ...grips]) q.dispose();
+    g.add(cut, grip);
   } else if (kind === 'rod') { // 낚싯대 (끝 위치: userData.tip)
     const dir = new THREE.Vector3(0, -0.25, 0.97).normalize();
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.022, 1.8, 6).translate(0, 0.9, 0), new THREE.MeshStandardMaterial({ color: 0xc9a35a, roughness: 0.5 }));
@@ -2402,6 +2409,18 @@ export class Unico {
           bodyPitch = 0.28 + st * 0.05; headPitch = 0.3; bodyY -= 0.03; bodyRoll = st * 0.025; headRoll = st * 0.04;
           if (bp) { AR.rotation.set(-1.32 + st * 0.3, 0, 0.12 - st * 0.1); AL.rotation.set(-0.75, 0, -0.35); legs[0].rotation.x = 0.3; legs[1].rotation.x = -0.25; }
           else headPitch = 0.5 + st * 0.1;
+          break;
+        }
+        case 'milk': { // 젖 짜기: 쪼그려 앉아 두 손을 번갈아 아래로 당김
+          const st = beatWave('milk', a * 0.5 + ACTION_BEATS.milk.first * 0.5), k = THREE.MathUtils.smoothstep(a, 0, 0.22); // 두 박자에 한 바퀴 (왼손 한 번, 오른손 한 번)
+          bodyPitch = 0.3 * k; headPitch = 0.22 * k; bodyY -= 0.09 * k; bodyRoll = st * 0.02; headRoll = st * 0.035;
+          if (bp) { AR.rotation.set(-1.15 * k + st * 0.2, 0, -0.12); AL.rotation.set(-1.15 * k - st * 0.2, 0, 0.12); legs[0].rotation.x = -0.45 * k; legs[1].rotation.x = -0.45 * k; }
+          break;
+        }
+        case 'shear': { // 양털 깎기: 왼손으로 짚고 오른손 가위를 싹둑싹둑 앞으로 밀어 감
+          const st = beatWave('shear', a), go = Math.min(1, a / 1.2);
+          bodyPitch = 0.24 + st * 0.03; headPitch = 0.28; bodyY -= 0.03; headRoll = 0.05 - go * 0.1;
+          if (bp) { AR.rotation.set(-1.2 + st * 0.12, 0, 0.35 - go * 0.5); AL.rotation.set(-1.05, 0, -0.2); legs[0].rotation.x = 0.28; legs[1].rotation.x = -0.24; }
           break;
         }
         case 'lift': { // 낚은 물고기를 머리 위로 번쩍
