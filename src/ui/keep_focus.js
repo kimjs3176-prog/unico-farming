@@ -1,7 +1,7 @@
 // 창 내용을 다시 그린 뒤에도 키보드 초점을 같은 자리에 (사고판 뒤 처음부터 Tab 하지 않게)
 const SEL = 'button, input, select, summary, [tabindex="0"]';
 
-/** 다시 그린 뒤 초점을 줄 단추 번호: 같은 줄(data-k)의 같은 글 → 같은 차례 → 가까운 누를 수 있는 것 (없으면 -1) */
+/** 다시 그린 뒤 초점을 줄 단추 번호: 같은 줄(data-k)의 같은 글 → 그 줄의 다른 단추 → 가까운 누를 수 있는 것 (없으면 -1) */
 export function refocusIndex(list, was) {
   if (!list.length) return -1;
   const ok = (x) => !x.disabled;
@@ -23,5 +23,9 @@ export function keepFocus(root, draw) {
   draw();
   if (!had || (root.contains(document.activeElement) && document.activeElement !== root)) return;
   const els = [...root.querySelectorAll(SEL)], i = refocusIndex(els.map(info), was);
-  if (i >= 0) els[i].focus({ preventScroll: true });
+  if (i < 0) return;
+  // 하던 줄이 없어졌거나 누를 것이 없으면 단추가 아니라 줄에 멈춤: Enter 를 이어 눌러 옆 물건까지 팔지 않게 (Tab 하면 그 줄의 단추부터)
+  const row = was.row && info(els[i]).row !== was.row ? [...root.querySelectorAll('[data-k]')].find((e) => e.dataset.k === was.row) || els[i].closest('[data-k]') : null;
+  if (row) row.tabIndex = -1;
+  (row || els[i]).focus({ preventScroll: true });
 }

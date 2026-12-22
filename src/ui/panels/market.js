@@ -180,7 +180,7 @@ export const MarketPanel = {
           b.onclick = () => {
             const got = eco.sell(k, have);
             if (!(got > 0)) return; // 줄이 사라지는 동안 Enter 를 또 눌러도 두 번 세지 않게
-            b.disabled = true;
+            b.setAttribute('aria-disabled', 'true'); // disabled 로 막으면 초점이 사라져 다시 그린 뒤 되돌릴 수 없음
             g.onEvent('sell', have); ship([[k, have]]); sold(got, b); saveSoon();
             if (!all) soldOut([r]); else render();
           };

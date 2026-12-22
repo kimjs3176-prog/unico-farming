@@ -143,10 +143,16 @@ test('세로 폰: 스마트팜·논 패널이 떠도 알림은 평소 자리 그
 });
 
 test('세로 폰: 스마트팜 제어판은 화면 아래에 붙고, 겹치는 단추(점프·행동·시점)는 숨김', () => {
-  assert.equal(value(PHONE, '.smart-panel', 'top'), 'auto');
-  assert.match(value(PHONE, '.smart-panel', 'bottom'), /^calc\(12px/);
-  const rule = /#ui:has\(> \.smart-panel\) > :is\(([^)]*)\) \{ display: none/.exec(read('src/ui/css/minigame.css'))[1];
+  const PANEL = '.smart-panel:not(.rice-panel)';
+  assert.equal(value(PHONE, PANEL, 'top'), 'auto');
+  assert.match(value(PHONE, PANEL, 'bottom'), /^calc\(12px/);
+  const rule = /#ui:has\(> \.smart-panel:not\(\.rice-panel\)\) > :is\(([^)]*)\) \{ display: none/.exec(read('src/ui/css/minigame.css'))[1];
   for (const c of ['.touch-btn', '.jump-btn', '.cam-pad', '.prompt']) assert.ok(rule.includes(c), c);
+});
+
+test('세로 폰: 논에 들어가 안내판이 떠도 행동 단추는 그대로 (논 안내판은 스마트팜 제어판 규칙에서 빠짐)', () => {
+  assert.match(read('src/ui/panels/activity.js'), /'smart-panel rice-panel'/);
+  for (const [r] of read('src/ui/css/minigame.css').matchAll(/#ui:has\([^{]*smart-panel[^{]*\{ display: none/g)) assert.match(r, /:not\(\.rice-panel\)/);
 });
 
 test('소품 놓기: 넓은 화면은 동작 막대가 비켜 주고, 세로 폰은 막대가 오른쪽 확대·축소 단추를 덮지 않음', () => {

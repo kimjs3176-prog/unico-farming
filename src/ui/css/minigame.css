@@ -10,11 +10,12 @@
 .gauge.bad .pin { background: #d9534f; }
 .smart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .smart-timer { font-weight: 900; font-size: 18px; text-align: center; margin-top: 6px; }
-/* 폰 세로: 엄지가 닿는 아래쪽에 두어 온실·유니코·알림을 가리지 않음. 제어 중에는 움직일 수 없으므로 그 자리의 단추들은 쉬게 함 */
-@media (max-width: 600px) {
-  .smart-panel { top: auto; bottom: calc(12px + var(--sab, 0px)); left: 8px; right: 8px; width: auto; }
+/* 폰 세로: 엄지가 닿는 아래쪽에 두어 온실·유니코·알림을 가리지 않음. 제어 중에는 움직일 수 없으므로 그 자리의 단추들은 쉬게 함.
+   논 안내판(.rice-panel)은 걸어 다니며 보는 것이라 빼야 함: 넣으면 E·점프·☰ 가 사라짐 */
+@media (max-width: 600px) and (min-height: 501px) {
+  .smart-panel:not(.rice-panel) { top: auto; bottom: calc(12px + var(--sab, 0px)); left: 8px; right: 8px; width: auto; }
   .smart-actions button { min-height: 48px; }
-  #ui:has(> .smart-panel) > :is(.touch-btn, .jump-btn, .cam-pad, .bar-toggle, .prompt, .chat, .coach) { display: none !important; }
+  #ui:has(> .smart-panel:not(.rice-panel)) > :is(.touch-btn, .jump-btn, .cam-pad, .bar-toggle, .prompt, .chat, .coach) { display: none !important; }
 }
 
 /* 탈것 운전 버튼 (마우스·터치) */
