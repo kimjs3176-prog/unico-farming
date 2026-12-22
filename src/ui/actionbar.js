@@ -5,6 +5,20 @@ import { coachText, hudParams, initHud, newReveals, isVisible } from '../game/si
 import { touchUI } from '../game/input.js';
 import { ico } from './icons.js';
 
+/** 이 안(m)에 다른 사람·주민이 있으면 감정표현을 그 사람에게 함 */
+const EMOTE_TO = 4;
+/** 감정표현: 가까운 사람 쪽으로, 혼자면 카메라 쪽으로 돌아섬 — 늘 뒷모습만 보이던 것 (사진 찍기에도 좋게) */
+export function faceCamera(g, pose) {
+  const P = g.player, yaw = g.followCam?.yaw, p = P.position;
+  if (!Number.isFinite(yaw) || P.frozen || P.swimming || P.moveTarget || P.unico.riding || P.vel?.lengthSq?.() > 0.05) return;
+  let best = null, who = null, bd = EMOTE_TO;
+  const see = (q, e = null) => { const d = q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity; if (d < bd) { bd = d; best = q; who = e; } };
+  for (const r of g.net?.remote?.values?.() || []) see(r.unico?.group.position);
+  for (const e of g.npcs?.list || []) see(e.u?.group.position, e);
+  P.unico.facing = best ? Math.atan2(best.x - p.x, best.z - p.z) : yaw;
+  if (who && pose) g.npcs.reply?.(who, pose);
+}
+
 /** iPhone·iPad 인가 (iPadOS 사파리는 'Macintosh' 로 알려서 터치 점 수로 가림) */
 export function isIOS(nav = typeof navigator !== 'undefined' ? navigator : null) {
   const ua = nav?.userAgent || '';
@@ -139,7 +153,7 @@ export const ActionbarUI = {
     const m = h('div', 'emote-menu');
     for (const [pose, icon, name] of EMOTES) {
       const b = h('button', '', `${ico(icon)}<small>${name}</small>`);
-      b.onclick = () => { this.game.player.unico.playAction(pose, 2.5); this.game.audio.play('click'); m.remove(); this.emoteMenu = null; };
+      b.onclick = () => { faceCamera(this.game, pose); this.game.player.unico.playAction(pose, 2.5); this.game.audio.play('click'); m.remove(); this.emoteMenu = null; };
       m.append(b);
     }
     const hat = h('button', '', `${ico('hat')}<small>모자</small>`);

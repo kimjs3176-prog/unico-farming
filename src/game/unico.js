@@ -1246,6 +1246,8 @@ function makeProp(kind) {
   return g;
 }
 
+/** 이름표가 보일 때 감정 그림을 더 올리는 높이(m): 내려다보는 카메라에서 그림이 이름을 덮지 않게 */
+const EMOTE_OVER = 0.34;
 const EMOTE_ICON = { startle: '❗', cheer: '🎉', fistpump: '✨', heart: '❤️', wave: '👋', think: '❓', water: '💧', tablet: '📱', present: '📊', megaphone: '📣', lab: '🧪' };
 
 /** 이름표가 카메라 코앞이면 흐리게 (0~1): 발이 아니라 머리 위 이름표까지의 거리로 — 높은 카메라 바로 아래 주민의 이름표가 화면 절반을 덮던 것 */
@@ -2019,7 +2021,7 @@ export class Unico {
     if (this.action && this.t > this.actionUntil) { this.action = null; this._endBeats(); }
     if (this.bubble && this.t > this.bubbleUntil) { this.group.remove(this.bubble); this.bubble.userData.dispose(); this.bubble = null; }
     if (this.emote) {
-      this.emote.position.y = this.emoteY + Math.min(0.4, (this.t - (this.emoteUntil - 2)) * 0.3);
+      this.emote.position.y = this.emoteY + (this.label?.visible ? EMOTE_OVER : 0) + THREE.MathUtils.clamp((this.t - (this.emoteUntil - 2)) * 0.3, 0, 0.4);
       if (this.t > this.emoteUntil) { this.group.remove(this.emote); this.emote.userData.dispose(); this.emote = null; }
     }
 

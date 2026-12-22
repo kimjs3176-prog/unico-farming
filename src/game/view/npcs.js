@@ -42,6 +42,8 @@ const STARTLE = ['깜짝이야!', '으악! 트랙터다!', '조심해~!', '어�
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** 시선: 이만큼(m) 안이면 플레이어 얼굴을 봄, 이만큼 밖으로 2초 지나면 그만 봄. 몸은 고개 한계(1.1rad)를 1.2초 넘게 넘어야 돌림 */
 const LOOK_IN = 6, LOOK_OUT = 7, LOOK_OUT_T = 2, BODY_TURN = 1.1, BODY_TURN_T = 1.2, HERO_LOOK = 3.5;
+/** 감정표현에 주민이 답하는 몸짓과 답하기까지(s) */
+const REPLY = { wave: 'wave', heart: 'heart', cheer: 'cheer', think: 'nod', present: 'glad', megaphone: 'nod' }, REPLY_WAIT = 0.7;
 /** 일과 걷기: 속도(m/s), 카메라에서 이만큼 멀면 걷지 않고 바로 옮김, 밤에 플레이어가 이만큼 멀면 졸기 */
 const WALK_SPD = 1.6, SNAP_FAR = 30;
 /** 밤 졸기: 플레이어가 7m 밖에 3초 넘게 있으면 졸고, 5m 안으로 오면 깸 (경계를 오가도 깜빡이지 않게). 깨며 하는 한마디는 하룻밤 한 번 */
@@ -173,6 +175,15 @@ export class NPCs {
     this.harvestCooldown = 8;
   }
 
+  /** 플레이어가 이 주민에게 감정표현을 함 → 돌아보고 답 (걷거나 자거나 이야기 중이면 그대로) */
+  reply(e, pose) {
+    const act = REPLY[pose], p = e.u.group.position, q = this.game.player.position;
+    if (!act || e.u.moving || e.dozing || this.talking) return;
+    e.replyAct = act;
+    e.replyT = REPLY_WAIT;
+    e.turnTo = Math.atan2(q.x - p.x, q.z - p.z);
+  }
+
   update(dt, playerPos) {
     if (this.harvestCooldown > 0) this.harvestCooldown -= dt;
     let hit = null, hd = TALK_R, hs = Infinity;
@@ -233,6 +244,11 @@ export class NPCs {
             else if (u.species.id === 'fox' && u.hearts >= 3) { u.playAction('wave', 1.5); e.turnTo = Math.atan2(playerPos.x - p.x, playerPos.z - p.z); }
           }
         } else if (d > 6) e.near = false;
+      }
+      // 감정표현을 받으면 잠깐 뒤 몸을 돌려 답함
+      if (e.replyT > 0 && (e.replyT -= dt) <= 0 && !u.moving && !talking && !e.dozing) {
+        u.playAction(e.replyAct, 1.8);
+        e.idle = 0;
       }
       // 밤: 플레이어가 멀면 꾸벅꾸벅 (💤), 가까이 오면 깸 (밤낚시·반딧불이 자리는 깨어 있음)
       if (!e.dozing && night && d > DOZE_FAR && !walking && !talking && (!u.action || u.action === e.cur?.act) && !e.cur?.awake) {

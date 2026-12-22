@@ -192,3 +192,38 @@ test('낚은 물고기: 카메라 쪽으로 돌아서 옆모습으로 들어 보
   assert.equal(b.u.facing, 1.2);
   assert.equal(a.y, a.u.yaw, '몸길이(x 축)가 보는 방향과 직각 → 옆모습');
 });
+
+test('감정표현: 혼자면 카메라를, 곁에 사람이 있으면 그 사람을 보고, 걷는 중·헤엄·운전 중엔 보던 쪽 그대로', async () => {
+  const { faceCamera } = await import('../src/ui/actionbar.js');
+  const run = (P = {}, o = {}) => {
+    const u = { facing: 2, ...P.unico }, g = { followCam: { yaw: 0.7 }, net: { remote: new Map() }, npcs: { list: [] }, ...o, player: { position: { x: 0, z: 0 }, ...P, unico: u } };
+    faceCamera(g);
+    return u.facing;
+  };
+  const at = (x) => ({ group: { position: { x, z: 0 } } });
+  assert.equal(run(), 0.7);
+  assert.equal(run({ swimming: true }), 2);
+  assert.equal(run({ moveTarget: {} }), 2);
+  assert.equal(run({ unico: { riding: true } }), 2);
+  assert.equal(run({}, { npcs: { list: [{ u: at(3) }] } }), Math.PI / 2);
+  assert.equal(run({}, { net: { remote: new Map([[1, { unico: at(3) }]]) } }), Math.PI / 2);
+  assert.equal(run({}, { npcs: { list: [{ u: at(9) }] } }), 0.7);
+});
+
+test('주민 답인사: 곁에서 감정표현을 하면 그 주민이 몸을 돌리고 답할 준비를 함. 걷거나 자는 중이면 그대로', async () => {
+  const { faceCamera } = await import('../src/ui/actionbar.js');
+  const { NPCs } = await import('../src/game/view/npcs.js');
+  const run = (o = {}, pose = 'wave') => {
+    const e = { u: { moving: false, group: { position: { x: 2, z: 0 } } }, ...o };
+    const g = { followCam: { yaw: 0 }, player: { position: { x: 0, z: 0 }, unico: { facing: 0 } } };
+    g.npcs = { list: [e], game: g, reply: NPCs.prototype.reply };
+    faceCamera(g, pose);
+    return e;
+  };
+  const e = run();
+  assert.equal(e.replyAct, 'wave');
+  assert.ok(e.replyT > 0);
+  assert.equal(e.turnTo, -Math.PI / 2);
+  assert.equal(run({ dozing: true }).replyAct, undefined);
+  assert.equal(run({}, 'nope').replyAct, undefined);
+});
