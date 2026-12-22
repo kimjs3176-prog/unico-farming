@@ -394,6 +394,7 @@ export class Cinematics {
       this.lift = 0;
       this._liftFast = false;
     }
+    SURF.talkFill.value = this.blend > 0.001 ? easeInOut(Math.min(1, this.blend)) * (this.game.world?.nightK || 0) : 0;
     // 시야 구멍(카메라→내 캐릭터 선 위를 점묘로 지움)은 따라가기 카메라용: 내 어깨 너머로 찍는 대화 구도에선 내 머리까지 지우므로 끔
     const seeOff = !!this.lensOn && this.blend > 0.5; // 처음엔 lensOn 이 없음 → 꼭 참/거짓으로 (아니면 아래에서 없는 값을 되돌리려다 멈춤)
     if (seeOff !== !!this._seeOff) {

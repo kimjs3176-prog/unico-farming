@@ -14,6 +14,7 @@ export const SURF = {
   // 시야 구멍: 카메라와 캐릭터 사이를 가리는 물체를 캐릭터 둘레만 점묘로 투명하게 (카메라를 당기지 않음)
   // 구멍은 카메라 끝이 뾰족한 원뿔: 캐릭터 깊이에서 반지름 seeR(m) → 화면에서는 캐릭터 둘레만 둥글게 (곁의 울타리·가로등은 그대로)
   seeCam: { value: new THREE.Vector3(0, 50, 0) }, seeTarget: { value: new THREE.Vector3() }, seeOn: { value: 1 }, seeR: { value: 1.8 },
+  talkFill: { value: 0 }, // 밤 대화·컷신에서 캐릭터를 살짝 밝히는 보조 빛 0..1 (cutscene.js 가 섞임 × 밤 정도로 넣음)
   // 계절 잎 색 (view/season_view.js 가 계절마다 채움): 나무마다 a/b 반반, 활엽수 일부는 red/red2(녹슨 색)
   leafA: { value: new THREE.Color(0x3f9a35) }, leafB: { value: new THREE.Color(0x3f9a35) }, leafR: { value: new THREE.Color(0x3f9a35) }, leafR2: { value: new THREE.Color(0x3f9a35) },
   leafAmt: { value: new THREE.Vector4() }, // [활엽수, 단풍나무, 침엽수, 덤불]
@@ -216,6 +217,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     // 재질마다 다른 값(접지 그늘·테두리 빛·얼룩)은 유니폼으로 → 같은 종류 재질이 셰이더 하나를 함께 씀 (셰이더 수·첫 로딩 시간 줄임)
     sh.uniforms.uContact = { value: contact ? 1 : 0 };
     sh.uniforms.uRim = { value: rim };
+    if (kind === 'fur') sh.uniforms.uTalkFill = SURF.talkFill;
     sh.uniforms.uSpots = { value: spots };
     const leafAttr = !!m.userData.leafAttr, role = m.userData.leafRole || 0, leaf = kind === 'foliage' && (leafAttr || role > 0);
     if (leaf) {
@@ -315,7 +317,9 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
         if (uRim > 0.0) {
           float fres = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
           totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * fres * uRim;
-        }`);
+        }${kind === 'fur' ? `
+        totalEmissiveRadiance += (diffuseColor.rgb * 0.3 + vec3(0.018, 0.016, 0.014)) * uTalkFill; // 밤 대화: 어두운 털도 표정이 보이게` : ''}`);
+      if (kind === 'fur') sh.fragmentShader = 'uniform float uTalkFill;\n' + sh.fragmentShader;
     }
   };
   m.customProgramCacheKey = () => `surf-${kind}${kind !== 'fur' && rim > 0 ? '-rim' : ''}-${SURF_DETAIL.oct}` + (kind === 'foliage' ? (m.userData.leafAttr ? '-la' : m.userData.leafRole ? '-leaf' : '') : ''); // 역할은 유니폼 → 역할마다 셰이더를 따로 만들지 않음

@@ -402,3 +402,16 @@ test('클로즈업 얼굴 축 이동: Cinematics 가 pivot 을 받으면 얼굴�
   cin.shot([0, 2, 5], [0, 1, 0], 0.01);
   assert.equal(cin.pivot, null, 'pivot 없는 샷은 예전처럼 직선 이동');
 });
+
+test('밤 대화: 보조 빛이 켜지고 (어두운 털도 표정이 보이게), 낮이거나 대화가 끝나면 0', async () => {
+  const { SURF } = await import('../src/game/surface.js');
+  const camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 600), world = { nightK: 1 };
+  const cin = new Cinematics({ camera, world, followCam: { smooth: new THREE.Vector3() } }, { append() {} });
+  const run = () => { for (let i = 0; i < 120; i++) cin.update(1 / 30); return SURF.talkFill.value; };
+  cin.shot([3, 1.6, 3], [0, 1.25, 0.5], 0.3, { lift: true });
+  assert.ok(run() > 0.9);
+  world.nightK = 0;
+  assert.equal(run(), 0);
+  world.nightK = 1; cin.release();
+  assert.equal(run(), 0);
+});

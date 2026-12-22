@@ -1117,7 +1117,7 @@ export class World {
     for (let i = 0; i < NF; i++) {
       const a = (i / NF) * Math.PI * 2, r = 1.3;
       if (!low) add(new THREE.SphereGeometry(0.11, 6, 4), C.leaf, T(Math.sin(a) * r, 0.06, Math.cos(a) * r, 0, 0, 0, 1.2, 0.5, 1.2)); // 잎 (낮은 품질 생략)
-      (low ? (r0, hx, m) => add(new THREE.SphereGeometry(r0, 5, 3), hx, m) : ball)(0.075, [C.f1, C.f2, C.f3][i % 3], T(Math.sin(a + 0.17) * (r + 0.02), 0.16, Math.cos(a + 0.17) * (r + 0.02)));
+      (low ? (r0, hx, m) => add(new THREE.SphereGeometry(r0, 5, 3), hx, m) : ball)(0.075, [C.f1, C.f2, C.f3][i % 3], T(Math.sin(a + 0.17) * (r + 0.02), low ? 0.07 : 0.16, Math.cos(a + 0.17) * (r + 0.02)));
     }
     // 유니코 (받침 위 0.9m, 앞 = +Z)
     const Y = 0.9;
