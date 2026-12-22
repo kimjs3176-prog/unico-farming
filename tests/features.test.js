@@ -177,3 +177,20 @@ test('배치: 기본 카메라(남쪽에서 북쪽을 봄)에서 가로등·과�
     }
   }
 });
+
+test('논 물 대기·빼기: 안내대로 한 번(물떼기는 몇 번) 하면 적정 범위 안에 들어가고 되풀이되지 않음', () => {
+  const MAX_PRESSES = 4;
+  for (let stage = 0; stage < RICE_STAGES.length; stage++) {
+    const [lo, hi] = RICE_STAGES[stage].water;
+    for (const from of [0, lo - 0.05, hi + 0.05, 9.5]) {
+      if (from < 0) continue;
+      const r = new RiceSim(1, seeded(3)), p = r.paddies[0];
+      Object.assign(p, { state: 'growing', stage, water: from, weeds: 0 });
+      const kinds = new Set();
+      let n = 0;
+      for (let t = r.actionsFor(0)[0].type; t !== 'check' && n < 10; t = r.actionsFor(0)[0].type, n++) { kinds.add(t); r[t](0, r.waterStep(0)); }
+      assert.ok(n <= MAX_PRESSES && kinds.size <= 1, `${RICE_STAGES[stage].name} ${from}cm: ${n}번 ${[...kinds]}`);
+      assert.ok(p.water >= lo && p.water <= hi);
+    }
+  }
+});

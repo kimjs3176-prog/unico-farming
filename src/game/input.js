@@ -60,7 +60,8 @@ export class Input {
 
     window.addEventListener('keydown', (e) => {
       if (e.isComposing) return; // 한글 조합 중 키는 게임 입력이 아님
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const T = e.target, slider = T?.tagName === 'INPUT' && (T.type === 'range' || T.type === 'checkbox'); // 글 쓰는 칸이 아니면 Esc 는 창 닫기
+      if (T && (T.tagName === 'INPUT' || T.tagName === 'TEXTAREA') && !(slider && e.code === 'Escape')) return;
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -200,6 +201,8 @@ export class Input {
   get looking() { return this.drag.active || this.touches.size > 0; }
 
   isDown(code) { return this.enabled && this.keys.has(code); }
+  /** 창이 열려 입력이 꺼져 있어도, 이번 프레임에 누른 키를 한 번 꺼내 씀 (창 닫기 키) */
+  take(code) { return this.pressed.delete(code); }
   justPressed(code) { return this.enabled && this.pressed.has(code); }
 
   /** 걷기 키(Shift)를 누르고 있나 — 키보드는 늘 끝까지 기울인 것과 같아 기본은 달리기, Shift 를 누르는 동안 걷기 */

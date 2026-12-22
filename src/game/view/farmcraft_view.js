@@ -273,7 +273,17 @@ export class FarmCraftView {
 export function processorPanel(g, o) {
   const eco = g.economy, P = o.proc;
   const p = g.ui.openPanel(o.title);
+  const slotText = (s, R) => `숙성 ${Math.floor((s.t / R.time) * 100)}% · ${Math.ceil(R.time - s.t)}초 남음`;
+  // 단추가 달라질 만한 것: 칸 상태·재료 수·레벨 (이것이 바뀔 때만 다시 그림 → 누르던 단추·키보드 초점이 매초 사라지지 않게)
+  const sign = () => [o.level(), P.jars, ...Array.from({ length: P.jars }, (_, i) => `${P.slots[i]?.id ?? ''}${P.isDone(i) ? '!' : ''}`),
+    ...Object.values(P.recipes).flatMap((R) => Object.keys(R.input).map((k) => eco.count(k)))].join();
+  let drawn = '';
+  const tick = () => {
+    if (sign() !== drawn) return render();
+    p.querySelectorAll('[data-slot]').forEach((e) => { const s = P.slots[e.dataset.slot]; if (s && !P.isDone(+e.dataset.slot)) e.textContent = slotText(s, P.recipes[s.id]); });
+  };
   const render = () => {
+    drawn = sign();
     p.querySelectorAll('.body').forEach((e) => e.remove());
     const body = h('div', 'body');
     body.append(h('div', 'chip', `${o.levelName} 숙련도 Lv.${o.level()} · ${o.unit} ${P.jars}개${P.nextJarPrice ? ` (${o.shopNote} ${P.nextJarPrice}🪙)` : ''}`));
@@ -282,7 +292,7 @@ export function processorPanel(g, o) {
       const s = P.slots[i];
       if (!s) { slots.append(h('div', 'row', `<span>⬜</span><span class="nm">${o.unit} ${i + 1} · 비어 있음</span>`)); continue; }
       const it = ITEMS[s.id], R = P.recipes[s.id], done = P.isDone(i);
-      const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name}<br><small>${done ? '다 됐어요!' : `숙성 ${Math.floor((s.t / R.time) * 100)}% · ${Math.ceil(R.time - s.t)}초 남음`}</small></span>`);
+      const r = h('div', 'row', `<span>${it.emoji}</span><span class="nm">${it.name}<br><small data-slot="${i}">${done ? '다 됐어요!' : slotText(s, R)}</small></span>`);
       if (done) {
         const b = h('button', 'gold', '꺼내기');
         b.onclick = () => {
@@ -325,5 +335,5 @@ export function processorPanel(g, o) {
     p.append(body);
   };
   render();
-  const timer = setInterval(() => { if (g.ui.panel === p) render(); else clearInterval(timer); }, 1000);
+  const timer = setInterval(() => { if (g.ui.panel === p) tick(); else clearInterval(timer); }, 1000);
 }

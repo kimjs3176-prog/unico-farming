@@ -41,7 +41,8 @@ export function saveGame(game, opt = {}) {
       farm: game.farm.sim.toJSON(), economy: game.economy.toJSON(), quests: game.quests.toJSON(), ranch: game.ranch.toJSON(),
       rice: game.rice.toJSON(), nature: game.nature.toJSON(), villagers: game.villagers.toJSON(), collection: game.collection.toJSON(), koat: game.koat.toJSON(),
       world: { time: game.world.time, day: game.world.day },
-      player: game.home?.inside ? { ...game.home.outPos } : { x: game.player.position.x, z: game.player.position.z }, // 집 안이면 문 앞으로 저장
+      player: game.ride?.driving ? game.ride.parkSpot() // 타는 중 위치는 탈것 안 자리(0,0)라, 지금 내리면 설 자리로
+        : game.home?.inside ? { ...game.home.outPos } : { x: game.player.position.x, z: game.player.position.z }, // 집 안이면 문 앞으로 저장
       flags: game.flags || {},
       explore: game.explore?.toJSON(),
       bees: game.bees?.toJSON(),

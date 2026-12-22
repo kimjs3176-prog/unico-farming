@@ -129,7 +129,7 @@ export function installKoatUI(UI) {
    */
   UI.prototype.koatRun = function (d, o) {
     const g = this.game, results = [];
-    let i = 0, combo = 0, timer = 0, locked = false;
+    let i = 0, combo = 0, timer = 0, locked = true; // 첫 문제가 보일 때까지(카운트다운) 답을 받지 않음
     const p = koatPanel(this, d, o.title, o.how);
     const head = h('div', 'koat-runhead', `<div class="koat-progress"></div><span class="combo"></span>`);
     const bar = h('div', 'koat-timer', '');
@@ -177,6 +177,7 @@ export function installKoatUI(UI) {
         acts.append(b);
       }
       left = o.timePer;
+      clearInterval(timer);
       timer = setInterval(() => {
         if (!p.isConnected) return clearInterval(timer);
         left -= 0.1;

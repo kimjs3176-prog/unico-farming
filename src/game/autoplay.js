@@ -347,7 +347,7 @@ export class AutoPlay {
     if (list.feed && eco.buyFeed(list.feed)) bought.push(`🌾 사료 ${list.feed}개`);
     if (list.seeds && eco.buySeed(list.seeds.crop, list.seeds.n)) { const C = CROPS[list.seeds.crop]; bought.push(`${C.emoji} ${C.name} 씨앗 ${list.seeds.n}개`); }
     if (list.rice && eco.buyItem('rice_seed', list.rice)) bought.push(`🌾 볍씨 ${list.rice}개`);
-    if (sold) { g.onEvent('sell', sold); g.onEvent('money', eco.money); }
+    if (sold) { g.onEvent('sell', shipped.reduce((a, [, n]) => a + n, 0)); g.onEvent('money', eco.money); }
     g.audio.play(sold || bought.length ? 'coin' : 'click');
     g.player.unico.playAction('cheer', 1);
     const parts = [];

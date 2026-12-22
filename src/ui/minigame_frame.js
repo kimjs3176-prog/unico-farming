@@ -101,7 +101,7 @@ export function mgResult(g, o) {
   const isNew = o.score > prev;
   if (isNew) saveBest(o.id, o.score);
   const stars = starsFor(o.score, o.th);
-  if (stars > 0) g.onEvent?.('mgstars', stars, o.id); // 하루 첫 3판까지 별당 경험치
+  if (stars > 0) g.onEvent?.('mgstars', stars, o.id); // 하루 첫 3판까지 별당 경험치 (한 판에 한 번만)
   const p = ui.openPanel(`${o.icon} ${o.title}`);
   p.classList.add('mg-result');
   p.onDismiss = () => { ui.closePanel(); o.onClose?.(); }; // 배경막 탭·✕·Esc 로 닫아도 onClose
@@ -142,7 +142,6 @@ export function mgResult(g, o) {
         // 결과 보상: 통과는 주먹 불끈, 별 셋·새 기록은 만세 (소리도 등급대로)
         const tier = minigameTier(stars, isNew);
         if (tier) reward(g, tier);
-        g.onEvent?.('mgstars', stars, o.id); // 별 수 (경험치·도전 과제가 씀)
       }, 220 * stars + 200);
     }
   };

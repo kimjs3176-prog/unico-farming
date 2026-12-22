@@ -341,6 +341,9 @@ class Game {
     setTimeout(tick, 2500);
   }
 
+  /** 화면을 덮는 미니게임(달걀 받기·드론)·카운트다운 중인가: 단축키·행동 키가 뒤의 농장을 움직이지 않게 */
+  gameOverlay() { return !!document.querySelector('.mg-wrap, .mg-count'); }
+
   /** 대화·컷신 중인가: 단축키·지도 이동·체험관 이동을 막음 (Esc 로 창 닫기는 그대로) */
   busy() { return !!(this.cinema?.locked || this.dialogue?.active); }
 
@@ -414,10 +417,13 @@ class Game {
       }
     } else if (this.governor.frames === 0) this.ui.updateFps?.(this.governor.fps);
     const input = this.input;
-    if (input.justPressed('Escape') && this.ui.panel) { if (this.ui.dismiss) this.ui.dismiss(); else this.ui.closePanel(); } // 창마다 닫을 때 할 일(onDismiss)까지
-    if (!this.busy()) { // 대화·컷신 중에는 단축키로 창을 열지 않음
-      if (input.justPressed('KeyI')) this.ui.panel ? this.ui.closePanel() : this.ui.openInventory();
-      if (input.justPressed('KeyQ')) this.ui.panel ? this.ui.closePanel() : this.ui.openQuests();
+    // 창이 열린 동안은 입력이 꺼져 justPressed 가 늘 false → take 로 직접 봄 (Esc 가 듣지 않던 까닭)
+    const shut = (code) => !!this.ui.panel && input.take(code) && (this.ui.dismiss(), true); // 창마다 닫을 때 할 일(onDismiss)까지
+    shut('Escape');
+    const covered = this.gameOverlay();
+    if (!this.busy() && !covered) { // 대화·컷신·미니게임 중에는 단축키로 창을 열지 않음
+      if (!shut('KeyI') && input.justPressed('KeyI')) this.ui.openInventory();
+      if (!shut('KeyQ') && input.justPressed('KeyQ')) this.ui.openQuests();
       if (input.justPressed('KeyT')) this.ui.chatInput.focus();
       if (input.justPressed('KeyP') && !this.ui.panel) this.autoplay.toggle(); // 오토플레이
       if (input.justPressed('Space')) this.tryJump(); // 점프 (탈곡·낚시·탈것처럼 Space 를 쓰는 동안은 tryJump 가 막음)
@@ -461,7 +467,7 @@ class Game {
       const arrived = this.player.arrivedInteract, arrivedAt = this.player.arrivedTarget;
       this.player.arrivedInteract = false;
       this.player.arrivedKey = this.player.arrivedTarget = null;
-      const talking = this.dialogue.active || this.cinema.locked || this.dialogue.justClosed();
+      const talking = this.dialogue.active || this.cinema.locked || this.dialogue.justClosed() || covered;
       if (!talking) prompt = cand.prompt;
       // 탭해 걸어가 도착하면 자동 상호작용: 종류가 있는 대상은 그 대상만, 없으면(밭·동물) 가장 가까운 안내
       const step = arrived && !talking ? arrivalStep(cand, arrivedAt) : {};

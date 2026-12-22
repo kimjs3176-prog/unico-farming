@@ -39,8 +39,8 @@ function giveDecor(g, id, n = 1) {
 function giveCostume(g, id) {
   const c = g.costume;
   if (!c || !COSTUME[id] || c.has(id)) return false;
-  if (typeof c.grant === 'function') return c.grant(id) !== false;
-  c.owned.add(id);
+  if (typeof c.grant === 'function') { if (c.grant(id) === false) return false; } else c.owned.add(id);
+  g.onEvent?.('costume', c.owned.size); // 선물로 받은 옷도 '옷장 수집가' 에
   return true;
 }
 

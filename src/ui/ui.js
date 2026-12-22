@@ -71,6 +71,7 @@ export class UI {
     this.closePanel(false, !!keep);
     for (const n of this.root.querySelectorAll(':scope > .closing')) n.remove(); // 닫히는 중인 창과 겹쳐 보이지 않게
     this.game.input.enabled = false;
+    this.game.input.take?.('Escape'); // 앞 화면을 끝낸 Esc 가 방금 연 창까지 닫지 않게
     this.game.player.hold?.('panel');
     // 배경막: 창 밖을 누르면 닫힘. 옷장·꾸미기처럼 뒤를 봐야 하는 창은 body.panel-see 로 숨김
     // 누름이 배경막에서 시작했을 때만 닫음 (말풍선·대화창을 누른 손가락의 뒤늦은 click 무시)

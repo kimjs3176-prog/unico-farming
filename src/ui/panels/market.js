@@ -1,5 +1,5 @@
 // 장터 창: 사기·팔기·의상·시설 탭
-import { h } from '../dom.js';
+import { h, esc } from '../dom.js';
 import { josa } from '../../game/sim/josa.js';
 import { COSTUMES } from '../../game/sim/costume.js';
 import { CROPS, PRODUCTS, FEED_PRICE } from '../../game/sim/crops.js';
@@ -19,6 +19,15 @@ const meta = (segs) => {
 /** 잠긴 단추 글: 'Lv.3 해금' → 좁은 줄에서는 '🔒 Lv.3' 만 (뒷말은 .lk-x 로 숨김). 자물쇠는 UI 아이콘 세트가 있으면 그것 */
 const lockHtml = (t, lk = '🔒') => { const m = /^(Lv\.\d+)( 해금)$/.exec(t); return m ? `${lk} ${m[1]}<span class="lk-x">${m[2]}</span>` : `${lk} ${t}`; };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const nameOfGood = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
+/** 가방에 있는 것 중 오늘 주문서(아직 안 낸 것)·주민 부탁(받아 둔 것)에 쓸 물건 id */
+export function neededGoods(g) {
+  const day = g.world?.day, want = new Set();
+  for (const o of g.farmcraft?.orders?.today?.(day, g.quests?.level, g.farmcraft.farmLevel) || []) if (!o.done) want.add(o.item);
+  for (const s of Object.values(g.villagers?.state || {})) if (s.request?.day === day && !s.request.done) want.add(s.request.item);
+  return [...want].filter((k) => g.economy.count(k) > 0);
+}
 
 /** 장터 창 메서드 (UI.prototype 에 합쳐짐) */
 export const MarketPanel = {
@@ -168,7 +177,14 @@ export const MarketPanel = {
           foot.style.display = '';
           foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b>${total.toLocaleString()}🪙</b>`));
           const ab = h('button', 'gold', '🧺 모두 판매하기');
+          const need = neededGoods(g); // 오늘 주문·부탁에 쓸 물건이 섞여 있으면 한 번 더 물음
           ab.onclick = () => {
+            if (need.length && !ab.dataset.sure) {
+              ab.dataset.sure = '1';
+              ab.textContent = '그래도 모두 판매';
+              foot.querySelector('.mk-total').innerHTML = `📋 오늘 주문·부탁에 쓸 <b>${need.map((k) => esc(nameOfGood(k))).join(', ')}</b>도 함께 팔려요`;
+              return;
+            }
             const before = sellables().map(([k]) => [k, eco.count(k)]);
             const n = before.reduce((a, [, c]) => a + c, 0); const got = eco.sellAll(); g.onEvent('sell', n);
             if (got > 0) ship(before.map(([k, c]) => [k, c - eco.count(k)])); sold(got, ab, true); saveSoon();

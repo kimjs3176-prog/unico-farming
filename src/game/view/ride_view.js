@@ -222,6 +222,12 @@ export class RideView {
     }
   }
 
+  /** 지금 내리면 설 자리 { x, z } (저장할 때도 씀) */
+  parkSpot(ride = this.current) {
+    const p = dismountSpot(ride.vehicle, null, (x, z) => this.game.world.isBlocked(x, z, 0.45), ride.D);
+    return { x: p.x, z: p.z };
+  }
+
   /** 내리기: 탈것은 그 자리에 세워 둠 */
   dismount() {
     const g = this.game, ride = this.current;
@@ -235,7 +241,7 @@ export class RideView {
     g.world.scene.remove(this.riderGroup);
     g.world.scene.add(this.rider.group);
     // 내릴 자리는 탈것 충돌원을 다시 켜기 전에 고름 (켠 뒤면 탈것 자신에 막힘)
-    const p = dismountSpot(ride.vehicle, null, (x, z) => g.world.isBlocked(x, z, 0.45), ride.D);
+    const p = this.parkSpot(ride);
     this.rider.group.position.set(p.x, heightAt(p.x, p.z), p.z);
     ride.vehicle.resetDrive();
     ride.obstacle.r = ride.spec.R + 0.4;

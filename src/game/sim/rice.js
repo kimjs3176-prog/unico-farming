@@ -13,6 +13,7 @@ export const RICE_STAGES = [
   { name: '황금 들녘', water: [0, 1.5], time: 40 }, // 물떼기
 ];
 export const WATER_MAX = 10;
+export const WATER_STEP = 2.5; // 물 대기·빼기 한 번에 움직이는 최대(cm)
 export const EVAPORATION = 0.045; // cm/초
 export const RAIN_GAIN = 0.35; // cm/초
 
@@ -55,8 +56,16 @@ export class RiceSim {
     this.emit('plant', i);
     return true;
   }
-  water(i, amount = 2.5) { const p = this.paddies[i]; if (p.state !== 'growing' && p.state !== 'flooded') return false; p.water = Math.min(WATER_MAX, p.water + amount); this.emit('water', i); return true; }
-  drain(i, amount = 2.5) { const p = this.paddies[i]; if (p.state !== 'growing') return false; p.water = Math.max(0, p.water - amount); this.emit('drain', i); return true; }
+  water(i, amount = WATER_STEP) { const p = this.paddies[i]; if (p.state !== 'growing' && p.state !== 'flooded') return false; p.water = Math.min(WATER_MAX, p.water + amount); this.emit('water', i); return true; }
+  drain(i, amount = WATER_STEP) { const p = this.paddies[i]; if (p.state !== 'growing') return false; p.water = Math.max(0, p.water - amount); this.emit('drain', i); return true; }
+  /**
+   * 한 번에 대거나 뺄 물(cm, 최대 2.5): 적정 범위 안에서 멈춤 (모 단계는 폭이 2cm 라 2.5cm 를 다 움직이면 늘 지나침)
+   * 대기는 범위의 3/4 높이(곧 증발하므로), 빼기는 가운데까지
+   */
+  waterStep(i) {
+    const p = this.paddies[i], [lo, hi] = RICE_STAGES[p.stage].water;
+    return p.water < lo ? Math.min(WATER_STEP, lo + (hi - lo) * 0.75 - p.water) : Math.min(WATER_STEP, Math.max(0, p.water - (lo + hi) / 2));
+  }
   weed(i) { const p = this.paddies[i]; if (!p.weeds) return false; p.weeds--; this.emit('weed', i); return true; }
 
   /** 수확: 벼 개수와 품질(0~100) 반환, 논은 dry 로 */

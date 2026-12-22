@@ -689,7 +689,7 @@ export class NPCs {
       choices.push({ label: '👋 안녕!', value: 'bye' });
       const c = await g.dialogue.say({ ...who(), text: line, choices: choices.slice(0, 4).concat(choices.length > 4 ? choices.slice(4) : []) });
       if (c === 'more') { const t = next(); if (t) line = t; else { line = VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES; out = true; } continue; }
-      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); g.villagers.addFriend(id, 5); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
+      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); this.applyRewards(e, g.villagers.addFriend(id, 5)); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
       if (c === 'req') {
         if (have < req.n) { line = `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`; continue; }
         if (g.economy.take(req.item, req.n)) {

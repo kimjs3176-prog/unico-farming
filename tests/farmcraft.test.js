@@ -103,3 +103,15 @@ test('daily orders are stable per day, deliverable once, with an all-done bonus'
   assert.equal(o.deliver(0, 4, 3, 2, () => false), null);
   assert.ok(o.today(5, 3, 2).every((x) => !x.done), '다음 날 새 주문');
 });
+
+test('주문서: 낮에 레벨이 올라도 그날 주문은 그대로 (저장·불러오기 뒤에도), 다음 날부터 새 레벨로', () => {
+  for (let day = 1; day <= 30; day++) {
+    const o = new Orders(), at = (x, d, lv) => x.today(d, ...lv).map((r) => `${r.item}:${r.n}`);
+    const first = at(o, day, [1, 1]);
+    assert.deepEqual(at(o, day, [4, 3]), first, `${day}일째`);
+    const again = new Orders();
+    again.load(JSON.parse(JSON.stringify(o.toJSON())));
+    assert.deepEqual(at(again, day, [4, 3]), first, '다시 불러옴');
+    assert.deepEqual(at(o, day + 1, [4, 3]), dailyOrders(day + 1, 4, 3).map((r) => `${r.item}:${r.n}`));
+  }
+});

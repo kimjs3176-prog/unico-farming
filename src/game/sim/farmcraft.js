@@ -113,11 +113,12 @@ export function dailyOrders(day, playerLevel = 1, farmLevel = 1) {
 }
 
 export class Orders {
-  constructor() { this.day = 0; this.done = [false, false, false]; this.bonus = false; this.count = 0; }
-  /** 오늘 주문 (날이 바뀌면 진행 초기화) */
+  constructor() { this.day = 0; this.done = [false, false, false]; this.bonus = false; this.count = 0; this.lv = null; }
+  /** 오늘 주문 (날이 바뀌면 진행 초기화). 그날 처음 본 레벨로 정해 둠 → 낮에 레벨이 올라도 모으던 주문이 바뀌지 않음 */
   today(day, playerLevel, farmLevel) {
-    if (this.day !== day) { this.day = day; this.done = [false, false, false]; this.bonus = false; }
-    return dailyOrders(day, playerLevel, farmLevel).map((o, i) => ({ ...o, done: this.done[i] }));
+    if (this.day !== day) { this.day = day; this.done = [false, false, false]; this.bonus = false; this.lv = null; }
+    this.lv ||= [playerLevel, farmLevel];
+    return dailyOrders(day, ...this.lv).map((o, i) => ({ ...o, done: this.done[i] }));
   }
   /** 납품: take(item, n) 가 true 면 완료. @returns { reward, xp, allBonus } | null */
   deliver(i, day, playerLevel, farmLevel, take) {
@@ -129,6 +130,6 @@ export class Orders {
     if (!this.bonus && this.done.every(Boolean)) { this.bonus = true; allBonus = ORDER_ALL_BONUS; }
     return { reward: o.reward, xp: o.xp, allBonus };
   }
-  toJSON() { return { day: this.day, done: this.done, bonus: this.bonus, count: this.count }; }
-  load(d) { if (d) Object.assign(this, { day: d.day | 0, done: d.done || [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
+  toJSON() { return { day: this.day, done: this.done, bonus: this.bonus, count: this.count, lv: this.lv }; }
+  load(d) { if (d) Object.assign(this, { lv: Array.isArray(d.lv) && d.lv.length === 2 && d.lv.every(Number.isFinite) ? d.lv : null, day: d.day | 0, done: d.done || [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
 }

@@ -100,6 +100,8 @@ export class Angling {
 
   /** 오늘 의뢰 + 진행 상태 */
   today(day) {
+    // 낚아 놓고 보고 못 한 의뢰는 날이 바뀌어도 보고할 때까지 남김 (약속한 보상이 사라지지 않게)
+    if (this.req?.done && !this.req.claimed) return { ...dailyRequest(this.req.day), done: true, claimed: false };
     const r = dailyRequest(day);
     if (!this.req || this.req.day !== day) this.req = { day, done: false, claimed: false };
     return { ...r, done: this.req.done, claimed: this.req.claimed };
