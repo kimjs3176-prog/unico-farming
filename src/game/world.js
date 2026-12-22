@@ -167,6 +167,8 @@ const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(
 // 밤 달빛: 하늘빛은 푸르게, 땅 반사는 초록 대신 남색, 주변광도 푸르스름하게
 // 풀·단풍·눈에서 반사되는 색을 그림자 쪽에도 연결한다.
 const BOUNCE = [0x91ab67, 0x6f9a4a, 0xc38d58, 0xb5cbe2].map(c => new THREE.Color(c));
+/** 밤에 흙이 스스로 내는 밝기 (바탕색에 곱함). 달빛만으로는 갈색이 까맣게 보임 */
+export const SOIL_NIGHT = 0.2;
 const MOON = new THREE.Color(0x9db4ff), NIGHT_GROUND = new THREE.Color(0x2c3a52), NIGHT_AMB = new THREE.Color(0xa9bcff), WHITE = new THREE.Color(0xffffff);
 const DAY_SKY = new THREE.Color(0xbfe4ff), DUSK_SKY = new THREE.Color(0xf4b183), NIGHT_SKY = new THREE.Color(0x1d2a4a);
 const WEATHER_KEYS = ['cloud', 'precip', 'fog', 'wind'];
@@ -342,7 +344,8 @@ export class World {
       sh.uniforms.uPud = this.groundPud;
       sh.uniforms.uNight = this.groundNight;
       sh.uniforms.uSkyC = this.groundSky;
-      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      sh.uniforms.uSoilNight = SURF.soilNight;
+      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform float uSoilNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
          vec3 d = texture2D(detailMap, vMapUv * 46.0).rgb;
          // 흙(길·밭·모래·광장: 칠한 색의 r ≥ g)에는 잔디 디테일의 밝기만 곱함 → 흙이 연두로 물들지 않음
@@ -384,6 +387,7 @@ export class World {
          // 밤: 채도를 낮추고 달빛 푸른색으로 (물·바위와 같은 밤 색)
          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 - 0.35 * uNight) * mix(vec3(1.0), vec3(0.85, 0.92, 1.1), uNight);`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
          roughnessFactor *= 1.0 - 0.35 * min(gWet, 1.0) - 0.45 * max(gWet - 1.0, 0.0) / 0.6;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+         totalEmissiveRadiance += diffuseColor.rgb * bare * uSoilNight; // 밤에도 밭·길이 읽히게
          // 물웅덩이에 하늘이 비침 (보통·고사양, 비스듬히 볼수록 많이)
          if (gPud > 0.001) {
            float pf = 0.25 + 0.75 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);
@@ -1414,6 +1418,7 @@ export class World {
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + nightK * 3;
     if (this.filmGlow) this.filmGlow.emissiveIntensity = nightK * FILM_GLOW;
     this.panes?.setNight(nightK);
+    SURF.soilNight.value = nightK * SOIL_NIGHT;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }

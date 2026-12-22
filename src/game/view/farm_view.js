@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SURF, soilGlow } from '../surface.js';
 import { reducedMotion } from '../juice.js';
 import { FarmSim } from '../sim/farm.js';
 import { LAYOUT } from '../world.js';
@@ -80,7 +81,8 @@ function soilTexture() {
   t.anisotropy = 4;
   return t;
 }
-const EMPTY_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, map: soilTexture(), roughness: 1, transparent: true, opacity: 0.95, depthWrite: false });
+const EMPTY_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, map: soilTexture(), roughness: 1, transparent: true, opacity: 0.95, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0 });
+EMPTY_MAT.emissiveMap = EMPTY_MAT.map; // 밤에 빈 칸도 흙빛으로 (SURF.soilNight)
 
 /** 한 장의 텍스처에 물방울·잡초·수확 바구니. 기기별 이모지 글꼴에 의존하지 않는다. */
 function badgeTexture() {
@@ -286,7 +288,7 @@ export class FarmView {
     t.stage = this.sim.stage(i);
     t.wet = p.water > 0;
     // 물 준 흙은 어둡게
-    t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = o.material.clone(); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
+    t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = soilGlow(o.material.clone()); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
     // 물 준 흙은 어둡게, 퇴비 준 흙은 검붉은 기름진 흙
     t.plot.traverse((o) => { if (o.isMesh) { o.material.color.copy(o.userData.base).multiplyScalar(p.water > 0 && !(t.wetHold > 0) ? 0.7 : 1); if (p.fert) o.material.color.multiply(FERT_TINT); } });
     const stage = t.stage;
@@ -616,6 +618,7 @@ export class FarmView {
   }
 
   update(dt, playerPos) {
+    EMPTY_MAT.emissiveIntensity = SURF.soilNight.value;
     this._animateCrops(dt);
     this._animateItem(dt);
     this.sim.weedChance = this.grace ? 0 : 1 / 160;

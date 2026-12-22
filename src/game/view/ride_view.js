@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { soilGlow } from '../surface.js';
 import { FreeField, Vehicle, RIDE_SPECS, rideGrip, rockBlock, resolvedWheelSpin } from '../sim/tractor.js';
 import { LAYOUT } from '../world.js';
 import { josa } from '../sim/josa.js';
@@ -80,7 +81,7 @@ export class RideView {
     this.tractor = this.byId.tractor;
     // 밭 칸 (인스턴스)
     const geo = new THREE.PlaneGeometry(F.cell - 0.15, F.cell - 0.15);
-    this.cellMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    this.cellMat = soilGlow(new THREE.MeshStandardMaterial({ roughness: 1 }));
     this.cells = new THREE.InstancedMesh(geo, this.cellMat, F.cols * F.rows);
     this.cells.receiveShadow = true;
     const m = new THREE.Matrix4();
@@ -93,7 +94,7 @@ export class RideView {
     }
     game.world.scene.add(this.cells);
     this.furrows = new THREE.InstancedMesh(makeFurrowGeometry(F.cell),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), F.cols * F.rows);
+      soilGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), F.cols * F.rows);
     this.furrows.receiveShadow = true;
     this.furrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // 갈린 칸이 바뀌어도 고정된 밭 경계가 모두 포함되게 한다.
