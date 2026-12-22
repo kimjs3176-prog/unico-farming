@@ -4,6 +4,8 @@ import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
 import { DRONE_STARS, DRONE_TIME, SPREAD_AFTER } from '../sim/drone.js';
 import { h } from '../../ui/dom.js';
 
+const BOOST_MAX = 2, BOOST_SEC_MAX = 120; // 저장된 부스트를 읽을 때의 한도 (게임이 주는 가장 큰 값)
+
 /** 스마트팜: 센서 폴 근처에서 환경제어 미니게임 */
 export class SmartFarmView {
   constructor(game) {
@@ -12,6 +14,14 @@ export class SmartFarmView {
     this.boostUntil = 0;
     this.t = 0;
     this.active = false;
+  }
+
+  /** 남은 성장 부스트 (저장): 새로고침해도 이어짐. 없으면 저장하지 않음 */
+  toJSON() { return this.boostLeft > 0 ? { left: +this.boostLeft.toFixed(1), mult: this.boostMult } : undefined; }
+  load(s) {
+    if (!Number.isFinite(s?.left) || !Number.isFinite(s?.mult)) return;
+    this.boostMult = Math.min(BOOST_MAX, Math.max(1, s.mult));
+    this.boostUntil = this.t + Math.min(BOOST_SEC_MAX, Math.max(0, s.left));
   }
 
   update(dt, input, playerPos) {
@@ -103,7 +113,7 @@ export class SmartFarmView {
     const r = this.sim.result();
     g.economy.earn(r.money);
     g.onEvent('smartfarm');
-    if (r.boostSeconds) { this.boostMult = this.boostLeft > 0 ? Math.max(this.boostMult, r.boost) : r.boost; this.boostUntil = Math.max(this.boostUntil, this.t + r.boostSeconds); }
+    if (r.boostSeconds) { this.boostMult = this.boostLeft > 0 ? Math.max(this.boostMult, r.boost) : r.boost; this.boostUntil = Math.max(this.boostUntil, this.t + r.boostSeconds); g.saveTimer = Math.max(g.saveTimer || 0, 9); }
     g.ui.hideSmartfarm();
     g.audio.play(r.score >= 50 ? 'win' : 'deny');
     g.player.unico.playAction(r.score >= 50 ? 'cheer' : 'think', 2);

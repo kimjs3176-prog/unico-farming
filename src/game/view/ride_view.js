@@ -194,6 +194,7 @@ export class RideView {
     g.audio.play(ride.sound);
     g.audio.engineStart?.(ride.engine); // 시동 소리 뒤로 공회전 (자전거는 바퀴 구르는 소리)
     g.ui.showDrivePad({ plow: !!ride.plow, bike: !!ride.pedal });
+    g.net?.sendLook?.(); // 다른 사람 화면에도 탄 모습으로
     g.onEvent('ride');
     this._seen ||= new Set();
     if (!this._seen.has(ride.id)) {
@@ -247,6 +248,7 @@ export class RideView {
     ride.vehicle.resetDrive();
     ride.obstacle.r = ride.spec.R + 0.4;
     this._sync(ride);
+    g.net?.sendLook?.();
     g.ui.hideDrivePad();
   }
 

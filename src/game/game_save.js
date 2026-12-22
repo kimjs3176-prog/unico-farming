@@ -160,6 +160,7 @@ export const GameSave = {
     step('koat', () => this.koat.load(s.koat));
     step('explore', () => this.explore.load(s.explore));
     step('bees', () => this.bees.load(s.bees));
+    step('smartfarm', () => this.smartfarm?.load?.(s.smart));
     step('angling', () => this.angling.load(s.angling));
     step('farmcraft', () => this.farmcraft.load(s.farmcraft));
     step('town', () => this.town.load(s.town));

@@ -117,16 +117,22 @@ function cleanSet(s, owned) {
   return { costume, hat: HATS.includes(s.hat) ? s.hat : null, scarf: SCARVES.includes(s.scarf) ? s.scarf : null, goggles: !!s.goggles, sprout: s.sprout === undefined ? true : !!s.sprout };
 }
 
-/** 다른 접속자에게 보낼 모습: "코스튬.모자.스카프.고글.새싹[.칭호]" (없으면 '-', 칭호는 정해진 id 일 때만 6번째 칸) */
-export function encodeLook({ costume = null, hat = null, scarf = null, goggles = false, sprout = true, title = null } = {}) {
+/** 타고 있는 탈것의 한 글자 표시 (모습 글자는 서버가 48자에서 자르므로 짧게) */
+const RIDE_CODE = { tractor: 't', bike: 'b', cart: 'c' };
+const RIDE_ID = Object.fromEntries(Object.entries(RIDE_CODE).map(([id, c]) => [c, id]));
+
+/** 다른 접속자에게 보낼 모습: "코스튬.모자.스카프.고글.새싹[.칭호[.탈것]]" (없으면 '-', 칭호는 정해진 id 일 때만 6번째 칸, 타는 중이면 7번째 칸) */
+export function encodeLook({ costume = null, hat = null, scarf = null, goggles = false, sprout = true, title = null, ride = null } = {}) {
   const out = [costume || '-', hat || '-', scarf || '-', goggles ? 1 : 0, sprout === false ? 0 : 1];
-  if (isTitleId(title)) out.push(title);
+  const code = Object.hasOwn(RIDE_CODE, ride ?? '') ? RIDE_CODE[ride] : null;
+  if (isTitleId(title)) out.push(title); else if (code) out.push('-');
+  if (code) out.push(code);
   return out.join('.');
 }
 
 /** 받은 모습 문자열 검사 → 정해진 값만 (이상한 값은 기본값) */
 export function decodeLook(s) {
-  const [c, h, sc, gg, sp, tt] = String(s || '').slice(0, 48).split('.');
+  const [c, h, sc, gg, sp, tt, rd] = String(s || '').slice(0, 48).split('.');
   const out = {
     costume: COSTUME[c] ? c : null,
     hat: HATS.includes(h) ? h : null,
@@ -135,5 +141,6 @@ export function decodeLook(s) {
     sprout: sp !== '0',
   };
   if (isTitleId(tt)) out.title = tt; // 칭호: 정해진 id 만 (글을 그대로 받지 않음), 없으면 칸도 없음 (예전 모습과 같게)
+  if (Object.hasOwn(RIDE_ID, rd ?? '')) out.ride = RIDE_ID[rd];
   return out;
 }

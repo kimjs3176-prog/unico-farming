@@ -1,4 +1,5 @@
 import { decodeLook } from './sim/costume.js';
+import { RemoteRide } from './view/remote_ride.js';
 import { titleById } from './sim/titles.js';
 import { Unico } from './unico.js';
 import { jumpStep, JUMP_V } from './player.js';
@@ -280,6 +281,7 @@ export class Net {
       r.l = p.l;
       const look = decodeLook(p.l);
       r.unico.setOutfit(look);
+      if ((look.ride || null) !== (r.ride?.id || null)) { r.ride?.dispose(); r.ride = look.ride ? new RemoteRide(this.game, r.unico, look.ride) : null; }
       const t = titleById(look.title)?.name ?? ''; // 받은 것은 칭호 id → 표시 이름 (모르는 id 는 비움)
       if (t !== (r.title || '')) { r.title = t; this.labelOf(r); }
     }
@@ -293,7 +295,7 @@ export class Net {
     }
   }
 
-  removeRemote(id) { const r = this.remote.get(id); if (r) { this.game.world.scene.remove(r.unico.group); r.unico.dispose(); this.remote.delete(id); } }
+  removeRemote(id) { const r = this.remote.get(id); if (r) { r.ride?.dispose(); this.game.world.scene.remove(r.unico.group); r.unico.dispose(); this.remote.delete(id); } }
   clearRemote() { this.ghosts.clear(); this.awake.clear(); for (const id of [...this.remote.keys()]) this.removeRemote(id); }
 
   update(dt) {
@@ -305,7 +307,7 @@ export class Net {
       // (지수 보간은 받을 때마다 빨라졌다 느려져 고무줄처럼 보임). 너무 멀면 순간이동
       if (d > 8) { p.x = r.target.x; p.z = r.target.z; r.spd = 0; }
       else if (d > 0.001) {
-        const want = Math.min(9, d * SEND_HZ * 1.1);
+        const want = Math.min(r.ride ? 13 : 9, d * SEND_HZ * 1.1);
         r.spd = (r.spd || 0) + (want - (r.spd || 0)) * (1 - Math.exp(-dt * 10));
         const step = Math.min(d, Math.max(r.spd, 0.6) * dt);
         p.x += (dx / d) * step; p.z += (dz / d) * step;
@@ -314,6 +316,7 @@ export class Net {
       r.unico.swimming = g.world.inSwimWater(r.unico.group.position.x, r.unico.group.position.z, 0.4);
       if (r.jumpY > 0) { const j = jumpStep(r.jumpY, r.jumpV, dt); r.jumpY = j.y; r.jumpV = j.v; if (j.landed) { r.unico._squash = 0.1; r.unico._landed = true; } }
       r.unico.jumpY = r.jumpY || 0;
+      r.ride?.pose(dt, r.spd > 0.05 ? (dx * Math.sin(r.unico.yaw) + dz * Math.cos(r.unico.yaw) < 0 ? -r.spd : r.spd) : 0);
       r.unico.update(dt, g.followCam.camera, g.world.daylight);
     }
     if (!this.connected) return;

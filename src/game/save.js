@@ -46,6 +46,7 @@ export function saveGame(game, opt = {}) {
       flags: game.flags || {},
       explore: game.explore?.toJSON(),
       bees: game.bees?.toJSON(),
+      smart: game.smartfarm?.toJSON?.(),
       angling: game.angling?.toJSON(),
       farmcraft: game.farmcraft?.toJSON(),
       town: game.town?.toJSON(),

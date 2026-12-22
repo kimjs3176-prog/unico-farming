@@ -354,7 +354,7 @@ class Game {
     return { hat: o.hat ?? null, scarf: o.scarf ?? null, goggles: !!o.goggles, sprout: o.sprout === undefined ? true : !!o.sprout, costume: this.costume.wearing };
   }
   /** 다른 접속자에게 보내는 모습 문자열 (칭호는 정해진 것만 실림 — encodeLook 이 고름) */
-  look() { const t = this.flags?.title ?? this.player?.title ?? null; return encodeLook({ ...this.outfitNow(), title: isTitleId(t) ? t : titleIdOf(t) }); } // 칭호는 이름이 아니라 정해진 id 로만 보냄
+  look() { const t = this.flags?.title ?? this.player?.title ?? null; return encodeLook({ ...this.outfitNow(), title: isTitleId(t) ? t : titleIdOf(t), ride: this.ride?.current?.id }); } // 칭호는 이름이 아니라 정해진 id 로만 보냄
   /** 옷차림을 내 유니코에 입히고 (send 면) 접속자에게 알림 */
   applyLook(send = true) {
     const o = this.outfitNow();
