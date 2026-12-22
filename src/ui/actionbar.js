@@ -142,7 +142,7 @@ export const ActionbarUI = {
     }
     const hat = h('button', '', `${ico('hat')}<small>모자</small>`);
     hat.onclick = () => { const G = this.game; G.home.wear({ hat: G.outfitNow().hat === 'straw' ? null : 'straw' }); // 옷장과 같은 길: 저장되고 다른 사람에게도 보임
-      if (G.outfitNow().hat && G.player.unico.acc?.strawHat && !G.player.unico.acc.strawHat.visible) this.toast('👒 모자를 썼지만 지금 입은 코스튬에 가려져 안 보여요. 옷장에서 바꿔 입을 수 있어요');
+      if (G.outfitNow().hat && G.player.unico.acc?.strawHat && !G.player.unico.acc.strawHat.visible) this.toast('모자를 썼지만 지금 입은 코스튬에 가려져 안 보여요. 옷장에서 바꿔 입을 수 있어요');
       m.remove(); this.emoteMenu = null; };
     m.append(hat);
     this.root.append(m);
