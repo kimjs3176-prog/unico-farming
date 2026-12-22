@@ -62,7 +62,7 @@ body.cine .tip-card { opacity: 0; pointer-events: none; }
   /* 세로 폰 알림: 목표 칩 아래, 미니맵(오른쪽 86px+여백) 왼쪽 빈 곳의 가운데 — 긴 알림이 미니맵·가방·설정 단추를 가리지 않게
      (배너·미니게임 HUD·팁 카드가 떠 있으면 그 아래로) */
   .toasts { right: auto; left: calc((100vw / var(--ui-zoom, 1) - 94px - var(--sar)) / 2); transform: translateX(-50%); align-items: center; top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); }
-  .toast { max-width: min(280px, calc(100vw / var(--ui-zoom, 1) - 106px - var(--sal) - var(--sar))); }
+  .toast { min-width: min(220px, calc(100vw / var(--ui-zoom, 1) - 106px - var(--sal) - var(--sar))); max-width: min(280px, calc(100vw / var(--ui-zoom, 1) - 106px - var(--sal) - var(--sar))); }
   #ui:has(> .herd-hud:not(.hidden), > .event-banner:not([style*="none"])) > .toasts { top: calc(var(--hud-b, 40px) + 96px + var(--tip-h, 0px)); }
   #ui:has(> .smart-panel, > .rice-panel) > .toasts { top: calc(var(--hud-b, 40px) + 38px + var(--tip-h, 0px)); align-items: center; }
   .tip-card { left: calc(4px + var(--sal)); right: calc(88px + var(--sar)); transform: none; width: auto; max-width: none; flex-wrap: wrap; align-items: flex-start; row-gap: 4px; }

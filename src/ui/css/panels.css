@@ -162,3 +162,15 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 }
 /* 창 자체의 초점은 Tab 출발점일 뿐 테두리를 그리지 않음 */
 .panel:focus { outline: none; }
+/* 글자를 키운 세로 폰: 좁은 줄에서는 글 칸을 한 줄 다 쓰고 값·단추는 아래로 */
+@media (max-width: 600px) {
+  .ui-big .panel.qpanel .quest:not(.wk-row) { flex-wrap: wrap; }
+  .ui-big .panel.qpanel .quest:not(.wk-row) > .qmain { flex: 1 1 100%; }
+  .ui-big .build-panel .build-row { flex-wrap: wrap; justify-content: flex-end; }
+  .ui-big .build-panel .build-row > .nm { flex: 1 1 calc(100% - 50px); }
+  .ui-big .mk-tabs { gap: 3px; }
+  .ui-big .mk-tabs button { font-size: 13px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.04em; }
+  .ui-big .dlg-name .dlg-hearts em { display: none; }
+}
+/* 글자를 키운 가로 폰: 카메라 단추를 가로 한 줄로 (세로로 쌓으면 미니맵 밑에 깔림) */
+@media (pointer: coarse) and (max-height: 500px) { .ui-big .cam-pad { flex-direction: row; } }
