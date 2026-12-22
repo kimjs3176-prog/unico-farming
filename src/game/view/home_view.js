@@ -28,6 +28,8 @@ import { touchUI } from '../input.js';
  * 모양은 모두 코드로 만든 저폴리 (게임 팔레트)
  */
 const ROOM_DARK = 0x4a372b; // 방 밖: 새까맣지 않은 따뜻한 갈색
+/** 밤 방 안 공기빛(위·바닥)과 더하는 세기: 전등을 켠 방은 구석까지 따뜻하게 */
+const ROOM_AIR = new THREE.Color(0xffcf9e), ROOM_AIR_LOW = new THREE.Color(0x9a6a45), ROOM_AIR_ADD = 0.55;
 const ROOM_PULL = 0.82; // 카메라가 방 가운데 쪽을 보는 정도
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const MAT = {
@@ -433,7 +435,13 @@ export class HomeView {
     if (w.scene.fog) { w.scene.fog.color.setHex(ROOM_DARK); w.scene.fog.near = 18; w.scene.fog.far = 34; }
     // 실내 불빛: 밤일수록 따뜻하게, 창밖은 낮엔 하늘빛·밤엔 짙은 남색
     const night = 1 - THREE.MathUtils.clamp(w.daylight * 2.2, 0, 1);
-    this.roomLight.intensity = 0.9 + night * 2.4;
+    this.roomLight.intensity = 0.9 + night * (2.4 + this.sim.level * 0.5); // 집이 넓을수록 밝은 전등
+    if (night > 0 && w.hemi) { // 밤: 바깥 푸른 달빛 대신 전등에 물든 방 안 공기빛 (world.update 가 매 프레임 되돌림)
+      w.hemi.color.lerp(ROOM_AIR, night * 0.85);
+      w.hemi.groundColor.lerp(ROOM_AIR_LOW, night * 0.85);
+      w.hemi.intensity += night * ROOM_AIR_ADD;
+      w.ambient?.color.lerp(ROOM_AIR, night * 0.7);
+    }
     this.roomLampMat.emissiveIntensity = 0.3 + night * 1.8;
     this.roomGlass.emissive.setHex(night > 0.5 ? 0x1b2a55 : 0x9fd3ea);
     this.roomGlass.color.setHex(night > 0.5 ? 0x24345e : GLASS_DAY); // 방 불빛을 받아 밤에도 하늘색으로 보이던 것
