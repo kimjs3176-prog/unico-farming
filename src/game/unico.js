@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { groundAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeLabel } from './label.js';
-import { enhanceMaterial } from './surface.js';
+import { SURF, NEAR_HIDE, nearHidden, enhanceMaterial } from './surface.js';
 import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
 import { costumeShape } from './unico_costume.js';
 import { SPECIES, labelHeights } from './species.js';
@@ -1950,6 +1950,11 @@ export class Unico {
         this._waveL = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw) < 0; // 몸 기준 왼쪽(−x)에 카메라
       }
       const hero = !!this.labelAlways;
+      if (!hero) { // 카메라 코앞에 선 주민·다른 접속자가 화면을 통째로 가리지 않게 (대화 구도에서는 그대로)
+        const w = this.group.matrixWorld.elements, c = camera.position;
+        const hide = SURF.seeOn.value > 0.5 && nearHidden(Math.hypot(w[12] - c.x, w[13] + NEAR_HIDE.head - c.y, w[14] - c.z), this._nearHid);
+        if (hide !== !!this._nearHid) { this._nearHid = hide; this.group.visible = !hide; }
+      }
       // 거리별 표현: 15m 넘으면 저해상도 몸, 24m 넘으면 그림자 끔, 40m 넘으면 얼굴 부품 생략 (경계에서 깜빡이지 않게 여유)
       // 낮음: 내 캐릭터가 아니면 9m 넘으면 저해상도 몸 (대화 구도 7m 안팎은 원본), 실제 그림자 대신 바닥 그림자만
       if (this.skinLod) {

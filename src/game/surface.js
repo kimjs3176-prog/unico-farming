@@ -35,6 +35,12 @@ export const SEE_DROP = 0.4;
 /** 구멍 모양: 화면 아래쪽(발치)으로 이만큼 길쭉하게 (발 둘레 땅이 보이게), 가장자리 점묘 띠는 반지름의 edge~1 사이만 */
 export const SEE_SHAPE = { down: 1.3, edge: 0.88 };
 
+/** 카메라 코앞(m)의 물체·주민은 점묘로 비움: a 보다 가까우면 다 비우고 b 부터는 그대로 (가장 가까이 당긴 카메라도 내 캐릭터와 4m) */
+export const NEAR_FADE = { a: 1.6, b: 2.6 };
+/** 머리(높이 1.1m)가 카메라와 이보다 가까운 캐릭터는 통째로 숨김 (눈처럼 점묘가 안 되는 부품만 공중에 남지 않게). 살짝 여유를 둬 경계에서 깜빡이지 않음 */
+export const NEAR_HIDE = { d: 2.1, slack: 0.15, head: 1.1 };
+export const nearHidden = (dist, was) => dist < NEAR_HIDE.d + (was ? NEAR_HIDE.slack : 0);
+
 /**
  * 시야 구멍 비침 정도 0..1 (셰이더와 같은 식, 1 이면 완전히 비어 보임)
  * cam·tgt: 카메라·따라가기 점, r: 캐릭터 깊이에서의 구멍 반지름
@@ -256,6 +262,10 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uWither; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
     sh.fragmentShader = 'varying vec3 vOP; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float snowW = 1.0, warmW = 1.0;
+      if (uSeeOn > 0.5) { // 카메라 코앞에 선 주민·나무가 화면을 통째로 가리지 않게
+        float nd = smoothstep(${NEAR_FADE.a.toFixed(2)}, ${NEAR_FADE.b.toFixed(2)}, distance(vSW, uSeeCam));
+        if (nd < 1.0 && nd <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+      }
       ${kind !== 'fur' ? `// 시야 구멍: 카메라→캐릭터(몸 가운데, 따라가기 점보다 ${SEE_DROP}m 아래) 원뿔 안 조각을 버림. 안쪽은 다 비우고 가장자리만 얇게 점묘
       if (uSeeOn > 0.5 && vSW.y > 0.35) {
         vec3 seeT = uSeeTarget - vec3(0.0, ${SEE_DROP.toFixed(2)}, 0.0);
