@@ -155,3 +155,12 @@ test('젖소는 짜기, 양은 깎기, 닭은 줍기 동작으로 얻음 — 생
     assert.ok(r.d < 1.1, `손 닿는 거리로 다가옴 (${r.d.toFixed(2)}m)`);
   }
 });
+
+test('KOAT 광장: 가로등이 부스 앞·안내데스크·출입구 길을 막지 않음', async () => {
+  const { LAYOUT } = await import('../src/game/world.js');
+  const K = LAYOUT.koat, [x0, z0, x1, z1] = K.plaza;
+  const lamps = LAYOUT.props.filter(([n, x, z]) => n === 'lamp' && x > x0 && x < x1 && z > z0 && z < z1);
+  assert.ok(lamps.length >= 4, '밤에 광장을 밝힘');
+  const keep = [[K.desk.x, K.desk.z], [K.gate.x, K.gate.z], ...K.booths.map((b) => [b.x + Math.sin(b.rot) * 2.7, b.z + Math.cos(b.rot) * 2.7])];
+  for (const [, x, z] of lamps) for (const [kx, kz] of keep) assert.ok(Math.hypot(x - kx, z - kz) > 1.3, `가로등 (${x}, ${z}) — 자리 (${kx}, ${kz})`);
+});

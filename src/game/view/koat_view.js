@@ -49,6 +49,8 @@ export function attachSign(model, tex, aspect) {
 
 const FAR_NPC = 35; // 담당 유니코를 덜 자주 움직이는 거리 (m)
 
+/** 밤 본관 유리창 밝기 (더 세면 하얗게 탐) */
+const GLASS_GLOW = 0.55;
 /**
  * KOAT 체험관: 본관(기획운영본부·홍보관) + 본부별 체험 부스 6곳 + 안내데스크 + 스탬프 투어
  */
@@ -61,6 +63,8 @@ export class KoatView {
     // 본관
     this.hq = W.place('koat_hq', K.hq.x, K.hq.z, 0, 0.85); // 안쪽 부스 앞이 막히지 않게 조금 작게, 뒤로
     attachSign(this.hq, signTexture('한국농업기술진흥원 KOAT', '체험관 · 기획운영본부 · 홍보실', '#ffffff', '#1f6f69', 1536, 192));
+    // 본관 유리창: 밤에는 안쪽 불이 켜짐 (이 건물만 쓰는 재질)
+    this.hq.traverse((o) => { if (o.isMesh && o.material.name === 'hq_glass') { o.material = this.glass = cloneMaterial(o.material); this.glass.emissive.setHex(0xffc887); this.glass.emissiveIntensity = 0; } });
     // 입구 표지
     const gateSign = W.place('sign', K.gate.x + 2.2, K.gate.z, 0.15, 1.3, { collide: false });
     const gl = makeLabel('🏢 KOAT 체험관', { color: '#ffffff', bg: 'rgba(36,157,146,0.95)', size: 40 });
@@ -127,6 +131,7 @@ export class KoatView {
     this.gateLabel.visible = !this.game.cinema?.locked; // 컷신에서는 부스 간판을 가리지 않게
     const sl = signLight(this.game.world?.daylight);
     if (Math.abs(sl - (this._sl ?? 1)) > 0.01) { this._sl = sl; for (const m of SIGNS) m.color.setScalar(sl); }
+    if (this.glass) this.glass.emissiveIntensity = (this.game.world?.nightK || 0) * GLASS_GLOW;
     const cam = this.game.followCam.camera;
     let best = null;
     for (const b of this.booths) {
