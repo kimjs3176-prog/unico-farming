@@ -8,6 +8,7 @@ const barn = () => new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.Mesh
 test('밤 창문: 낮에는 숨기고, 어두워질수록 진하게 켜짐 (메시 하나)', () => {
   const p = nightPanes({ barn: barn() });
   assert.ok(p.isMesh);
+  assert.ok(p.geometry.attributes.normal, '법선이 없으면 높음 품질에서 까맣게 보임');
   p.setNight(0);
   assert.equal(p.visible, false);
   p.setNight(0.5);

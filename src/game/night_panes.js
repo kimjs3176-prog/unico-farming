@@ -11,7 +11,8 @@ const BARN_PANES = [
   [0, 0.235, 0.9, 0.38, 0.31, 0],
 ];
 
-const strip = (g) => { const o = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(o.attributes)) if (k !== 'position') o.deleteAttribute(k); return o; };
+/** 합칠 수 있게 위치·법선만 남김 (법선이 없으면 높음 품질의 구석 어둠 계산이 그 자리를 까맣게 칠함) */
+const strip = (g) => { const o = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(o.attributes)) if (k !== 'position' && k !== 'normal') o.deleteAttribute(k); return o; };
 
 /** 놓인 건물에서 불빛 판을 만듦 (없는 모델은 건너뜀). 만들 것이 없으면 null */
 export function nightPanes({ barn = null, mill = null } = {}) {
