@@ -1,6 +1,7 @@
 // Game 믹스인: 처음 가는 곳 안내(매 프레임) + 컷신 입구 — 컷신 내용(인트로·KOAT 첫 방문·반려견 등장)은 처음 부를 때 받음 (story_scenes.js)
 // main.js 에서 Object.assign(Game.prototype, …) 으로 붙임 (축약 메서드라 this 는 Game)
 import { LAYOUT } from './world.js';
+import { sendLetter } from '../ui/letters.js';
 
 /** 목장 문에서 이만큼 가까이 오면 목장 팁 */
 export const RANCH_TIP_R = 6;
@@ -21,7 +22,8 @@ export const GameStory = {
     const get = (left) => loadScenes().catch((e) => { if (left <= 0) throw e; return new Promise((r) => setTimeout(r, INTRO_RETRY_MS)).then(() => get(left - 1)); });
     return get(INTRO_RETRIES).then((S) => S.introCutscene.call(this), (e) => {
       // 끝내 못 받으면 인트로 없이 시작 (기다리는 상태로 두면 농장이 계속 저장되지 않음)
-      this.flags.intro = true; this._introPending = false;
+      Object.assign(this.flags, { intro: true, petIntro: true, marketTip: false, ranchTip: false }); this._introPending = false;
+      sendLetter(this, 'star0');
       failed(this, e);
       this.save?.();
     });

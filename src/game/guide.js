@@ -449,7 +449,7 @@ export class Guide {
       g.saveTimer = Math.max(g.saveTimer || 0, 9);
       const show = () => {
         if (g.reward) g.reward(3, { label: '⭐' }); else g.audio?.play('win');
-        const giftText = n === 3 && g.flags.starGift3 ? `마을 선물 의상: ${g.flags.starGift3}` : undefined;
+        const giftText = n === 3 && g.flags.starGift3 ? `마을 선물: ${g.flags.starGift3}` : undefined;
         this._card = g.ui.openLetter(`star${n}`, { celebrate: true, giftText });
         if (n === 1) this._panSign = true;
       };

@@ -416,3 +416,31 @@ test('칭호: 주민 칭호 다음에 KOAT 투어 칭호를 달았으면 다시 
   // 확인
   assert.equal(shown, TOUR_REWARD.title);
 });
+
+test('첫 이야기 도중에 끊긴 농장은 첫 이야기부터 다시, 이미 진행했으면 편지만 챙겨 줌', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const cut = { intro: true, petIntro: false, marketTip: false, ranchTip: false };
+  reset();
+  store.set(SAVE_KEY, saved({ flags: cut, world: { time: 0.3, day: 1 } }));
+  let g = makeGame();
+  g.restore(); showAll(t, g);
+  assert.equal(g.introCalled, 1);
+  reset();
+  store.set(SAVE_KEY, saved({ flags: cut, world: { time: 0.3, day: 4 } }));
+  g = makeGame();
+  g.restore(); showAll(t, g);
+  assert.equal(g.introCalled, 0);
+  assert.equal(g.flags.petIntro, true);
+  assert.ok(JSON.stringify(g.flags).includes('star0'), '편지를 받음');
+});
+
+test('첫 이야기만 보고 새로고침해도 장터·목장 첫 안내는 남아 있음', async () => {
+  const { GameStoryScenes } = await import('../src/game/story_scenes.js');
+  const g = { flags: {}, playerName: '나', cinema: { play() {} }, npcs: { list: [] }, player: {}, camera: { aspect: 1 } };
+  try { GameStoryScenes.introCutscene.call(g); } catch { /* 장면은 흉내만 */ }
+  g.flags.petIntro = true;
+  const h = makeGame();
+  h.loadSections({ flags: JSON.parse(JSON.stringify(g.flags)) });
+  assert.equal(h.flags.marketTip, false);
+  assert.equal(h.flags.ranchTip, false);
+});

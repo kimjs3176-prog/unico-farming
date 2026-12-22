@@ -39,10 +39,11 @@ export const FestivalYard = {
   /** 축제 놀이: 계절 그림의 받기 놀이 → 결과 카드 → 별만큼 엽전 */
   async _play() {
     const g = this.game, f = this.cur;
-    if (!f) return;
+    if (!f || this._playBusy) return; // 두 번 눌려도 한 판만
+    this._playBusy = true;
     g.ui.closePanel?.();
-    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js'); // 처음 할 때 받음
-    const r = await playEggCatch(g, f.skin);
+    let r;
+    try { r = await (await import('../../ui/minigames/egg_catch.js')).playEggCatch(g, f.skin); } finally { this._playBusy = false; } // 처음 할 때 받음
     if (!r.over) return;
     g.onEvent('festplay', r.score);
     const th = [15, 30, 45];

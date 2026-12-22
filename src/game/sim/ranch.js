@@ -164,7 +164,7 @@ export class RanchSim {
   /** 저장 불러오기: 예전 저장(종류 없음)은 순서대로 덮어쓰고, 새로 들인 동물은 추가 */
   load(d) {
     if (!d) return;
-    d.animals?.forEach((s, i) => {
+    d.animals?.filter((s) => s && (!s.type || ANIMAL_PRICES[s.type])).forEach((s, i) => { // 모르는 종류는 뺌
       if (!this.animals[i]) { if (!s.type) return; this._add(s.type, { name: s.name }); }
       const a = this.animals[i];
       if (s.type && s.type !== a.type) a.type = s.type;

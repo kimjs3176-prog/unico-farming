@@ -192,5 +192,5 @@ export class StampBook {
     return TOUR_REWARD;
   }
   toJSON() { return { stamps: this.stamps, best: this.best, rewarded: this.rewarded }; }
-  load(d) { if (d) { this.stamps = d.stamps || {}; this.best = d.best || {}; this.rewarded = !!d.rewarded; } }
+  load(d) { if (d) { this.stamps = Object.fromEntries(Object.entries(d.stamps || {}).filter(([id, v]) => v && divisionById(id))); this.best = d.best || {}; this.rewarded = !!d.rewarded; } }
 }

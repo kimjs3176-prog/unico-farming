@@ -5,6 +5,7 @@ import { record, showOverlay, OVERLAY_ICON } from './crash.js';
 import { TOUR_REWARD } from './sim/koat.js';
 import { tipBusy } from '../ui/tip.js';
 import { COOP_REWARD } from '../ui/coop_goal.js';
+import { sendLetter } from '../ui/letters.js';
 
 const KOAT_TITLE = TOUR_REWARD.title;
 
@@ -88,6 +89,11 @@ export const GameSave = {
       // 마지막으로 깨끗하게 불러온 기록 (부팅마다 한 번) — 지난 접속이 치명 오류로 멈췄으면 오류 직전 백업을 지킴
       if (crashMarked()) this._crashMark = Date.now();
       else if (!takeImportMark()) backupSave(info.raw); // 막 가져온 농장이면 .bak 에 옮기기 전 농장을 남겨 둠
+    }
+    if (this.flags.intro && this.flags.petIntro === false) { // 첫 이야기 도중에 새로고침·종료: 아직 아무것도 안 했으면 처음부터, 진행했으면 편지만
+      if (!note && !((this.world.day || 1) > 1) && !Object.keys(this.quests.claimed || {}).length) return this.startNewFarm();
+      this.flags.petIntro = true;
+      sendLetter(this, 'star0');
     }
     if (!note) { this.ui.toast('💾 저장된 농장을 불러왔어요'); return; }
     this.whenShown(() => setTimeout(() => this.notice(note), 900)); // 로딩 화면이 걷힌 뒤에 보이게

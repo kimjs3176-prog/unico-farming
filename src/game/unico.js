@@ -1241,6 +1241,12 @@ function makeProp(kind) {
 
 const EMOTE_ICON = { startle: '❗', cheer: '🎉', fistpump: '✨', heart: '❤️', wave: '👋', think: '❓', water: '💧', tablet: '📱', present: '📊', megaphone: '📣', lab: '🧪' };
 
+/** 이름표가 카메라 코앞이면 흐리게 (0~1): 발이 아니라 머리 위 이름표까지의 거리로 — 높은 카메라 바로 아래 주민의 이름표가 화면 절반을 덮던 것 */
+export function nearFade(cam, feet, labelY = 0) {
+  const dx = cam.x - feet.x, dz = cam.z - feet.z, dy = cam.y - feet.y - labelY;
+  return Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dy * dy + dz * dz) - 1.8) / 1.6));
+}
+
 export class Unico {
   /** 그래픽 품질 단계 알려 주기 ('low' | 'medium' | 'high') — 낮음이면 NPC·다른 접속자를 가볍게 그림. 비우면 게임 품질을 따라감 */
   static setQuality(level) { CHAR_Q = level || null; }
@@ -1960,7 +1966,7 @@ export class Unico {
         else for (const c of this.headG.children) if (c.isMesh) c.visible = faceOn;
       }
       // 카메라 바로 앞(3m 안)에서는 이름표·감정 아이콘이 화면을 가리지 않게 흐리게
-      const near = THREE.MathUtils.clamp((d - 1.8) / 1.6, 0, 1);
+      const near = nearFade(camera.position, this.group.position, this.labelY || 0);
       if (this.emote) this.emote.visible = near > 0.3 && !this.showingProduce;
       if (this.bubble && this.bubbleFar) this.bubble.visible = d < this.bubbleFar;
       if (this.label && !this.labelAlways) {

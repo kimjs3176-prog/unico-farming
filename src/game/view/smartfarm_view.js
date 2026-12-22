@@ -71,8 +71,10 @@ export class SmartFarmView {
 
   async drone() {
     const g = this.game;
-    const { playDrone } = await import('../../ui/minigames/drone_spray.js');
-    const r = await playDrone(g);
+    if (this._droneBusy) return; // 두 번 눌려도 한 판만
+    this._droneBusy = true;
+    let r;
+    try { r = await (await import('../../ui/minigames/drone_spray.js')).playDrone(g); } finally { this._droneBusy = false; }
     if (!r.over) return;
     g.economy.earn(r.coins);
     g.audio.play('coin');

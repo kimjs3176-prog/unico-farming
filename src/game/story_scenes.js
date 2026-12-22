@@ -122,7 +122,7 @@ export function koatSteps(g) {
 export const GameStoryScenes = {
   /** 처음 접속: 내 밭·집을 보여 주고 씨앗·반려견을 맡김 */
   introCutscene() {
-    this.flags.intro = true;
+    Object.assign(this.flags, { intro: true, petIntro: false, marketTip: false, ranchTip: false }); // petIntro 는 마지막 장면에서 켜짐 (false 로 저장됐으면 도중에 끊긴 것) · 첫 안내들은 아직 안 봄
     this._introPending = false; // 이제부터 저장 (다음 접속은 인트로 없이 이어 하기)
     return this.cinema.play(introSteps(this));
   },

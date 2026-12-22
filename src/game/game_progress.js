@@ -357,7 +357,7 @@ export const GameProgress = {
     if (rw?.costume) {
       const id = rw.costume.find((c) => COSTUME[c] && !this.costume?.has(c));
       if (id) { giveCostume(this, id); this.flags.starGift3 = `${COSTUME[id].icon} ${COSTUME[id].name}`; }
-      else this.economy.earn(1000); // 모두 가졌으면 코인으로
+      else { this.economy.earn(1000); this.flags.starGift3 = '🪙 1,000코인 (옷은 이미 다 모았어요)'; } // 모두 가졌으면 코인으로
     }
     if (rw?.title && this.npcs?.grantTitle) this.npcs.grantTitle(rw.title);
     if (s >= 4) this.world?.addStatue?.();
@@ -402,7 +402,7 @@ export const GameProgress = {
   progressAfterLoad() {
     const q = this.quests;
     if (typeof this.flags.lvGift !== 'number') this.levelGifts(5, q.level, { quiet: true }); // 예전 저장: Lv.6 위 선물을 조용히
-    this.checkTown({ silent: true });
+    this.checkTown({ silent: typeof this.flags.townStar !== 'number' }); // 별을 처음 세는 예전 저장만 조용히
     this._syncChallenges(this.world.day, { quiet: true });
   },
 

@@ -256,7 +256,7 @@ export const SocialMethods = {
     const c = el('div', 'soc-req', `<span>${esc(text)}</span>`);
     const ok = el('button', 'gold', okLabel), no = el('button', 'ghost', '✕');
     const close = () => { c.classList.add('out'); setTimeout(() => c.remove(), 250); };
-    ok.onclick = () => { close(); onOk(); };
+    ok.onclick = () => { if (c.classList.contains('out')) return; close(); onOk(); }; // 사라지는 동안 두 번째 클릭은 무시
     no.onclick = close;
     c.append(ok, no);
     this.box.append(c);

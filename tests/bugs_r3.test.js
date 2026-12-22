@@ -74,3 +74,42 @@ test('양 몰이 중에는 탈것에 타지 않음 (시간이 멈추지 않게)'
   RideView.prototype.mount.call(v, { vehicle: { heading: 0 } });
   assert.equal(v.current, null);
 });
+
+test('저장에 모르는 동물·스탬프가 있으면 그것만 빼고 이어짐', async () => {
+  const { StampBook, DIVISIONS } = await import('../src/game/sim/koat.js');
+  const R = new RanchSim([{ type: 'cow' }]);
+  R.load({ animals: [{ type: 'pig', name: '꿀이' }, { type: 'sheep', name: '몽이' }] });
+  assert.deepEqual(R.animals.map((a) => a.type), ['sheep']);
+  const K = new StampBook();
+  K.load({ stamps: { ...Object.fromEntries(DIVISIONS.map((d) => [d.id, true])), old: true } });
+  assert.equal(K.count, DIVISIONS.length);
+  assert.ok(K.claim());
+});
+
+test('손뼉 카드: 사라지는 동안 또 눌러도 한 번만 셈', async (t) => {
+  const { SocialMethods } = await import('../src/game/view/social_impl.js');
+  const mk = () => { const s = new Set(); return { children: [], classList: { add: (x) => s.add(x), contains: (x) => s.has(x) }, append(...c) { this.children.push(...c); }, remove() {} }; };
+  const old = globalThis.document, made = [];
+  globalThis.document = { createElement: () => { const e = mk(); made.push(e); return e; } };
+  t.after(() => { globalThis.document = old; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let n = 0;
+  SocialMethods.card.call({ box: mk(), game: { audio: { play() {} } } }, '손뼉!', '받기', () => n++);
+  const ok = made.find((e) => e.onclick && e.className?.includes('gold'));
+  ok.onclick(); ok.onclick();
+  assert.equal(n, 1);
+});
+
+test('달걀 받기: 코드를 받는 동안 E 를 또 눌러도 한 판만 열림', async () => {
+  const { RanchView } = await import('../src/game/view/ranch_view.js');
+  const v = { game: {}, _eggBusy: true };
+  await RanchView.prototype.eggCatch.call(v); // 이미 여는 중: 아무 일 없음 (옛 코드는 화면을 만들려다 오류)
+  assert.equal(v._eggBusy, true);
+});
+
+test('불러올 때 별이 늘어 있으면 보상도 주고, 별을 처음 세는 예전 저장만 조용히', async () => {
+  const { GameProgress } = await import('../src/game/game_progress.js');
+  const run = (townStar) => { let silent = null; GameProgress.progressAfterLoad.call({ flags: { lvGift: 1, townStar }, quests: {}, world: { day: 3 }, checkTown: (o) => { silent = o.silent; }, _syncChallenges() {} }); return silent; };
+  assert.equal(run(1), false);
+  assert.equal(run(undefined), true);
+});

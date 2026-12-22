@@ -342,8 +342,10 @@ export class RanchView {
 
   async eggCatch() {
     const g = this.game;
-    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js'); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
-    const r = await playEggCatch(g);
+    if (this._eggBusy) return; // 코드를 받는 동안 E 를 또 눌러도 한 판만
+    this._eggBusy = true;
+    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js').catch((e) => { this._eggBusy = false; throw e; }); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
+    const r = await playEggCatch(g).finally(() => { this._eggBusy = false; });
     if (!r.over) return;
     g.economy.addProduct('egg', r.eggs);
     g.economy.earn(r.coins);
