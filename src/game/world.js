@@ -98,6 +98,8 @@ export const LAYOUT = {
     ['planter', -2.4, 7.4, Math.PI / 2], ['planter', 2.4, 7.4, Math.PI / 2], ['planter', -2.6, -7.6, 0],
     // KOAT 광장 (부스 줄 안쪽·출입구 양옆): 밤에 부스와 안내데스크가 보이게
     ['lamp', 21.6, -20.4, Math.PI], ['lamp', 28.4, -20.4, 0], ['lamp', 21.2, -32.2, Math.PI], ['lamp', 28.8, -32.2, 0],
+    // 밤에 캄캄하던 곳: 새 마을 갈림길, 트랙터 창고 앞, 논과 방앗간 사이
+    ['lamp', -20.9, 6.4, 0], ['lamp', 32.7, 13.4, Math.PI], ['lamp', -8.4, -22.4, Math.PI],
   ],
   // 무작위 장식이 들어가면 안 되는 구역
   // KOAT 체험관 (북동쪽): 본관 + 본부별 체험 부스 6 + 안내데스크
@@ -156,6 +158,8 @@ export function pathNear(x, z, pad = 0) {
 
 export const DAY_LENGTH = 360; // 실제 초 = 게임 하루
 // 애니메이션·상호작용이 있어 병합하면 안 되는 모델
+/** 밤 온실 비닐에 번지는 재배등 밝기 */
+const FILM_GLOW = 0.45;
 const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fruit_tree', 'thresher', 'tractor', 'hen', 'cloud']);
 const GREY = new THREE.Color(0x9aa4ae);
 const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(0x56645e); // 비 오는 날 빛 (서늘한 회청색)
@@ -630,7 +634,11 @@ export class World {
     this.obstacles.push({ x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 1, r: 1.2 }, { x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 4, r: 0.9 });
     this.smartfarmModel = sf;
     this.scene.add(bedPlants(L.smartfarm)); // 온실 베드의 토마토 포기
-    sf.traverse((o) => { if (o.isMesh && o.material.emissiveIntensity > 0) this.lampMaterials.push(o.material); });
+    sf.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material.name === 'film') { this.filmGlow = o.material; o.material.emissive.setHex(0xffa468); o.material.emissiveIntensity = 0; } // 밤: 재배등 불빛이 비닐에 은은히 번짐
+      else if (o.material.emissiveIntensity > 0) this.lampMaterials.push(o.material);
+    });
     // 풍차
     const wm = this.place('windmill', L.windmill.x, L.windmill.z, 0.5, 1, { r: 0.9 });
     const blades = wm.getObjectByName('Blades');
@@ -1397,6 +1405,7 @@ export class World {
     if (this.weatherKind) this._wetSeen = true;
     if (this.groundWet) { this.groundWet.value = SURF.wet.value; this.groundPud.value = q.level === 'low' ? 0 : 1; this.groundNight.value = nightK; this.groundSky.value.copy(sky); }
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + nightK * 3;
+    if (this.filmGlow) this.filmGlow.emissiveIntensity = nightK * FILM_GLOW;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }

@@ -164,3 +164,12 @@ test('KOAT 광장: 가로등이 부스 앞·안내데스크·출입구 길을 �
   const keep = [[K.desk.x, K.desk.z], [K.gate.x, K.gate.z], ...K.booths.map((b) => [b.x + Math.sin(b.rot) * 2.7, b.z + Math.cos(b.rot) * 2.7])];
   for (const [, x, z] of lamps) for (const [kx, kz] of keep) assert.ok(Math.hypot(x - kx, z - kz) > 1.3, `가로등 (${x}, ${z}) — 자리 (${kx}, ${kz})`);
 });
+
+test('밤에 캄캄하던 곳(새 마을·트랙터 창고·방앗간·KOAT)에서 9m 안에 가로등이 있음', async () => {
+  const { LAYOUT: L } = await import('../src/game/world.js');
+  const lamps = L.props.filter(([n]) => n === 'lamp');
+  for (const [n, x, z] of [['새 마을 갈림길', -22.5, 3.6], ['트랙터 창고', L.shed.x, L.shed.z], ['방앗간', L.mill.x, L.mill.z], ['KOAT 입구', L.koat.gate.x, L.koat.gate.z]]) {
+    const d = Math.min(...lamps.map(([, a, b]) => Math.hypot(a - x, b - z)));
+    assert.ok(d < 9, `${n}: ${d.toFixed(1)}m`);
+  }
+});
