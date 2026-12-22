@@ -268,13 +268,23 @@ class Game {
     window.addEventListener('popstate', () => {
       if (history.state?.unicoBack) return;
       let closed = false;
-      if (this.ui.panel) { this.ui.dismiss ? this.ui.dismiss() : this.ui.closePanel(); closed = true; } else if (this.decor.mode) { this.decor.stop(); closed = true; }
+      if (this.ui.panel) { this.ui.dismiss ? this.ui.dismiss() : this.ui.closePanel(); closed = true; } else if (this.decor.mode) { this.decor.stop(); closed = true; } else closed = this.backFromGame();
       if (closed || this.cinema.locked || this.dialogue.active) { pushBackGuard(); return; }
       this.save();
       this.ui.toast('↩️ 한 번 더 누르면 게임에서 나가요');
       this._exitArmed = true;
     });
     window.addEventListener('pointerup', () => { if (this._exitArmed) { this._exitArmed = false; pushBackGuard(); } }, { capture: true, passive: true });
+  }
+
+  /** 뒤로 가기: 하던 미니게임을 먼저 끝냄 → 처리했으면 true (화면을 덮는 게임은 ✕ 를 누른 것과 같음) */
+  backFromGame() {
+    if (document.querySelector('.mg-count')) return true; // 3·2·1 세는 중
+    const x = document.querySelector('.mg-wrap .mg-close');
+    if (x) { x.click(); return true; }
+    if (this.herding?.active) { this.herding.quit(); return true; }
+    if (this.smartfarm?.active) { this.ui.toast('📱 스마트팜 제어가 끝난 뒤에 나갈 수 있어요', { type: 'info' }); return true; }
+    return false;
   }
 
   /** WebGL 컨텍스트 손실: 복구되면 환경맵·그림자를 다시 만들고, 5초 안에 안 되면 다시 불러오기 안내 */

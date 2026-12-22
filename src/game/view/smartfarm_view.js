@@ -1,6 +1,6 @@
 import { SmartFarmSim, SMART_TIME } from '../sim/smartfarm.js';
 import { LAYOUT } from '../world.js';
-import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
+import { mgIntro, mgLoadFail, mgResult, mgTick } from '../../ui/minigame_frame.js';
 import { DRONE_STARS, DRONE_TIME, SPREAD_AFTER } from '../sim/drone.js';
 import { h } from '../../ui/dom.js';
 
@@ -74,8 +74,8 @@ export class SmartFarmView {
     if (this._droneBusy) return; // 두 번 눌려도 한 판만
     this._droneBusy = true;
     let r;
-    try { r = await (await import('../../ui/minigames/drone_spray.js')).playDrone(g); } finally { this._droneBusy = false; }
-    if (!r.over) return;
+    try { r = await (await import('../../ui/minigames/drone_spray.js')).playDrone(g); } catch (e) { mgLoadFail(g, e); } finally { this._droneBusy = false; }
+    if (!r?.over) return;
     g.economy.earn(r.coins);
     g.audio.play('coin');
     g.onEvent?.('drone', r.score);

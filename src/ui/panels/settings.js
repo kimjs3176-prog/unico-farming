@@ -147,7 +147,7 @@ export const SettingsPanel = {
         el.onchange = () => {
           A.save?.();
           // 꺼진 칸을 움직이면 소리를 다시 켬 (움직여도 안 들리면 고장 난 것처럼 보임)
-          if (volDimmed(k, A.mode ?? 'all')) setMode('all');
+          if (volDimmed(k, A.mode ?? 'all')) setMode(k === 'music' ? 'all' : 'sfx'); // 효과음 칸을 움직였는데 음악까지 켜지지 않게
           // 미리 듣기는 그 버스로: 주변 소리는 새·물소리, 음악은 쉬는 중이면 짧은 화음, 나머지는 딸깍
           if (k === 'amb') g.music?.ambience?.preview?.();
           else if (k === 'music') g.music?.preview?.();

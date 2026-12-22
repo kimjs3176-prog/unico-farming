@@ -27,7 +27,8 @@ export const VillagerPanel = {
       const d = await r.json();
       note.textContent = `농장을 옮겨도 내 밭·가방·퀘스트는 그대로예요. 방마다 최대 ${+d.maxPlayers || 0}명이 함께 지내요.`;
       const rooms = d.rooms.length ? d.rooms : [{ name: '1번 농장', count: 0, max: d.maxPlayers }];
-      const nextIdx = rooms.length + 1;
+      const names = new Set(rooms.map((x) => x.name));
+      let nextIdx = 1; while (names.has(`${nextIdx}번 농장`)) nextIdx++; // 가운데 방이 비어 사라졌어도 이름이 겹치지 않게
       if (rooms.every((x) => x.count >= x.max)) rooms.push({ name: `${nextIdx}번 농장`, count: 0, max: d.maxPlayers });
       for (const room of rooms) {
         const b = h('button', room.name === g.net.room ? 'cur' : '', `${esc(room.name)}<small>${+room.count || 0} / ${+room.max || 0}명${room.name === g.net.room ? ' · 현재' : ''}</small>`);

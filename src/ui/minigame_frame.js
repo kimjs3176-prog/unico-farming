@@ -58,12 +58,18 @@ export function mgIntro(g, o) {
   };
   const key = (e) => {
     if (ui.panel !== p) { window.removeEventListener('keydown', key, true); return; }
-    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); start(); }
+    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) start(); } // 표지판에서 E 를 누른 채면 규칙을 읽기도 전에 시작하지 않게
   };
   window.addEventListener('keydown', key, true);
   go.onclick = start;
   p.append(go);
   return p;
+}
+
+/** 미니게임 코드를 못 받았을 때: 조용히 멈추지 않고 알림 (다시 누르면 다시 받음) */
+export function mgLoadFail(g, e) {
+  g.ui?.toast?.('⚠️ 미니게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
+  console.warn('미니게임 불러오기 실패', e);
 }
 
 /** 미니게임이 화면을 덮은 동안: 이 키는 미니게임 것 → 뒤의 농장 단축키(Q·I·P·E…)로 새지 않게. 글 쓰는 칸·Tab·Ctrl 조합은 그대로 */

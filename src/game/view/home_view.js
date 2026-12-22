@@ -2,7 +2,7 @@ import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYOUT, DAY_LENGTH } from '../world.js';
-import { HomeSim, nightSeconds, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
+import { HOUSE_R, HOUSE_BACK, HomeSim, nightSeconds, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
 import { COSTUMES, COSTUME, COSTUME_VARIANTS } from '../sim/costume.js';
 import { IO } from './home_io.js';
 // 실내 방 코드는 처음 들어갈 때(또는 쉬는 동안 미리) 받음 — 첫 화면 내려받기에서 뺌
@@ -110,7 +110,7 @@ export function mergeByMaterial(g) {
 
 /** 집 전체 크기 배율: 벽 높이 1.9m × 1.5 ≈ 2.9m (키 1.8m 유니코보다 넉넉히 크게, 문 높이 약 2m) */
 const HOUSE_SCALE = 1.5;
-const HOUSE_BACK = 0.55; // 커진 만큼 뒤로 물려 앞문 위치는 그대로
+
 
 /** 단계별 집 모양 (앞 = +z, 문은 앞 가운데) */
 function buildHouse(level, glass) {
@@ -217,7 +217,7 @@ export class HomeView {
     this.house.position.z = -HOUSE_BACK;
     this.yard = buildYard(this.sim.level, this.lamp);
     for (const o of [this.house, this.yard]) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); this.root.add(o); }
-    this.obstacle.r = [2.8, 3.2, 3.5][this.sim.level];
+    this.obstacle.r = HOUSE_R[this.sim.level];
     this.buildRoom();
   }
 
@@ -491,6 +491,8 @@ export class HomeView {
     g.juice.pop(this.root, 0.25);
     g.fx.burst(this.root.position.x, 2.5, this.root.position.z, 0xfff3a0, 34);
     g.ui.toast(`🏡 집을 '${this.sim.info.name}'으로 넓혔어요! ${this.sim.info.desc}`);
+    const moved = g.decor?.clearHouse(this.obstacle);
+    if (moved) g.ui.toast(`📦 집 자리에 있던 꾸미기 소품 ${moved}개를 보관함에 넣어 뒀어요`, { type: 'info' });
     g.onEvent('homeup');
     saveGame(g);
   }

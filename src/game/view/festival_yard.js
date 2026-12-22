@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt } from '../terrain.js';
 import { actTokens } from '../sim/festival.js';
-import { mgResult } from '../../ui/minigame_frame.js';
+import { mgResult, mgLoadFail } from '../../ui/minigame_frame.js';
 import { FEST_COIN } from '../../ui/panels/festival_data.js';
 import { BOOTH } from './festival_view.js';
 
@@ -43,8 +43,8 @@ export const FestivalYard = {
     this._playBusy = true;
     g.ui.closePanel?.();
     let r;
-    try { r = await (await import('../../ui/minigames/egg_catch.js')).playEggCatch(g, f.skin); } finally { this._playBusy = false; } // 처음 할 때 받음
-    if (!r.over) return;
+    try { r = await (await import('../../ui/minigames/egg_catch.js')).playEggCatch(g, f.skin); } catch (e) { mgLoadFail(g, e); } finally { this._playBusy = false; } // 처음 할 때 받음
+    if (!r?.over) return;
     g.onEvent('festplay', r.score);
     const th = [15, 30, 45];
     const stars = r.score >= th[2] ? 3 : r.score >= th[1] ? 2 : r.score >= th[0] ? 1 : 0;

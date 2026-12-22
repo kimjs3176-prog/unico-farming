@@ -54,6 +54,7 @@ export const HerdingGame = {
     const g = this.game, H = LAYOUT.herd, P = H.pen;
     if (this.counting) { for (const s of this.sheep) s.mixer.update(dt); return { d: -1, label: '🐑 준비…', key: 'herd' }; }
     if (!g.ui.panel && g.input?.justPressed?.('Escape')) { this.quit(); return null; }
+    if (g.ui.panel && !this.done) return { d: -1, label: '⏸️ 창을 닫으면 이어서 해요', key: 'herd' }; // 창을 연 동안은 멈춤 (스마트팜과 같게)
     if (!this.done) this.t += dt;
     const chasers = [{ x: pp.x, z: pp.z, r: 3.4, k: 1 }];
     const pet = g.pet?.e?.m.position;

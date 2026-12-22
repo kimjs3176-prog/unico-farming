@@ -6,6 +6,7 @@ import { routineSpots } from '../sim/routine.js';
 import { BOOTH } from './festival_view.js';
 import { DecorSim, DECOR_ALL, DECOR_BY_ID, DECOR_CATS_ALL, DECOR_MAX, outsideZones, snapAhead } from '../sim/decor.js';
 import { saveGame } from '../save.js';
+import { HOUSE_R, HOUSE_BACK } from '../sim/home.js';
 import { touchUI } from '../input.js';
 import { reward, BUY_SOUND } from '../reward.js';
 
@@ -61,6 +62,7 @@ export class DecorView {
     if (L.town?.sign) z.push({ ...L.town.sign, r: 1.2 });
     for (const n of Object.values(L.npcs || {})) if (!n.wander) z.push({ x: n.x, z: n.z, r: 1.6 });
     for (const s of routineSpots()) z.push({ x: s.x, z: s.z, r: 1.6 }); // 주민 일과 자리 (부두 끝·논두렁·센서 옆…)
+    if (L.home) z.push({ x: L.home.x, z: L.home.z + HOUSE_BACK, r: HOUSE_R[2] }); // 다 넓힌 집 크기로 비워 둠 (작은 집 옆에 놓은 소품이 나중에 벽 속에 들어가지 않게)
     if (L.home?.door) z.push({ x: L.home.door.x, z: L.home.door.z, r: 2.2 });
     if (L.tractorHome) z.push({ x: L.tractorHome.x, z: L.tractorHome.z, r: 3 });
     for (const list of Object.values(L.rides || {})) for (const p of list) z.push({ x: p.x, z: p.z, r: 2.4 }); // 자전거·카트 세워 두는 자리
@@ -104,6 +106,17 @@ export class DecorView {
       if (obstacle) w.obstacles.push(obstacle);
       return { obj, obstacle };
     });
+  }
+
+  /** 집을 넓혔을 때: 벽 속에 들어간 소품을 보관함으로 → 옮긴 개수 */
+  clearHouse(h) {
+    let n = 0;
+    for (let i = this.sim.placed.length - 1; i >= 0; i--) {
+      const p = this.sim.placed[i];
+      if (Math.hypot(p.x - h.x, p.z - h.z) < h.r + (DECOR_BY_ID[p.id]?.r || 0) && this.sim.pickUp(i)) n++;
+    }
+    if (n) this.build();
+    return n;
   }
 
   // ------------------------------------------------------------ 모드
@@ -236,7 +249,7 @@ export class DecorView {
     if (input.justPressed('Escape') && !g.ui.panel) { this.stop(); return null; }
     const s = this.spot(), T = touchUI();
     if (m.id) {
-      const d = DECOR_BY_ID[m.id], why = this.whyNotHere(s.x, s.z, d.r);
+      const d = DECOR_BY_ID[m.id], why = this.whyNotHere(s.x, s.z, d.r) || this.sim.whyNot(m.id, { money: g.economy.money, level: g.quests.level });
       m.ghost.position.set(s.x, heightAt(s.x, s.z) + 0.02, s.z);
       m.ghost.rotation.y = (m.rot * Math.PI) / 4;
       this._tint(m.ghost, !why);

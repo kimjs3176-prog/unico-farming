@@ -182,3 +182,7 @@ export class HomeSim {
     this.outfit = { hat: OUTFIT.hat.includes(o.hat) ? o.hat : null, scarf: OUTFIT.scarf.includes(o.scarf) ? o.scarf : null, goggles: !!o.goggles, sprout: o.sprout === undefined ? undefined : !!o.sprout, ...(o.set ? { set: true } : {}) };
   }
 }
+
+/** 집 단계마다 막는 반지름 · 커진 집을 뒤로 물린 거리 (앞문 위치는 그대로) */
+export const HOUSE_R = [2.8, 3.2, 3.5];
+export const HOUSE_BACK = 0.55;

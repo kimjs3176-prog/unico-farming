@@ -48,7 +48,7 @@ import { BUY_SOUND } from '../reward.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const BABY = { cow: '송아지', sheep: '어린 양', chicken: '병아리' };
-import { mgResult } from '../../ui/minigame_frame.js';
+import { mgResult, mgLoadFail } from '../../ui/minigame_frame.js';
 
 /**
  * 동물 종류 → 모델. 젖소·양은 뼈대 애니메이션(CC0, Quaternius), 닭은 저폴리 암탉(blender hen, 코드로 다리·머리 움직임).
@@ -353,7 +353,8 @@ export class RanchView {
     const g = this.game;
     if (this._eggBusy) return; // 코드를 받는 동안 E 를 또 눌러도 한 판만
     this._eggBusy = true;
-    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js').catch((e) => { this._eggBusy = false; throw e; }); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
+    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js').catch((e) => { this._eggBusy = false; mgLoadFail(g, e); return {}; }); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
+    if (!playEggCatch) return;
     const r = await playEggCatch(g).finally(() => { this._eggBusy = false; });
     if (!r.over) return;
     g.economy.addProduct('egg', r.eggs);
