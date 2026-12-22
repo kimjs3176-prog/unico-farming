@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadUnicoMesh, prebuildTemplates } from './unico.js';
 import { SPECIES_IDS } from './species.js';
 import { loadSettings, resolveQuality } from './quality.js';
-import { enhanceMaterial, kindOf, seasonRole } from './surface.js';
+import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 부품이 많은 움직이는 모델: 같은 부모 아래 같은 질감 종류의 부품을 정점 색으로 합쳐 그리기 횟수 감소 */
@@ -279,12 +279,15 @@ export function applyLeafRole(root, model, cache = new Map()) {
   root.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     const m = o.material;
-    if (m?.userData?.enhanced !== 'foliage') return;
-    const key = `${m.uuid}|${role}`;
+    const kind = m?.userData?.enhanced;
+    // 화단·물가 풀은 꽃잎(base·흰 꽃 fur)도 함께 시들게 petal 역할로
+    const r = kind === 'foliage' ? role : role === LEAF_ROLE.herb && (kind === 'base' || kind === 'fur') ? (/lily_pad|moss/.test(m.name) ? LEAF_ROLE.herb : LEAF_ROLE.petal) : 0;
+    if (!r) return;
+    const key = `${m.uuid}|${r}`;
     let c = cache.get(key);
     if (!c) {
       c = m.clone();
-      c.userData = { ...m.userData, leafRole: role };
+      c.userData = { ...m.userData, leafRole: r };
       delete c.userData.enhanced;
       enhanceMaterial(c, 'foliage');
       cache.set(key, c);

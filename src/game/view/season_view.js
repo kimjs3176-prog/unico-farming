@@ -5,12 +5,15 @@ import { SURF } from '../surface.js';
 /**
  * 계절 화면 (규칙은 sim/season.js)
  *  - 계절이 바뀌면: 풀 색(인스턴스 색)·들꽃 양·나무 잎 색(셰이더 유니폼: 단풍·봄 꽃송이·겨울 서리)·땅 색·눈 덮임
- *  - 봄엔 꽃잎, 가을엔 낙엽이 카메라 앞쪽에 흩날림 (비·눈 올 때·집 안에서는 쉼)
+ *  - 봄엔 꽃잎, 가을엔 낙엽, 겨울엔 눈송이가 카메라 앞쪽에 흩날림 (비·눈 올 때·집 안에서는 쉼)
  *    카메라 바로 앞과 카메라→주인공 사이에서는 작아져 사라짐 (얼굴을 가리지 않게)
  *  - 밭 성장·판매가에 제철 배율 연결, 상단 HUD 계절 칩, 바뀔 때 알림
  */
 const FALL_N = 70;
 const PETAL_COLS = [0xf7a1c4, 0xffb3cf, 0xf48fb1, 0xffc9dc];
+const FLAKE_COLS = [0xffffff, 0xeef6ff];
+/** 흩날리는 것마다: 떨어지는 빠르기(m/s)와 스스로 빛 (그늘에서도 제 색) */
+const FALL_KIND = { petal: { v: 0.45, glow: 0x221018 }, leaf: { v: 0.75, glow: 0x221018 }, flake: { v: 0.4, glow: 0x30363c } };
 const LEAF_COLS = [0xe0802c, 0xd4372c, 0xe8b23a, 0xa8642a];
 
 /** 꽃잎: 끝이 살짝 파인 물방울 모양, 가장자리를 들어 오목하게 (텍스처·알파 없이 모양을 지오메트리로) */
@@ -28,6 +31,12 @@ export function leafGeometry() {
     ring.push([Math.cos(a) * r, -Math.sin(a) * r]);
   }
   return fanGeometry(ring, (x) => Math.abs(x) * 0.25, new THREE.Color(0xc9a27a), new THREE.Color(0xffffff), -0.05, 0.05);
+}
+
+/** 눈송이: 작고 하얀 육각 조각 (꽃잎의 절반 크기) */
+export function flakeGeometry() {
+  const ring = Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 0.022, Math.sin(i * Math.PI / 3) * 0.022]);
+  return fanGeometry(ring, () => 0, new THREE.Color(0xffffff), new THREE.Color(0xffffff), -0.022, 0.022);
 }
 
 /** 가운데 점 + 둘레 점 부채꼴 메시 (z 들어올림, 아래→위 정점 색) */
@@ -71,6 +80,7 @@ export class SeasonView {
     // 꽃잎·낙엽 (작은 모양 하나를 여러 개 그림: 그리기 1번)
     this.petalGeo = petalGeometry();
     this.leafGeo = leafGeometry();
+    this.flakeGeo = flakeGeometry();
     // 흰 재질 × 분홍 정점 색 + 아주 약한 스스로 빛: 안개·그늘에서도 잿빛이 아니라 분홍으로
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x221018, vertexColors: true, side: THREE.DoubleSide });
     this.fall = new THREE.InstancedMesh(this.petalGeo, mat, FALL_N);
@@ -94,6 +104,7 @@ export class SeasonView {
     const g = this.game, s = seasonOf(g.world.day);
     if (!this.cur || s.id !== this.cur.id) this.apply(s, !!this.cur);
     if (this.cur.dayIn !== s.dayIn) { this.cur = s; this.hud(); }
+    SURF.wither.value = g.home?.inside ? 0 : this.cur.look.wither || 0; // 집 안 화분은 늘 싱싱
     this.updateFall(dt);
   }
 
@@ -139,8 +150,9 @@ export class SeasonView {
     if (!announce) { w.snowCover = Math.max(w.snowCover || 0, L.snow); SURF.snow.value = Math.max(SURF.snow.value, L.snow * 0.85); } // 겨울에 접속하면 처음부터 눈이 쌓인 채로
     // 꽃잎·낙엽: 모양과 색
     if (L.fall) {
-      this.fall.geometry = L.fall === 'petal' ? this.petalGeo : this.leafGeo;
-      const cols = L.fall === 'petal' ? PETAL_COLS : LEAF_COLS;
+      this.fall.geometry = L.fall === 'petal' ? this.petalGeo : L.fall === 'flake' ? this.flakeGeo : this.leafGeo;
+      this.fall.material.emissive.setHex(FALL_KIND[L.fall].glow);
+      const cols = L.fall === 'petal' ? PETAL_COLS : L.fall === 'flake' ? FLAKE_COLS : LEAF_COLS;
       const col = new THREE.Color();
       for (let i = 0; i < FALL_N; i++) this.fall.setColorAt(i, col.setHex(cols[i % cols.length]));
       this.fall.instanceColor.needsUpdate = true;
@@ -179,13 +191,13 @@ export class SeasonView {
     const f = this._f.set(0, 0, -1);
     if (g.camera?.getWorldDirection) { g.camera.getWorldDirection(f); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize(); }
     const cx = head.x + f.x * 4, cz = head.z + f.z * 4, base = head.y - 1.1, RX = 8, RZ = 7;
-    const wind = w.weatherCur?.wind ?? 0.15, petal = this.fallKind === 'petal';
+    const wind = w.weatherCur?.wind ?? 0.15, fallV = FALL_KIND[this.fallKind].v;
     for (let i = 0; i < FALL_N; i++) {
       const p = this.fallP[i];
       if (!this.fallSeeded || p.y < base - 0.2 || Math.abs(p.x - cx) > RX || Math.abs(p.z - cz) > RZ) {
         p.x = cx + (Math.random() - 0.5) * 2 * RX; p.z = cz + (Math.random() - 0.5) * 2 * RZ;
         p.y = base + (this.fallSeeded ? 5 + Math.random() * 2 : 0.5 + Math.random() * 6.5);
-        p.vy = (petal ? 0.45 : 0.75) * (0.7 + Math.random() * 0.6);
+        p.vy = fallV * (0.7 + Math.random() * 0.6);
       }
       p.ph += dt * p.spin;
       p.y -= p.vy * (0.8 + 0.3 * Math.abs(Math.cos(p.ph))) * dt; // 뒤집힐 때마다 살짝 멈칫 (팔랑팔랑)

@@ -490,6 +490,7 @@ export class Scenery {
     // 연잎: 수면 품질과 상관없으니 처음 한 번만 (품질을 바꿀 때마다 늘어나지 않게), 6장을 한 메시로 합쳐 한 번에 그림
     if (!this.pads) {
       const padMat = new THREE.MeshStandardMaterial({ color: 0x4e9a3f, roughness: 0.9, side: THREE.DoubleSide });
+      padMat.userData.seasonLawn = true; // 겨울엔 눈 덮인 연잎 (season_view.tintLawns)
       const geos = [];
       for (let i = 0; i < 6; i++) {
         const g = new THREE.CircleGeometry(0.35 + Math.random() * 0.25, 14, 0.3, 5.6).rotateX(-Math.PI / 2);

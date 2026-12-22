@@ -21,7 +21,7 @@ function seasonGame() {
 
 const spring = seasonOf(1), autumn = seasonOf(DAYS_PER_SEASON * 2 + 1), winter = seasonOf(DAYS_PER_SEASON * 3 + 1);
 
-test('계절 잎 역할: 모델 이름으로 (소나무는 침엽수, 양배추·꽃은 물들지 않음, 과수원은 꽃송이)', () => {
+test('계절 잎 역할: 모델 이름으로 (소나무는 침엽수, 양배추는 물들지 않음, 화단·물가 풀은 한해살이, 과수원은 꽃송이)', () => {
   assert.equal(seasonRole('pine_1'), LEAF_ROLE.conifer);
   assert.equal(seasonRole('pine'), LEAF_ROLE.conifer);
   assert.equal(seasonRole('tree_3'), LEAF_ROLE.canopy);
@@ -31,7 +31,8 @@ test('계절 잎 역할: 모델 이름으로 (소나무는 침엽수, 양배추�
   assert.equal(seasonRole('bush_1'), LEAF_ROLE.shrub);
   assert.equal(seasonRole('berrybush_2'), LEAF_ROLE.shrub);
   assert.equal(seasonRole('fruit_tree'), LEAF_ROLE.orchard);
-  for (const n of ['cabbage', 'crops', 'flowers', 'flowers_q', 'plant_3', 'grass_q', 'planter', 'market', 'smartfarm']) assert.equal(seasonRole(n), LEAF_ROLE.none, n);
+  for (const n of ['cabbage', 'crops', 'market', 'smartfarm']) assert.equal(seasonRole(n), LEAF_ROLE.none, n);
+  for (const n of ['flowers', 'flowers_q', 'plant_3', 'grass_q', 'planter', 'lilypad', 'mossrock_4', 'log_moss']) assert.equal(seasonRole(n), LEAF_ROLE.herb, `${n}: 겨울에만 시듦`);
 });
 
 test('잎 재질 복제: 소나무와 활엽수가 같은 원본 잎 재질을 써도 역할별로 따로, 같은 쌍은 한 번만', () => {
@@ -250,4 +251,33 @@ test('봄 꽃송이 무늬는 흔들리기 전 자리로 계산 (바람에 꽃�
   assert.match(sh.vertexShader, /bw4 = vec4\(position, 1\.0\)/);
   const bloom = sh.fragmentShader.slice(sh.fragmentShader.indexOf('uBlossom > 0.001'), sh.fragmentShader.indexOf('totalEmissiveRadiance += bc'));
   assert.ok(bloom.includes('vBW') && !bloom.includes('vSW'), '꽃 자리는 vBW 만 씀');
+});
+
+test('겨울 바깥에서만 화단·물가 풀이 시들고, 집 안과 다른 계절은 싱싱함', () => {
+  const g = seasonGame(), sv = new SeasonView(g);
+  const at = (day, inside) => { g.world.day = day; g.home = { inside }; sv.update(0.016); return SURF.wither.value; };
+  const WINTER_DAY = DAYS_PER_SEASON * 3 + 1;
+  assert.equal(at(WINTER_DAY, false), winter.look.wither);
+  assert.ok(winter.look.wither > 0.5);
+  assert.equal(at(WINTER_DAY, true), 0, '집 안 화분');
+  for (const s of [0, 1, 2]) assert.equal(at(DAYS_PER_SEASON * s + 1, false), 0, SEASONS[s].id);
+});
+
+test('연잎·연꽃: 잎은 herb, 꽃은 petal 역할이고 원본 재질은 그대로', () => {
+  const mk = (name) => { const m = new THREE.MeshStandardMaterial({ name }); enhanceMaterial(m, 'base'); return m; };
+  const pad = mk('lily_pad'), petal = mk('petal_pink'), root = new THREE.Group();
+  root.add(meshOf(pad), meshOf(petal));
+  assert.equal(applyLeafRole(root, 'lilypad'), 2);
+  assert.deepEqual(root.children.map((c) => c.material.userData.leafRole), [LEAF_ROLE.herb, LEAF_ROLE.petal]);
+  assert.equal(pad.userData.leafRole, undefined);
+});
+
+test('맑은 겨울날: 하얀 눈송이가 흩날림', () => {
+  const sv = new SeasonView(seasonGame());
+  sv.apply(winter, false);
+  sv.updateFall(0.016);
+  assert.equal(sv.fall.geometry, sv.flakeGeo);
+  assert.ok(sv.fall.visible);
+  const c = new THREE.Color();
+  for (let i = 0; i < 2; i++) { sv.fall.getColorAt(i, c); assert.ok(Math.min(c.r, c.g, c.b) > 0.8, `눈송이 ${i}`); }
 });

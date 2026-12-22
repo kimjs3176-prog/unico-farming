@@ -17,6 +17,7 @@ export const SURF = {
   // 계절 잎 색 (view/season_view.js 가 계절마다 채움): 나무마다 a/b 반반, 활엽수 일부는 red/red2(녹슨 색)
   leafA: { value: new THREE.Color(0x3f9a35) }, leafB: { value: new THREE.Color(0x3f9a35) }, leafR: { value: new THREE.Color(0x3f9a35) }, leafR2: { value: new THREE.Color(0x3f9a35) },
   leafAmt: { value: new THREE.Vector4() }, // [활엽수, 단풍나무, 침엽수, 덤불]
+  wither: { value: 0 }, // 한해살이 풀·꽃이 마른 정도 (겨울)
   blossom: { value: 0 }, bloomA: { value: new THREE.Color(0xf27fae) }, bloomB: { value: new THREE.Color(0xffb6d2) },
 };
 
@@ -57,8 +58,8 @@ export function seeFade(p, cam, tgt, r = SURF.seeR.value) {
   return (1 - ss(sR * SEE_SHAPE.edge, sR, sr)) * (1 - ss(L - 0.9, L - 0.4, st));
 }
 
-/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·꽃·화분·실내 등은 물들지 않음) */
-export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5 };
+/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 겨울에만 시듦 */
+export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7 };
 /** 모델 이름 → 계절 잎 역할 (재질 이름이 아니라 모델로: 소나무와 활엽수가 'leaf' 재질을 같이 씀) */
 export function seasonRole(model = '') {
   if (/^fruit_tree$/.test(model)) return LEAF_ROLE.orchard;
@@ -66,6 +67,7 @@ export function seasonRole(model = '') {
   if (/^autumn_\d$/.test(model)) return LEAF_ROLE.autumnal;
   if (/^pine(_\d)?$/.test(model)) return LEAF_ROLE.conifer;
   if (/^(bush(_\d)?|berrybush_\d)$/.test(model)) return LEAF_ROLE.shrub;
+  if (/^(planter|flowers(_q)?|lilypad|plant_\d|grass_q\d?|mossrock_\d|(log|stump)_moss)$/.test(model)) return LEAF_ROLE.herb;
   return LEAF_ROLE.none;
 }
 /** 정적 병합용 잎 값: 역할 + 0.5 × 나무마다 난수 (셰이더가 floor/fract 로 나눔 → 나무 하나가 한 색) */
@@ -103,7 +105,7 @@ const KIND_CODE = {
   foliage: `float f = sfbm(vSW * 2.3);
             float k = 0.66 + 0.58 * f;
             LEAF_SEASON
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 1.1, 0.78), smoothstep(0.2, 1.0, vSN.y) * 0.45);`,
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 1.1, 0.78), smoothstep(0.2, 1.0, vSN.y) * 0.45 * warmW);`,
   soil: `float k = 0.74 + 0.46 * sfbm(vSW * 9.0);`,
   hay: `float k = 0.8 + 0.36 * sfbm(vSW * vec3(26.0, 3.0, 26.0));`,
   metal: `float k = 0.9 + 0.14 * sfbm(vSW * vec3(1.5, 30.0, 1.5));`,
@@ -136,7 +138,7 @@ export function kindOf(name = '') {
 const BLOOM_SCALE = '4.6';
 const LEAF_SEASON = `
   float lr = vLeaf.x, tid = vLeaf.y;
-  float isOrc = step(4.5, lr);
+  float isOrc = step(4.5, lr) * step(lr, 5.5), isPet = step(6.5, lr), isHrb = step(5.5, lr);
   float isCan = step(0.5, lr) * step(lr, 1.5) + isOrc;
   float isAut = step(1.5, lr) * step(lr, 2.5), isCon = step(2.5, lr) * step(lr, 3.5), isShr = step(3.5, lr) * step(lr, 4.5);
   float lamt = dot(uLeafAmt, vec4(isCan, isAut, isCon, isShr));
@@ -165,6 +167,14 @@ const LEAF_SEASON = `
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bl);
     totalEmissiveRadiance += bc * 0.08 * bl; // 안개·흐림에 잿빛이 되지 않게 살짝 스스로 밝게
   }
+  if (uWither * isHrb > 0.001) { // 겨울: 밝기를 지키며 마른 짚색, 꽃은 더 어두운 마른 꽃대
+    float wlum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 straw = vec3(0.479, 0.323, 0.133) * clamp(wlum / 0.34, 0.35, 1.1) * mix(1.0, 0.6, isPet);
+    float box = step(diffuseColor.g * 1.5, diffuseColor.r) * (1.0 - smoothstep(0.45, 0.6, diffuseColor.r)); // 화분 나무 상자(어두운 갈색)는 그대로
+    diffuseColor.rgb = mix(diffuseColor.rgb, straw, uWither * (1.0 - box));
+  }
+  k = mix(k, 0.95 + 0.1 * f, isPet); // 꽃잎은 잎 얼룩·누런 윗면 없이 제 색
+  warmW = 1.0 - isPet;
   snowW = 1.0 + 0.6 * isCan + 0.2 * isCon;`;
 
 /** 셰이더를 붙인 재질 (userData 표시는 clone 에 복사되지만 onBeforeCompile 은 안 따라가므로 인스턴스로 셈) */
@@ -201,7 +211,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     sh.uniforms.uSpots = { value: spots };
     const leafAttr = !!m.userData.leafAttr, role = m.userData.leafRole || 0, leaf = kind === 'foliage' && (leafAttr || role > 0);
     if (leaf) {
-      Object.assign(sh.uniforms, { uLeafRole: { value: role }, uLeafA: SURF.leafA, uLeafB: SURF.leafB, uLeafR: SURF.leafR, uLeafR2: SURF.leafR2, uLeafAmt: SURF.leafAmt, uBlossom: SURF.blossom, uBloomA: SURF.bloomA, uBloomB: SURF.bloomB });
+      Object.assign(sh.uniforms, { uLeafRole: { value: role }, uLeafA: SURF.leafA, uLeafB: SURF.leafB, uLeafR: SURF.leafR, uLeafR2: SURF.leafR2, uLeafAmt: SURF.leafAmt, uWither: SURF.wither, uBlossom: SURF.blossom, uBloomA: SURF.bloomA, uBloomB: SURF.bloomB });
     }
     let vs = 'varying vec3 vSW; varying vec3 vSN; varying vec3 vOP; uniform float uSurfTime; uniform float uSurfWind;\n' + sh.vertexShader;
     if (leaf) {
@@ -241,9 +251,9 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       vBW = (modelMatrix * bw4).xyz;` : ''}
       vOP = position; // 바인드 포즈 기준 좌표: 뼈대 애니메이션에도 무늬가 몸에 붙어 다님
       vSN = normalize(mat3(modelMatrix) * objectNormal);`);
-    const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
+    const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uWither; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
     sh.fragmentShader = 'varying vec3 vOP; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float snowW = 1.0;
+      float snowW = 1.0, warmW = 1.0;
       ${kind !== 'fur' ? `// 시야 구멍: 카메라→캐릭터(몸 가운데, 따라가기 점보다 ${SEE_DROP}m 아래) 원뿔 안 조각을 버림. 안쪽은 다 비우고 가장자리만 얇게 점묘
       if (uSeeOn > 0.5 && vSW.y > 0.35) {
         vec3 seeT = uSeeTarget - vec3(0.0, ${SEE_DROP.toFixed(2)}, 0.0);

@@ -107,6 +107,10 @@ export function shorePoints(shape) {
   return pts.every(([x, z]) => Number.isFinite(x) && Number.isFinite(z)) ? pts : null;
 }
 
+/** 지도 바탕색: 평소(초록)와 겨울(눈밭). 겨울엔 흰 바탕에 묻히는 온실·목장을 조금 진하게 */
+export const MAP_GREEN = { ground: '#8ccf5a', hill: (r) => `${70 + r * 6}, ${120 + r * 8}, 60`, path: 'rgba(232,210,160,0.9)', ranch: 'rgba(255,255,255,0.25)', glass: '#eaf7ff', water: '#6fc3e8', paddy: '#5fa3b0' };
+export const MAP_WINTER = { ground: '#e3ebee', hill: (r) => `${110 + r * 8}, ${135 + r * 8}, ${155 + r * 8}`, path: 'rgba(201,180,140,0.9)', ranch: 'rgba(110,140,155,0.24)', glass: '#a9d3e6', water: '#62b4dc', paddy: '#c9b48c' };
+
 /** 우상단 미니맵 (2D 캔버스). 큰 지도에서 터치는 목적지를 고른 뒤 이동을 확인해요. */
 export class Minimap {
   constructor(game, root) {
@@ -207,13 +211,17 @@ export class Minimap {
   /** 지도 한 장에서 쓰는 크기 배율 (작은 지도 150px = 1, 큰 지도 440px = 2.2) */
   _ui(S, big) { return big ? S / 200 : Math.max(0.75, S / 150); }
 
+  /** 계절 바탕색 */
+  _pal() { return this.game.season?.season?.id === 'winter' ? MAP_WINTER : MAP_GREEN; }
+
   /** 바뀌지 않는 그림: 바탕·언덕·길·구역·새 마을 부지 (+큰 지도 이름표) */
   drawStatic(c, S, big) {
     const ui = this._ui(S, big);
     const { B, k } = mapScale(S);
     const X = (x) => (x + B) * k, Z = (z) => (z + B) * k;
     c.clearRect(0, 0, S, S);
-    c.fillStyle = '#8ccf5a';
+    const P = this._pal();
+    c.fillStyle = P.ground;
     c.beginPath(); c.roundRect(0, 0, S, S, 16 * ui); c.fill();
     const L = LAYOUT;
     const rect = (x0, z0, x1, z1, col) => { c.fillStyle = col; c.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k); };
@@ -224,7 +232,7 @@ export class Minimap {
     const ipx = Math.round(12 * ui);
     for (const H of HILLS) {
       for (let ring = 3; ring >= 1; ring--) {
-        c.fillStyle = `rgba(${70 + ring * 6}, ${120 + ring * 8}, 60, ${0.14 + (3 - ring) * 0.08})`;
+        c.fillStyle = `rgba(${P.hill(ring)}, ${0.14 + (3 - ring) * 0.08})`;
         c.beginPath(); c.arc(X(H.x), Z(H.z), H.r * (ring / 3) * k, 0, 7); c.fill();
       }
       if (hillIcon) {
@@ -235,17 +243,17 @@ export class Minimap {
       }
     }
     // 흙길
-    c.strokeStyle = 'rgba(232,210,160,0.9)'; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = P.path; c.lineCap = 'round'; c.lineJoin = 'round';
     for (const p of L.paths) { c.lineWidth = p.w * k; c.beginPath(); p.pts.forEach(([x, z], i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)))); c.stroke(); }
     const f = L.farm, fw = f.cols * f.tile / 2, fh = f.rows * f.tile / 2;
     rect(f.origin.x - fw, f.origin.z - fh, f.origin.x + fw, f.origin.z + fh, '#8a5a3c');
-    rect(L.ranch.x0, L.ranch.z0, L.ranch.x1, L.ranch.z1, 'rgba(255,255,255,0.25)');
+    rect(L.ranch.x0, L.ranch.z0, L.ranch.x1, L.ranch.z1, P.ranch);
     rect(L.barn.x - 3, L.barn.z - 3, L.barn.x + 3, L.barn.z + 3, '#d9534f');
-    rect(L.smartfarm.x - 4, L.smartfarm.z - 4.5, L.smartfarm.x + 4, L.smartfarm.z + 4.5, '#eaf7ff');
+    rect(L.smartfarm.x - 4, L.smartfarm.z - 4.5, L.smartfarm.x + 4, L.smartfarm.z + 4.5, P.glass);
     const fd = L.field; rect(fd.x0, fd.z0, fd.x0 + fd.cols * fd.cell, fd.z0 + fd.rows * fd.cell, '#b08a5a');
     rect(L.market.x - 1.5, L.market.z - 0.6, L.market.x + 1.5, L.market.z + 0.6, '#e35d5d');
     // 연못·호수: 물가 모양이 있으면 그 모양, 없으면 동그라미
-    c.fillStyle = '#6fc3e8';
+    c.fillStyle = P.water;
     for (const [id, w] of [['pond', L.pond], ['lake', L.lake]]) {
       const pts = shorePoints(this.game.world?.shoreShape?.(id));
       c.beginPath();
@@ -258,7 +266,7 @@ export class Minimap {
     prop(L.craft.jars.x - 1.7, L.craft.jars.z - 0.8, L.craft.jars.x + 1.7, L.craft.jars.z + 0.8, '#5a3523');
     prop(L.craft.compost.x - 0.6, L.craft.compost.z - 0.6, L.craft.compost.x + 0.6, L.craft.compost.z + 0.6, '#4a3322');
     prop(L.lake.shop.x - 1.2, L.lake.shop.z - 1.2, L.lake.shop.x + 1.2, L.lake.shop.z + 1.2, '#3a8fd8');
-    const pd = L.paddy; rect(pd.x0, pd.z0, pd.x0 + pd.cols * (pd.size + pd.bund) + pd.bund, pd.z0 + pd.rows * (pd.size + pd.bund) + pd.bund, '#5fa3b0');
+    const pd = L.paddy; rect(pd.x0, pd.z0, pd.x0 + pd.cols * (pd.size + pd.bund) + pd.bund, pd.z0 + pd.rows * (pd.size + pd.bund) + pd.bund, P.paddy);
     const kr = L.koat.rect; rect(kr[0], kr[1], kr[2], kr[3], 'rgba(48,182,170,0.55)');
     rect(L.home.x - 2, L.home.z - 1.6, L.home.x + 2, L.home.z + 1.6, '#2fa89c'); // 유니코 집 (청록 지붕)
     // 새 마을 부지: 빈 부지는 옅은 흙색, 지은 건물은 주황
