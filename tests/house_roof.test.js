@@ -21,3 +21,8 @@ test('지붕 박공벽: 어느 꼭짓점도 지붕 비탈 위로 나오지 않�
     }
   }
 });
+
+test('집 창유리: 벽과 같은 시야 구멍 셰이더를 씀 (집 앞에 서면 유리만 남아 나를 가리지 않게)', async () => {
+  const { houseGlass } = await import('../src/game/view/home_view.js');
+  assert.ok(houseGlass().userData.enhanced);
+});

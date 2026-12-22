@@ -119,3 +119,18 @@ test('축제 연등: 등마다 바로 아래 땅에 불빛 원판이 땅 높이�
   assert.equal(ground, pts.length * N);
   assert.ok(Math.max(...g.index.array) < p.count);
 });
+
+test('전망대: "한눈에 보여!"라고 말하는 동안 마을 가운데가 화면 위쪽 절반에 보임 (땅을 내려다보지 않음)', async () => {
+  const THREE = await import('three');
+  const { ExploreView } = await import('../src/game/view/explore_view.js');
+  const { HILLS } = await import('../src/game/terrain.js');
+  for (const H of HILLS) {
+    let steps = null;
+    const game = { world: { day: 1 }, playerName: '나', player: { unico: { playAction() {} } }, cinema: { play: (s) => { steps = s; } } };
+    ExploreView.prototype.view.call({ game, seen: {}, postcards: { date: () => null } }, { H, x: H.lookout.x, z: H.lookout.z });
+    const k = steps.findIndex((s) => s.say), [pos, look] = steps[k - 1].cam;
+    const cam = new THREE.PerspectiveCamera(45, 1.6, 0.1, 500); cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld();
+    const v = new THREE.Vector3(0, 0, 0).project(cam);
+    assert.ok(Math.abs(v.x) < 0.5 && v.y > 0 && v.y < 0.9, `${H.name}: ${v.x.toFixed(2)}, ${v.y.toFixed(2)}`);
+  }
+});

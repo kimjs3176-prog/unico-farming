@@ -59,6 +59,8 @@ function sphereBottom(o) {
 }
 
 const GLASS_DAY = 0x9fd3ea; // 낮 유리창 색
+/** 바깥 창유리: 벽처럼 시야 구멍이 뚫림 (유리만 남아 집 앞 유니코를 가리지 않게) */
+export const houseGlass = () => enhanceMaterial(new THREE.MeshStandardMaterial({ name: 'home_glass', color: GLASS_DAY, roughness: 0.2, emissive: 0xffc46b, emissiveIntensity: 0 }), 'base');
 /** 박공 지붕 (앞뒤로 기운 판 두 장 + 마룻대) */
 export function roof(w, d, y, rise, mat = MAT.roof) {
   const g = new THREE.Group(), half = d / 2 + 0.25, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half);
@@ -181,7 +183,7 @@ export class HomeView {
     this.root.position.set(H.x, 0, H.z);
     this.root.rotation.y = Math.PI; // 앞(+z)이 북쪽(-z)을 보게 → 길·처음 위치 쪽
     game.world.scene.add(this.root);
-    this.glass = new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: 0.2, emissive: 0xffc46b, emissiveIntensity: 0 });
+    this.glass = houseGlass();
     this.lamp = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffc46b, emissiveIntensity: 0 });
     this.obstacle = { x: H.x, z: H.z + HOUSE_BACK, r: 2.8 };
     game.world.obstacles.push(this.obstacle);

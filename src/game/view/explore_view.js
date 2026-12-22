@@ -94,7 +94,8 @@ export class ExploreView {
     const count = Object.keys(this.seen).length + (first ? 1 : 0);
     g.cinema.play([
       { cam: [[cx, hy + 6.5, cz], [H.x + Math.sin(toCenter) * 18, 1, H.z + Math.cos(toCenter) * 18], 2.2] },
-      { cam: [[cx, hy + 6.5, cz], [H.x, hy + 1.2, H.z], 3.6, { orbit: 0.22 }] },
+      // 말하는 동안에도 마을이 화면 위쪽에 넓게 보이게: 내 뒤에서 앞쪽 14m 를 바라보며 천천히 돔
+      { cam: [[cx, hy + 4.6, cz], [H.x + Math.sin(toCenter) * 14, hy * 0.5, H.z + Math.cos(toCenter) * 14], 2.6, { orbit: 0.06 }] },
       { say: [{ ...me, text: first ? `와… ${H.name}에서 보니 농장이 한눈에 보여! (전망대 ${count}/${HILLS.length})` : newCard ? `오늘 본 ${season.name} 풍경을 엽서에 담을래.` : `역시 ${H.name} 경치는 언제 봐도 좋아.` }] },
       { run: () => {
         // 건너뛰어도 실행되는 기존 컷신 완료 단계. 같은 전망대·계절은 중복 기록하지 않는다.
