@@ -1,5 +1,6 @@
 // 장터 창: 사기·팔기·의상·시설 탭
 import { h, esc } from '../dom.js';
+import { wantedGoods, neededGoods, needText } from '../needs.js';
 import { josa } from '../../game/sim/josa.js';
 import { COSTUMES } from '../../game/sim/costume.js';
 import { CROPS, PRODUCTS, FEED_PRICE } from '../../game/sim/crops.js';
@@ -21,13 +22,6 @@ const lockHtml = (t, lk = '🔒') => { const m = /^(Lv\.\d+)( 해금)$/.exec(t);
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const nameOfGood = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
-/** 가방에 있는 것 중 오늘 주문서(아직 안 낸 것)·주민 부탁(받아 둔 것)에 쓸 물건 id */
-export function neededGoods(g) {
-  const day = g.world?.day, want = new Set();
-  for (const o of g.farmcraft?.orders?.today?.(day, g.quests?.level, g.farmcraft.farmLevel) || []) if (!o.done) want.add(o.item);
-  for (const s of Object.values(g.villagers?.state || {})) if (s.request?.day === day && !s.request.done) want.add(s.request.item);
-  return [...want].filter((k) => g.economy.count(k) > 0);
-}
 
 /** 장터 창 메서드 (UI.prototype 에 합쳐짐) */
 export const MarketPanel = {
@@ -152,14 +146,16 @@ export const MarketPanel = {
         let shown = 0;
         baked = this.itemIconsBaked?.(sellables().filter(([k]) => all || eco.count(k) > 0).map(([k]) => k)) ?? false;
         rows.dataset.icoSet = '';
+        const want = wantedGoods(g);
         for (const [k, c] of sellables()) {
+          const need = needText(want.get(k));
           const have = eco.count(k);
           if (!all && have <= 0) continue;
           shown++;
           const tr = eco.prices[k]?.trend || 0;
           const trend = tr > 0 ? '<span class="trend-up">▲</span>' : tr < 0 ? '<span class="trend-down">▼</span>' : '<span class="trend-flat">–</span>';
           const ev = eco.event?.item === k ? ' 🔥' : '';
-          const r = row(have ? '' : 'none', `sell:${k}`, have, icon(k), `${c.name}${ev} <span class="qty">보유 ${have}</span>`, `${eco.sellPrice(k)}🪙 ${trend}`);
+          const r = row(have ? '' : 'none', `sell:${k}`, have, icon(k), `${c.name}${ev} <span class="qty">보유 ${have}</span>${need ? ` <span class="need-tag">📋 ${need}</span>` : ''}`, `${eco.sellPrice(k)}🪙 ${trend}`);
           if (have > 1) { const b1 = h('button', '', '1개'); b1.onclick = () => { const got = eco.sell(k, 1); g.onEvent('sell', 1); if (got > 0) ship([[k, 1]]); sold(got, b1); saveSoon(); render(); }; btnsOf(r).append(b1); }
           const b = h('button', 'gold', have > 1 ? `전부 ${(eco.sellPrice(k) * have).toLocaleString()}` : '판매');
           b.disabled = have <= 0;
@@ -202,7 +198,7 @@ export const MarketPanel = {
         // 남은 시간: 게임 시계를 따라 1초마다 (바뀔 때만 씀, 탭을 떠나거나 창이 닫히면 멈춤)
         clearInterval(this._mkClock);
         const clk = head.querySelector('.mk-clock b');
-        this._mkClock = setInterval(() => { if (!clk.isConnected) { clearInterval(this._mkClock); return; } const v = left(); if (clk.textContent !== v) clk.textContent = v; }, 1000);
+        this._mkClock = setInterval(() => { if (!clk.isConnected) { clearInterval(this._mkClock); return; } if ((g.world?.day || 1) !== day) { clearInterval(this._mkClock); this.toast('🌅 새 물건이 들어왔어요'); render(); return; } const v = left(); if (clk.textContent !== v) clk.textContent = v; }, 1000);
         const cards = h('div', 'mk-cards');
         for (const it of todaySpecial(day)) {
           const isDecor = it.kind === 'decor', d = isDecor ? DECOR_BY_ID[it.id] : COSTUME[it.id];

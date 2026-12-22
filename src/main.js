@@ -546,8 +546,16 @@ class Game {
     // 비 오는 날 자동 물주기 (3초마다 점검)
     if (this.world.weatherKind === 'rain' || this.world.weatherKind === 'storm') {
       this.rainAcc += dt;
-      if (this.rainAcc > 3) { this.rainAcc = 0; this.farm.sim.rain(); }
+      if (this.rainAcc > 3) { this.rainAcc = 0; this.rainWater(); }
     }
+  }
+
+  /** 비가 마른 밭에 물을 줌. 첫 '물 주기' 를 배우는 중이면 비가 준 물도 셈 (비 오는 날엔 마른 밭이 없어 진행이 멈추므로) */
+  rainWater() {
+    const n = this.farm.sim.rain();
+    if (!n || (this.quests.progress.water3 || 0) >= 3) return;
+    if (!this.flags.rainTip) { this.flags.rainTip = true; this.ui.toast('🌧️ 비가 밭에 대신 물을 줬어요! 비 오는 날엔 물을 안 줘도 돼요'); }
+    this.onEvent('water', n);
   }
 
   /** 그리기: 그림자 갱신 주기·시간대 색·후처리 */

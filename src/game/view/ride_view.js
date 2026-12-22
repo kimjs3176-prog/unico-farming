@@ -176,6 +176,7 @@ export class RideView {
     if (this.current) return;
     this.current = ride;
     this.runPlowed = 0;
+    if (!(this.licCells < 5)) this.licCells = 0; // 5칸을 못 채우고 내렸으면 다음에 이어서 셈
     this._rockHint = 0;
     this.plowDown = !!ride.plow; // 트랙터는 쟁기 내린 채 출발 (모바일은 스페이스가 없어 버튼으로 올림)
     g.followCam.yaw = ride.vehicle.heading + Math.PI; // 카메라를 탈것 뒤로
@@ -389,7 +390,7 @@ export class RideView {
         g.economy.earn(PLOW_COIN);
         // 한 번 타서 간 칸 수: 5칸이면 '운전 면허', 많이 갈수록 '밭갈이 달인'
         this.runPlowed = (this.runPlowed || 0) + 1;
-        if (this.runPlowed === 5) g.onEvent('tractor');
+        if (this.licCells < 5 && ++this.licCells === 5) g.onEvent('tractor'); // 한 번 탈 때 많아야 한 번
         g.onEvent('plowbest', this.runPlowed);
         if (F.plowedCount === F.open) {
           g.economy.earn(PLOW_ALL_BONUS);

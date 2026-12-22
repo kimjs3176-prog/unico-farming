@@ -87,7 +87,9 @@ export class RiceSim {
     const lv = this.skillLevel;
     this.paddies.forEach((p, i) => {
       if (p.state === 'flooded' || p.state === 'growing' || p.state === 'ripe') {
-        p.water = Math.max(0, Math.min(WATER_MAX, p.water - EVAPORATION * dt + (raining ? RAIN_GAIN * dt : 0)));
+        // 비는 지금 단계의 알맞은 높이까지만 채움 (오래 오는 비에 물 빼기만 되풀이하지 않게)
+        const cap = Math.max(p.water, p.state === 'growing' ? RICE_STAGES[p.stage].water[1] : WATER_MAX);
+        p.water = Math.max(0, Math.min(WATER_MAX, cap, p.water - EVAPORATION * dt + (raining ? RAIN_GAIN * dt : 0)));
       }
       if (p.state !== 'growing') return;
       const st = RICE_STAGES[p.stage];

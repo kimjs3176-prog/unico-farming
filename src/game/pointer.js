@@ -234,6 +234,7 @@ export class PointerNav {
     }
     for (const s of g.town?.sites || []) out.push({ objs: [s.root], pos: at(s.p.x, s.p.z), stop: 2.7, key: ['build', 'rush', 'building'], fixed: true });
     if (g.world.herdSign && L.herd?.sign && !g.herding?.active) out.push({ objs: [g.world.herdSign], pos: at(L.herd.sign.x, L.herd.sign.z), stop: 1.2, key: 'herd', fixed: true });
+    for (const c of g.explore?.chests || []) if (g.explore.available(c)) out.push({ objs: [c.m], pos: at(c.x, c.z), stop: 1.2, key: 'chest', big: true });
     const rv = g.ranch, WS = L.ranchWork;
     if (rv.booth && WS) out.push({ objs: [rv.booth], pos: at(WS.x - 1.9, WS.z), stop: 1.2, key: 'workshop', fixed: true });
     if (rv.hay && L.trough) out.push({ objs: [rv.hay], pos: at(L.trough.x, L.trough.z), stop: 1.0, key: 'trough', fixed: true });

@@ -7,7 +7,7 @@ export const QUESTS = [
   { id: 'water3',    title: '물 주기',              desc: '자라는 작물에 물을 3번 주세요',           event: 'water',    goal: 3, reward: { money: 30, xp: 25 } },
   { id: 'harvest5',  title: '첫 수확',              desc: '작물을 5개 수확하세요',                   event: 'harvest',  goal: 5, reward: { money: 80, xp: 60 } },
   { id: 'sell10',    title: '장터 거래',            desc: '장터에서 농산물 10개를 판매하세요',        event: 'sell',     goal: 10, reward: { money: 60, xp: 50 } },
-  { id: 'tractor1',  title: '트랙터 운전 면허',     desc: '트랙터를 타고 쟁기를 내려 밭을 갈아 보세요',  event: 'tractor',  goal: 1, reward: { money: 120, xp: 80 } },
+  { id: 'tractor1',  title: '트랙터 운전 면허',     desc: '트랙터를 타고 쟁기를 내려 밭을 5칸 갈아 보세요',  event: 'tractor',  goal: 1, reward: { money: 120, xp: 80 } },
   { id: 'smart1',    title: '스마트팜 점검',        desc: '스마트팜 환경제어 미니게임을 완료하세요',  event: 'smartfarm', goal: 1, reward: { money: 120, xp: 80 } },
   { id: 'feed3',     title: '목장 돌보기',          desc: '동물에게 사료를 3번 주세요',              event: 'feed',     goal: 3, reward: { money: 50, xp: 40 } },
   { id: 'collect5',  title: '신선한 생산물',        desc: '달걀/우유/양털을 5개 모으세요',           event: 'collect',  goal: 5, reward: { money: 100, xp: 70 } },

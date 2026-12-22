@@ -229,7 +229,9 @@ export class FarmCraftView {
   openOrders() {
     const g = this.game, eco = g.economy, O = this.orders;
     const p = g.ui.openPanel('📋 오늘의 주문서 — 로컬푸드 납품');
+    let shown = 0; // 화면에 그린 주문서의 날
     const render = () => {
+      shown = g.world.day;
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
       const list = O.today(g.world.day, g.quests.level, this.farmLevel);
@@ -243,6 +245,7 @@ export class FarmCraftView {
         const b = h('button', o.done ? '' : 'gold', o.done ? '✅ 납품 완료' : '납품하기');
         b.disabled = o.done || have < o.n;
         b.onclick = () => {
+          if (g.world.day !== shown) return fresh(); // 자정이 지남: 보이는 주문과 다른 것을 내지 않게
           const res = O.deliver(i, g.world.day, g.quests.level, this.farmLevel, (k, n) => eco.take(k, n));
           if (!res) return;
           eco.earn(res.reward + res.allBonus);
@@ -262,7 +265,10 @@ export class FarmCraftView {
       body.append(h('p', 'map-tip', `🌾 밭농사 숙련도 Lv.${lv}${nx ? ` (${sim.xp}/${nx})` : ' (최고)'} — 수확·가공·납품으로 올라가요. 레벨이 오를수록 작물 품질이 좋아지고 새 가공품이 열려요.`));
       p.append(body);
     };
+    const fresh = () => { g.ui.toast('🌅 새 주문서가 왔어요'); render(); };
     render();
+    // 창을 켜 둔 채 자정이 지나면 새 주문서로 (1초마다 날짜만 봄, 창이 닫히면 멈춤)
+    const clock = setInterval(() => { if (g.ui.panel !== p) clearInterval(clock); else if (g.world.day !== shown) fresh(); }, 1000);
   }
 }
 

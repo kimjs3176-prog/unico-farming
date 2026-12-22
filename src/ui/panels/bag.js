@@ -1,5 +1,6 @@
 // 가방·도감·씨앗 고르기 창
 import { h } from '../dom.js';
+import { wantedGoods, needText } from '../needs.js';
 import { josa } from '../../game/sim/josa.js';
 import { CROPS, PRODUCTS } from '../../game/sim/crops.js';
 import { ITEMS, CATEGORY_NAMES, inSeason, seasonOnly } from '../../game/sim/items.js';
@@ -185,13 +186,15 @@ export const BagPanel = {
     const detail = h('div', 'bag-detail');
     detail.setAttribute('aria-live', 'polite');
     let picked = null;
+    const want = wantedGoods(g);
     const show = (key, n, btn) => {
+      const need = needText(want.get(key));
       if (picked) picked.classList.remove('on');
       picked = btn; btn.classList.add('on');
       const sellable = !key.startsWith('seed:') && key !== 'feed' && key !== 'paddy' && ITEMS[key]?.cat !== 'seed';
       const price = sellable ? eco.sellPrice(key) : 0;
       detail.innerHTML = `<span class="bd-ic">${this.itemIcon(key, { size: 44 })}</span><span class="bd-tx"><b>${nameOf(key)} <span class="qty">×${n.toLocaleString()}</span></b>`
-        + `<small>${sellable ? `💰 오늘 ${price.toLocaleString()}🪙에 팔려요` : useText(key)}</small><small>📍 ${sourceOf(key)}</small></span>`;
+        + `<small>${sellable ? `💰 오늘 ${price.toLocaleString()}🪙에 팔려요` : useText(key)}</small>${need ? `<small>📋 오늘 ${need} 필요해요</small>` : ''}<small>📍 ${sourceOf(key)}</small></span>`;
       detail.classList.add('show');
     };
     if (!all.length) {

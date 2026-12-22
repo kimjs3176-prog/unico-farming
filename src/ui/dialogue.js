@@ -10,6 +10,7 @@ export function sanitizeName(raw, fallback = '', max = 6) {
   return t || String(fallback ?? '');
 }
 /** 이름 카드를 그냥 두면 이만큼(초) 뒤 지금 이름으로 (건너뛰기·오토플레이) */
+const BYE_AUTO_S = 30; // 자동 진행 중 선택지: 사람이 연 대화이므로 고를 시간을 넉넉히
 export const NAME_AUTO_S = 4;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -290,7 +291,7 @@ export class Dialogue {
 
   /**
    * 오토플레이용 자동 넘김: 글자가 다 나오면 읽을 시간만큼 기다렸다 다음 줄로.
-   * 선택지는 '안녕/그만'(bye) 이 있을 때만 4초 기다렸다 그것을 고름 (다른 선택은 사람이 직접)
+   * 선택지는 '안녕/그만'(bye) 이 있을 때만 30초 기다렸다 그것을 고름 (다른 선택은 사람이 직접)
    * 시간은 실제 시간 기준 (화면이 끊겨도 읽는 시간은 같게)
    * @returns 자동으로 넘길 수 있는 대화인가
    */
@@ -305,8 +306,8 @@ export class Dialogue {
     }
     if (this.choosing) {
       const bye = this._choices?.find((c) => c.value === 'bye' && !c.disabled);
-      if (!bye) return false;
-      if (waited > 4) { this._autoAt = 0; this.choosing = false; named(this.game.audio, 'blip', 'click'); this._resolveChoice?.(bye.value); }
+      if (!bye || waited < BYE_AUTO_S) return false;
+      this._autoAt = 0; this.choosing = false; named(this.game.audio, 'blip', 'click'); this._resolveChoice?.(bye.value);
       return true;
     }
     const n = this.$('.dlg-text').textContent.length;

@@ -1,6 +1,7 @@
 import { LAYOUT } from './world.js';
 import { CROPS, PRODUCTS } from './sim/crops.js';
 import { chooseTask, shopList, bestSeed, categoryOf, TASK_LABEL } from './sim/autoplay.js';
+import { wantedGoods, spareOf } from '../ui/needs.js';
 import { NavGrid } from './sim/path.js';
 import { autoAllowed, hudParams } from './sim/hud_reveal.js';
 
@@ -70,7 +71,8 @@ export class AutoPlay {
     const sleeping = !!g.ranch.sleeping;
     const animals = g.ranch.ents.filter((e) => e.a).map((e) => ({ id: e.a.id, x: e.m.position.x, z: e.m.position.z, type: rs.actionFor(e.a, day).type, sleeping }));
     let sellCount = 0, sellValue = 0;
-    for (const bag of [eco.inventory.crops, eco.inventory.products]) for (const [k, n] of Object.entries(bag)) if (n > 0) { sellCount += n; sellValue += eco.sellPrice(k) * n; }
+    const want = wantedGoods(g); // 오늘 주문·부탁 몫은 팔 것으로 세지 않음
+    for (const bag of [eco.inventory.crops, eco.inventory.products]) for (const [k, n] of Object.entries(bag)) { const m = spareOf(want, k, n); if (m > 0) { sellCount += m; sellValue += eco.sellPrice(k) * m; } }
     const plotsFree = fs.plots.filter((p) => p.state === 'empty' || p.state === 'tilled').length;
     const hungry = rs.animals.filter((a) => !rs.isBaby(a) && !a.product && a.fedTimer <= 0).length;
     const rice = this._riceInfo();
@@ -149,6 +151,7 @@ export class AutoPlay {
     g.audio.play('coin');
     e.u.playAction('cheer', 1.2);
     g.npcs.applyRewards(e, rr);
+    g.onEvent('vreq'); // 직접 할 때처럼 부탁 경험치 (자동 진행 몫만큼)
     g.ui.toast(`🤖📝 ${e.name ?? e.n.name}의 부탁을 들어줬어요! +${rr.reward}🪙 · 우정 +${rr.gained}`);
   }
 
@@ -325,9 +328,9 @@ export class AutoPlay {
   _shop() {
     const g = this.g, eco = g.economy;
     let sold = 0;
-    const shipped = [];
+    const shipped = [], want = wantedGoods(g); // 오늘 주문·부탁 몫은 남김
     for (const bag of [eco.inventory.crops, eco.inventory.products]) {
-      for (const k of Object.keys(bag)) { const n = bag[k]; const got = eco.sell(k, n); sold += got; if (got > 0) shipped.push([k, n]); }
+      for (const k of Object.keys(bag)) { const n = spareOf(want, k, bag[k]); if (!n) continue; const got = eco.sell(k, n); sold += got; if (got > 0) shipped.push([k, n]); }
     }
     // 출하 도감: 자동 판매도 기록 (작물만 해당, 목장 기본 생산물은 출하 목록 밖이라 무시됨)
     let newShip = false;
