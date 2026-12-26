@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Unico } from './unico.js';
+import { storyLookWanted } from './story_look.js';
 import { DEADZONE, RUN_ON, runBand } from './input.js';
 
 // 걷기·달리기 속도(m/s, 속도 배율 전). 짧은 다리라 걷기는 종종걸음, 달리기는 발이 공중에 뜨는 뜀박질 (unico.js bipedGait)
@@ -55,7 +56,17 @@ export class Player {
     this.ring.position.y = 0.035;
     this.ring.renderOrder = 4;
     this.group.add(this.ring);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), new THREE.MeshBasicMaterial({ color: 0xfac03e }));
+    if (storyLookWanted()) {
+      // 시험 동화풍 색감(?look=story)은 쨍한 색을 눌러 금색 링이 흐려짐 → 미리 진한 금색 + 갈색 먹선 테두리로 또렷하게
+      this.ring.material.color.setHex(0xf29a00);
+      this.ring.material.opacity = 1;
+      for (const [a, b] of [[0.72, 0.78], [0.95, 1.01]]) {
+        const edge = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: 0x6e4214, transparent: true, opacity: 0.85, depthWrite: false }));
+        edge.renderOrder = 4;
+        this.ring.add(edge);
+      }
+    }
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), new THREE.MeshBasicMaterial({ color: storyLookWanted() ? 0xf29a00 : 0xfac03e }));
     arrow.rotation.x = Math.PI;
     arrow.position.y = 3.0;
     this.arrow = arrow;
