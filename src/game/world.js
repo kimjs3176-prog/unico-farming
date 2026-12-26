@@ -19,7 +19,7 @@ export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9
 
 /** 월드 레이아웃 상수 (m). +X 동쪽, +Z 남쪽, 스폰 (0,0,9) */
 export const LAYOUT = {
-  bounds: 40,
+  bounds: 52,
   farm: { cols: 6, rows: 3, tile: 2.4, origin: { x: 0, z: 0 } },
   market: { x: 0, z: -10 },
   well: { x: -9, z: 1 },
@@ -84,6 +84,9 @@ export const LAYOUT = {
     { pts: [[-15, -1], [-18.5, 1.6], [-22.5, 3.6], [-26.5, 5.6], [-29.5, 7.8]], w: 2.2 }, // 새 마을 부지 가는 길
     { pts: [[-22.5, 3.6], [-22.8, 9], [-22.4, 13.8]], w: 1.8 },
     { pts: [[0, 12], [1.1, 14.2], [2.6, 16.2]], w: 1.8 }, // 유니코 집 가는 길
+    // 확장 외곽 산책로: 동쪽 숲길(트랙터 창고 동쪽 → 동쪽 들판 → KOAT 동쪽) & 남쪽 들꽃길(낚시터 남동쪽 → 남동쪽 공터)
+    { pts: [[38, 12], [43, 4], [43.5, -8], [41, -19], [35, -19]], w: 2.0 },
+    { pts: [[-4, 32], [-1, 39], [6, 44], [18, 44], [30, 41], [38, 34]], w: 2.0 },
   ],
   // 소품 배치
   props: [
@@ -95,6 +98,9 @@ export const LAYOUT = {
     ['crate', -3.1, -10.4, 0.3], ['crate', -3.3, -9.4, -0.2], ['barrel', -3.4, -11.5, 0], ['barrel', 16.2, -10.2, 0], ['barrel', 16.9, -9.6, 0],
     ['crate', 8.7, -18.6, 0.4], ['barrel', 11.8, -19, 0], ['mailbox', 1.9, 11.2, 0],
     ['planter', -2.4, 7.4, Math.PI / 2], ['planter', 2.4, 7.4, Math.PI / 2], ['planter', -2.6, -7.6, 0],
+    // 확장 외곽 쉼터·가로등
+    ['lamp', 41.2, 2.5, 0], ['bench', 45.2, 1.5, -Math.PI / 2], ['lamp', 41.5, -13.5, 0],
+    ['lamp', 14, 42.2, 0], ['bench', 18, 46.2, Math.PI], ['lamp', 31.5, 39.2, 0], ['bench', 36.2, 36.2, -Math.PI / 4],
   ],
   // 무작위 장식이 들어가면 안 되는 구역
   // KOAT 체험관 (북동쪽): 본관 + 본부별 체험 부스 6 + 안내데스크
@@ -306,7 +312,7 @@ export class World {
     this.groundSize = B * 2;
     this.groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
     // 언덕이 있는 지면: 촘촘한 평면을 높이 함수로 들어 올림 (평면 로컬 (x,y) → 월드 (x,-y), 로컬 z → 월드 높이)
-    const gGeo = new THREE.PlaneGeometry(B * 2, B * 2, 120, 120); // 약 1.2m 간격 (언덕이 반지름 8m 이상이라 충분)
+    const gGeo = new THREE.PlaneGeometry(B * 2, B * 2, 140, 140); // 약 1.17m 간격 (언덕이 반지름 8m 이상이라 충분)
     const gp = gGeo.attributes.position;
     for (let i = 0; i < gp.count; i++) gp.setZ(i, heightAt(gp.getX(i), -gp.getY(i)));
     gGeo.computeVertexNormals();
@@ -336,7 +342,7 @@ export class World {
       sh.uniforms.uSkyC = this.groundSky;
       sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
-         vec3 d = texture2D(detailMap, vMapUv * 46.0).rgb;
+         vec3 d = texture2D(detailMap, vMapUv * 54.0).rgb;
          // 흙(길·밭·모래·광장: 칠한 색의 r ≥ g)에는 잔디 디테일의 밝기만 곱함 → 흙이 연두로 물들지 않음
          float bare = smoothstep(-0.03, 0.02, sampledDiffuseColor.r - sampledDiffuseColor.g);
          float dl = dot(d, vec3(0.2126, 0.7152, 0.0722));
@@ -656,8 +662,8 @@ export class World {
       return pick(['autumn_1', 'autumn_2', 'autumn_3']); // 단풍 포인트 색
     };
     const treeScale = (n) => (!Q || n === 'tree' || n === 'pine' ? 1 : /^pine/.test(n) ? 1.45 : 1.35);
-    for (let i = 0; i < 52; i++) {
-      const a = (i / 52) * Math.PI * 2 + rnd() * 0.1;
+    for (let i = 0; i < 68; i++) {
+      const a = (i / 68) * Math.PI * 2 + rnd() * 0.1;
       const r = L.bounds - 2 + rnd() * 6;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (this.isReserved(x, z, 1.5) || this.isBlocked(x, z, 2.0) || this.onPath(x, z, 1.4)) continue; // 나무끼리 겹치지 않게 간격, 길 위·길가 바로 옆은 비움
@@ -674,19 +680,21 @@ export class World {
       const lp = this.place('lilypad', px, pz, rnd() * 6.28, s, { collide: false });
       lp.position.y = 0.05; // 정적 병합 전에 수면 위로
     }
-    for (let i = 0; i < 26; i++) {
-      const x = (rnd() - 0.5) * 70, z = (rnd() - 0.5) * 70;
+    const bushSpan = (L.bounds - 5) * 2;
+    for (let i = 0; i < 36; i++) {
+      const x = (rnd() - 0.5) * bushSpan, z = (rnd() - 0.5) * bushSpan;
       if (this.isBlocked(x, z, 2.5) || this.isReserved(x, z, 1) || this.onPath(x, z, 0.6) || Math.hypot(x, z) < 12) continue;
       const n = !Q ? (rnd() > 0.5 ? 'bush' : 'flowers') : pick(['bush_1', 'bush_2', 'berrybush_1', 'berrybush_2', 'flowers', 'flowers_q', 'plant_1', 'plant_2', 'plant_3']);
       this.place(n, x, z, rnd() * 6.28, Q && /bush/.test(n) ? 1.1 : 1, { collide: false });
     }
-    for (let i = 0; i < 10; i++) {
-      const x = (rnd() - 0.5) * 60, z = (rnd() - 0.5) * 60;
+    const rockSpan = (L.bounds - 8) * 2;
+    for (let i = 0; i < 14; i++) {
+      const x = (rnd() - 0.5) * rockSpan, z = (rnd() - 0.5) * rockSpan;
       if (this.isBlocked(x, z, 2.5) || this.isReserved(x, z, 1) || this.onPath(x, z, 0.6) || Math.hypot(x, z) < 14) continue;
       this.place(Q ? pick(['rock_1', 'rock_2', 'rock_3', 'mossrock_1', 'mossrock_2', 'mossrock_3']) : 'rock', x, z, rnd() * 6.28, 0.8 + rnd() * 0.6);
     }
     // 숲 가장자리 소품: 그루터기, 통나무, 덤불
-    if (Q) for (let i = 0; i < 22; i++) {
+    if (Q) for (let i = 0; i < 30; i++) {
       const a = rnd() * Math.PI * 2, r = L.bounds - 6 + rnd() * 5;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (this.isBlocked(x, z, 1.9) || this.isReserved(x, z, 1) || this.onPath(x, z, 0.6)) continue; // 지나갈 틈(1.6m 이상) 남기기
