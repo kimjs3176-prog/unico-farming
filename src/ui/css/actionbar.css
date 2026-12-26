@@ -1,7 +1,7 @@
 /* 아래 행동 막대·☰ 버튼·행동 메뉴·자동 진행 칩 (actionbar.js) */
 /* 하단 액션바 */
 .actionbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; background: rgba(35,25,22,0.82); padding: 6px; border-radius: 20px; box-shadow: var(--shadow); backdrop-filter: blur(6px); }
-.actionbar button { background: transparent; box-shadow: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; font-size: 11px; font-weight: 600; border-radius: 14px; min-width: 56px; }
+.actionbar button { background: transparent; box-shadow: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 14px; min-width: 56px; }
 .actionbar button span { font-size: 20px; line-height: 1; }
 /* 자체 아이콘: 나무 칸(34×30) 안에 24px, 폰은 20px */
 .actionbar button span .ico { width: 24px; height: 24px; vertical-align: 0; display: block; }
@@ -13,7 +13,7 @@
 .actionbar .sep { width: 1px; background: rgba(255,255,255,0.2); margin: 4px 2px; }
 .emote-menu { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; gap: 6px; background: var(--panel); padding: 8px; border-radius: 16px; box-shadow: var(--shadow); }
 .emote-menu button { background: #fff; color: var(--ink); box-shadow: none; border: 2px solid #eee; font-size: 20px; padding: 6px 10px; }
-.emote-menu button small { display: block; font-size: 10px; }
+.emote-menu button small { display: block; font-size: 12px; }
 @media (max-width: 600px) { .actionbar { bottom: 130px; left: 8px; transform: none; } .actionbar button { min-width: 44px; padding: 4px 6px; } }
 
 /* 오토플레이 */
@@ -116,7 +116,7 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .jump-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; position: absolute; right: calc(18px + var(--sar)); bottom: calc(18px + var(--sab));
     width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; background: rgba(35,25,22,0.62); color: #fff;
     box-shadow: 0 3px 0 rgba(0,0,0,0.3); text-shadow: none; cursor: pointer; }
-  .jump-btn::after { content: 'Space'; font-size: 10px; font-weight: 800; letter-spacing: .02em; background: var(--gold); color: var(--ink); border-radius: 6px; padding: 1px 5px; }
+  .jump-btn::after { content: 'Space'; font-size: 11px; font-weight: 800; letter-spacing: .02em; background: var(--gold); color: var(--ink); border-radius: 6px; padding: 1px 5px; }
   .jump-btn:hover { background: rgba(35,25,22,0.78); }
   .jump-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
   .jump-btn.hop { animation: jump-hop .3s ease-out; }

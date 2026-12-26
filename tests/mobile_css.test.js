@@ -12,7 +12,7 @@ test('데스크톱 값은 그대로 (모바일 규칙이 새지 않음)', () => 
     assert.equal(value(env, '.dlg', 'bottom'), '96px');
     assert.equal(value(env, '.prompt', 'white-space'), 'nowrap');
     assert.equal(value(env, '.prompt', 'bottom'), '120px');
-    assert.equal(value(env, '.actionbar button', 'font-size'), '11px');
+    assert.equal(value(env, '.actionbar button', 'font-size'), '12px');
     assert.equal(value(env, '.hud-top .calendar', 'width'), '150px'); // 달력은 미니맵 폭
     assert.equal(value(env, '.decor-bar', 'bottom'), '174px');
     assert.equal(value(env, '.soc-reqs', 'bottom'), '178px');

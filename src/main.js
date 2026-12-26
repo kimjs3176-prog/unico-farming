@@ -124,12 +124,18 @@ class Game {
       this.audio.step(surfaceAt(this, x, z), sp, this.autoplay?.on ? 0.6 : 1, { left, wet: this._wetGround() });
     };
     this.player.unico.onStep = (x, z, r) => {
-      if (r === undefined || r > 0.5) this.fx.dust(x, z);
+      if (r === undefined || r > 0.5) this.fx.dust(x, z, surfaceAt(this, x, z), this._wetGround());
       if (!this._hasFoot) myStep(x, z);
     };
     this.player.unico.onFoot = (x, z, r, left) => { this._hasFoot = true; myStep(x, z, left); };
-    // 점프 착지: 먼지 두 줌 + 부드러운 툭 + 그 바닥 발소리
-    this.player.onLand = () => { const p = this.player.position; this.fx.dust(p.x, p.z); this.fx.dust(p.x + 0.3, p.z - 0.2); this.audio.play('land'); this.audio.step(surfaceAt(this, p.x, p.z), 0.8); };
+    // 점프 착지: 바닥에 맞는 먼지/눈/물방울 두 줌 + 부드러운 툭 + 그 바닥 발소리
+    this.player.onLand = () => {
+      const p = this.player.position, surf = surfaceAt(this, p.x, p.z), wet = this._wetGround();
+      this.fx.dust(p.x, p.z, surf, wet);
+      this.fx.dust(p.x + 0.3, p.z - 0.2, surf, wet);
+      this.audio.play('land');
+      this.audio.step(surf, 0.8, 1, { wet });
+    };
     this.farm = new FarmView(this);
     this.ranch = new RanchView(this);
     this.ride = new RideView(this); // 마을 탈것 (트랙터·자전거·농장 카트)

@@ -74,3 +74,9 @@ test('환경설정 밀대·고르기 줄은 이름이 한 줄 (밀대가 줄어�
     assert.equal(value(env, '.gfx-row.check', 'white-space'), undefined);
   }
 });
+
+test('PC 행동 막대·감정 메뉴 글자는 작은 글자 기준(12px) 이상, 움직임 줄이기 시 버튼 전환 비활성', () => {
+  assert.equal(value(DESK, '.actionbar button', 'font-size'), PC_MIN_FONT);
+  assert.equal(value(DESK, '.emote-menu button small', 'font-size'), PC_MIN_FONT);
+  assert.equal(value({ ...DESK, reducedMotion: true }, 'button', 'transition'), 'none');
+});
