@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightAt, HILLS, CHESTS, normalAt } from '../src/game/terrain.js';
+import { heightAt, HILLS, CHESTS, normalAt, OUTER_RISE_R } from '../src/game/terrain.js';
 import { LAYOUT } from '../src/game/world.js';
 
 test('마을·밭·목장·체험관·연못·논은 평지', () => {
@@ -24,8 +24,19 @@ test('언덕 꼭대기는 높고, 경사는 걸어 오를 만함', () => {
   }
 });
 
-test('보물 상자는 맵 안(경계 39m)에', () => {
-  for (const c of CHESTS) assert.ok(Math.abs(c.x) < 39 && Math.abs(c.z) < 39, c.id);
+test('보물 상자는 맵 안(LAYOUT.bounds - 1)에 있고, 확장 외곽에도 새 상자가 있음', () => {
+  const lim = LAYOUT.bounds - 1;
+  for (const c of CHESTS) assert.ok(Math.abs(c.x) < lim && Math.abs(c.z) < lim, c.id);
+  assert.ok(CHESTS.some((c) => Math.hypot(c.x, c.z) > 40), '확장 구역(반경 40m 밖) 보물 상자 존재');
+});
+
+test('맵 확장(52m): 서버 좌표 제한(60m) 안이고, 외곽 경사는 경계 바깥(OUTER_RISE_R)에서 시작', () => {
+  assert.equal(LAYOUT.bounds, 52);
+  assert.ok(LAYOUT.bounds <= 58, '멀티플레이 서버 ±60 클램프 안');
+  assert.ok(OUTER_RISE_R > LAYOUT.bounds, `외곽 경사 시작 ${OUTER_RISE_R} > bounds ${LAYOUT.bounds}`);
+  assert.equal(heightAt(45, 0), 0, '확장 동쪽 들판은 평지');
+  assert.equal(heightAt(20, 44), 0, '확장 남동쪽 들판은 평지');
+  assert.ok(heightAt(OUTER_RISE_R + 4, 0) > 0, '경계 밖 외곽은 완만히 솟음');
 });
 
 test('물가 굴곡: ±15% 안, 부두 뿌리는 뭍·데크 끝은 물 위, 낚시 데크는 물가에', async () => {

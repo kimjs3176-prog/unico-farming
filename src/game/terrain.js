@@ -11,10 +11,14 @@ export const HILLS = [
   { id: 'west', name: '서쪽 전망 언덕', x: -36, z: 0, r: 8, h: 3.2, lookout: { x: -36.5, z: 0, rot: Math.PI / 2 } },
 ];
 
-/** 숨은 보물 상자 (언덕 비탈·숲 가장자리). 하루에 한 번씩 다시 채워짐 */
+/** 맵 바깥 완만한 경사가 시작되는 반경(m) — LAYOUT.bounds(52) 바깥으로 2m 여유 */
+export const OUTER_RISE_R = 54;
+
+/** 숨은 보물 상자 (언덕 비탈·숲 가장자리·확장 외곽). 하루에 한 번씩 다시 채워짐 */
 export const CHESTS = [
   { id: 'c1', x: -25.5, z: -33.5 }, { id: 'c2', x: -37, z: -20 }, { id: 'c3', x: -26.5, z: 36 },
   { id: 'c4', x: 13, z: 37.5 }, { id: 'c5', x: -37.5, z: 6.5 }, { id: 'c6', x: 1, z: 38 },
+  { id: 'c7', x: 46, z: -2 }, { id: 'c8', x: 24, z: 46 },
 ];
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -31,7 +35,7 @@ export function heightAt(x, z) {
   }
   // 맵 바깥으로 갈수록 완만히 솟는 지형 (경계 너머 숲이 언덕 위로)
   const R = Math.hypot(x, z);
-  if (R > 42) h += (R - 42) * 0.35;
+  if (R > OUTER_RISE_R) h += (R - OUTER_RISE_R) * 0.35;
   return h;
 }
 
