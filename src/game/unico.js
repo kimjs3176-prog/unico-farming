@@ -112,7 +112,7 @@ function bundle(parts) {
 // ------------------------------------------------------------------ 한 덩어리 스킨 메시 (public/models/unico_body.bin)
 const SKINS = {}; // rig -> { geometry, slotWeights, byPalette: Map }
 const FOOT_SHADOW_M = 18; // 발 그림자를 그리는 거리(카메라에서 m)
-const SKIN_MAT = enhanceMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }), 'fur', { contact: true, rim: 0.32 });
+const SKIN_MAT = enhanceMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }), 'fur', { contact: true, rim: 0.38 });
 const OFFICIAL = { body: 0xffffff, snout: 0xf7e1ec, mane: 0x30b6aa, maneD: 0x249d92, hoof: 0x2aa79b };
 
 /**
@@ -1770,11 +1770,13 @@ export class Unico {
       const rel = Number.isFinite(this.actionUntil) ? Math.min(1, Math.max(0, (this.actionUntil - t) / 0.15)) : 1;
       sx = 1 + (sx - 1) * rel; sy = 1 + (sy - 1) * rel;
     }
+    const focus = act === 'hoe' || act === 'pull' || act === 'water' || act === 'plant' || act === 'scatter';
+    if (!startle && focus) { sx = 1.04; sy = 0.86; }
     const wide = sy > 1.1;
     if (wide !== !!this._eyeWide) { this._eyeWide = wide; this.eyesG.geometry = this._eyeGeo[wide ? 1 : 0]; }
     this.eyesG.scale.set(sx, blink * sy * (this._heroHappy ? 1 : fold), 1);
-    // 생각: 눈을 살짝 위로 (올려다보기)
-    const upT = act === 'think' ? 0.012 : 0;
+    // 생각: 눈을 살짝 위로 (올려다보기) / 농사 집중: 아래쪽(밭·작물) 바라보기
+    const upT = act === 'think' ? 0.012 : focus ? -0.008 : 0;
     this._eyeUp = (this._eyeUp ?? 0) + (upT - (this._eyeUp ?? 0)) * (1 - Math.exp(-dt * 10));
     this.eyesG.position.y = this._eyeAt.y + this._eyeUp;
     // 입: 말하는 동안 음절 박자로 열고 닫기(D), 아니면 만세·하트·인사·확성기·번쩍 들기 때 D, 놀람(헉)은 동그란 O

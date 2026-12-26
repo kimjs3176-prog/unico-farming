@@ -8,6 +8,7 @@ import { reward } from '../reward.js';
 import { Postcards, POSTCARD_TOTAL } from '../sim/postcards.js';
 import { seasonOf } from '../sim/season.js';
 import { lookoutPennant } from './lookout_art.js';
+import { ForageSim, FORAGE_SPOTS, SEASON_FORAGE, FORAGE_XP } from '../sim/forage.js';
 
 /** 전망 데크를 묻는 깊이: 널판 윗면(0.21m)이 땅에서 4cm 만 올라오게 (서면 다리가 널판에 묻히던 것) */
 const DECK_SINK = 0.17;
@@ -50,16 +51,48 @@ export class ExploreView {
       W.scene.add(m);
       return { ...c, m, glint: Math.random() * 3 };
     });
+    // 확장 외곽 계절 채집 스팟: 공유 지오메트리·재질 (계절 바뀌면 색 자동 갱신)
+    this.forage = new ForageSim();
+    this._forageLeafMat = new THREE.MeshStandardMaterial({ color: SEASON_FORAGE.spring.color, roughness: 0.85 });
+    this._forageTopMat = new THREE.MeshStandardMaterial({ color: SEASON_FORAGE.spring.accent, roughness: 0.55, emissive: 0x2a1f10, emissiveIntensity: 0.2 });
+    const leafGeo = new THREE.ConeGeometry(0.24, 0.34, 6);
+    const topGeo = new THREE.SphereGeometry(0.14, 8, 6);
+    this._forageSeason = null;
+    this.forages = FORAGE_SPOTS.map((f, idx) => {
+      const g2 = new THREE.Group();
+      const base = new THREE.Mesh(leafGeo, this._forageLeafMat);
+      base.position.y = 0.17;
+      const top = new THREE.Mesh(topGeo, this._forageTopMat);
+      top.position.y = 0.34;
+      top.scale.set(1.15, 0.8, 1.15);
+      g2.add(base, top);
+      g2.position.set(f.x, heightAt(f.x, f.z), f.z);
+      g2.rotation.y = idx * 1.1;
+      W.scene.add(g2);
+      return { ...f, m: g2, glint: Math.random() * 3 };
+    });
   }
 
-  toJSON() { return { seen: this.seen, opened: this.opened, postcards: this.postcards.toJSON() }; }
-  load(s) { if (!s) return; this.seen = s.seen || {}; this.opened = s.opened || {}; this.postcards.load(s.postcards); }
+  toJSON() {
+    const out = { seen: this.seen, opened: this.opened, postcards: this.postcards.toJSON() };
+    const fg = this.forage?.toJSON();
+    if (fg && Object.keys(fg).length) out.forage = fg;
+    return out;
+  }
+  load(s) {
+    if (!s) return;
+    this.seen = s.seen || {};
+    this.opened = s.opened || {};
+    this.postcards.load(s.postcards);
+    this.forage?.load(s.forage);
+  }
 
   available(c) { return this.opened[c.id] !== this.game.world.day; }
 
   update(dt, pp) {
     this.t += dt;
     let best = null;
+    const day = this.game.world.day, seasonId = seasonOf(day).id;
     for (const c of this.chests) {
       const ok = this.available(c);
       c.m.visible = ok;
@@ -70,12 +103,29 @@ export class ExploreView {
       if (d < 14 && c.glint <= 0) { c.glint = 1.6 + Math.random(); this.game.fx.burst(c.x, c.m.position.y + 0.7, c.z, 0xffe27a, 5); }
       if (d < 1.7 && (!best || d < best.d)) best = { d, label: '🎁 숨은 보물 상자 열기', key: 'chest', onInteract: () => this.openChest(c) };
     }
-    let season;
+    if (this.forages?.length) {
+      if (this._forageSeason !== seasonId) {
+        this._forageSeason = seasonId;
+        const spec = SEASON_FORAGE[seasonId] || SEASON_FORAGE.spring;
+        this._forageLeafMat.color.setHex(spec.color);
+        this._forageTopMat.color.setHex(spec.accent);
+      }
+      const spec = SEASON_FORAGE[seasonId] || SEASON_FORAGE.spring;
+      for (const f of this.forages) {
+        const ok = this.forage.available(f.id, day);
+        f.m.visible = ok;
+        if (!ok) continue;
+        f.m.position.y = heightAt(f.x, f.z) + Math.max(0, Math.sin(this.t * 2.4 + f.glint)) * 0.03;
+        const d = Math.hypot(f.x - pp.x, f.z - pp.z);
+        f.glint -= dt;
+        if (d < 12 && f.glint <= 0) { f.glint = 2.2 + Math.random(); this.game.fx.burst(f.x, f.m.position.y + 0.45, f.z, spec.accent, 4); }
+        if (d < 1.8 && (!best || d < best.d)) best = { d, label: `${spec.emoji} ${spec.label} 채집`, key: 'forage', onInteract: () => this.pickForage(f) };
+      }
+    }
     for (const L of this.lookouts) {
       const d = Math.hypot(L.x - pp.x, L.z - pp.z);
       if (d < 2.6 && (!best || d < best.d)) {
-        season ||= seasonOf(this.game.world.day).id;
-        best = { d, label: `🔭 ${L.H.name}에서 경치 감상${this.seen[L.H.id] ? (this.postcards.date(L.H.id, season) ? '' : ' · 새 엽서') : ' · 첫 방문 보상'}`, key: 'lookout', onInteract: () => this.view(L) };
+        best = { d, label: `🔭 ${L.H.name}에서 경치 감상${this.seen[L.H.id] ? (this.postcards.date(L.H.id, seasonId) ? '' : ' · 새 엽서') : ' · 첫 방문 보상'}`, key: 'lookout', onInteract: () => this.view(L) };
       }
     }
     return best;
@@ -139,5 +189,32 @@ export class ExploreView {
     g.fx.pop(c.x, c.z, icon, coins ? { to: 'coin', amount: coins, y: c.m.position.y + 1 } : { to: 'bag', y: c.m.position.y + 1 });
     g.ui.toast(`🎁 보물 상자에서 ${text}${josa(text, '을/를')} 찾았어요! (내일 다시 채워져요)`);
     g.onEvent('chest');
+  }
+
+  /** 확장 외곽 계절 채집 (하루에 한 번씩 다시 자람) */
+  pickForage(f) {
+    const g = this.game, day = g.world.day, seasonId = seasonOf(day).id;
+    const r = this.forage?.pick(f.id, day, seasonId);
+    if (!r) return;
+    const eco = g.economy;
+    eco.earn(r.coins);
+    let bonus = '';
+    if (r.seed && CROPS[r.seed]) {
+      eco.addSeeds(r.seed, r.n);
+      bonus = ` + ${CROPS[r.seed].emoji} ${CROPS[r.seed].name} 씨앗 ${r.n}개`;
+    } else if (r.item && ITEMS[r.item]) {
+      eco.addItem(r.item, r.n);
+      g.discover?.(r.item);
+      bonus = ` + ${ITEMS[r.item].emoji} ${ITEMS[r.item].name} ${r.n}개`;
+    }
+    g.player?.unico?.playAction?.('pull', 0.75);
+    g.audio?.play('pickup');
+    g.juice?.haptic?.(10);
+    g.juice?.pop?.(g.player?.group, 0.14);
+    g.fx?.burst(f.x, f.m.position.y + 0.4, f.z, r.color, 12);
+    g.fx?.pop(f.x, f.z, r.emoji, { to: 'bag', y: f.m.position.y + 0.7 });
+    g.ui?.flyToCoin?.(r.coins, new THREE.Vector3(f.x, f.m.position.y + 0.6, f.z));
+    g.addXp?.(FORAGE_XP);
+    g.ui?.toast(`${r.emoji} ${r.label}${josa(r.label, '을/를')} 채집했어요! +${r.coins}🪙${bonus}`);
   }
 }

@@ -152,6 +152,22 @@ export class SeasonView {
     }
     // 잔디 둑·테두리 (userData.seasonLawn 표시한 재질): 풀처럼 계절 색으로, 겨울엔 눈 색 쪽으로
     this.tintLawns(L);
+    // 원경 산맥 계절 색·겨울 설산
+    if (w.ridges?.length && L.ridge) {
+      const tint = new THREE.Color(...L.ridge.tint), white = new THREE.Color(1, 1, 1);
+      for (const m of w.ridges) {
+        const base = (m.userData.baseColor ||= m.uniforms.color.value.clone());
+        const layer = m.userData.layer ?? 0;
+        const mixK = layer === 0 ? 1 : layer === 1 ? 0.65 : 0.4; // 먼 능선일수록 대기 원근감 유지
+        m.uniforms.color.value.copy(base).multiply(white.clone().lerp(tint, mixK));
+        if (m.uniforms.snowCap) m.uniforms.snowCap.value = L.ridge.snow || 0;
+      }
+    }
+    // 연못·호수 수면 계절 색
+    if (sc?.waterShared && L.water) {
+      sc.waterShared.shallow?.value.setHex(L.water.shallow);
+      sc.waterShared.deep?.value.setHex(L.water.deep);
+    }
     w.seasonSnow = L.snow;
     if (!announce) { w.snowCover = Math.max(w.snowCover || 0, L.snow); SURF.snow.value = Math.max(SURF.snow.value, L.snow * 0.85); } // 겨울에 접속하면 처음부터 눈이 쌓인 채로
     // 꽃잎·낙엽: 모양과 색
