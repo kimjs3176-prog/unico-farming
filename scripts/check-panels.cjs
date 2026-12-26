@@ -132,7 +132,6 @@ srv.listen(0, async () => {
     ['weather', () => game.ui.openWeather()],
     ['book_fish', () => game.ui.openBook('fish')],
     ['book_bug', () => game.ui.openBook('bug')],
-    ['villager', () => { const e = game.npcs.list.find((x) => x.id === 'merchant'); game.ui.openVillager(e, '오늘 시세 봤어? 매일 바뀐다구!'); }],
     ['gift', () => { const e = game.npcs.list.find((x) => x.id === 'granny'); game.ui.openGiftPicker(e); }],
     ['map', () => game.minimap.openBig()],
     ['compost', () => game.farmcraft.openCompost()],

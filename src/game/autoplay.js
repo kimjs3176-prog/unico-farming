@@ -1,8 +1,10 @@
 import { LAYOUT } from './world.js';
 import { CROPS, PRODUCTS } from './sim/crops.js';
 import { chooseTask, shopList, bestSeed, categoryOf, TASK_LABEL } from './sim/autoplay.js';
+import { wantedGoods, spareOf } from '../ui/needs.js';
 import { NavGrid } from './sim/path.js';
 import { autoAllowed, hudParams } from './sim/hud_reveal.js';
+import { touchUI } from './input.js';
 
 /**
  * 오토플레이 모드: 유니코가 알아서 밭·목장 일을 하고 장터에서 사고팜
@@ -38,7 +40,7 @@ export class AutoPlay {
     // 첫 수확·첫 판매 보상을 받기 전에는 잠김 (P 키로도 건너뛸 수 없게, 행사용 ?kiosk=1 은 바로)
     if (v && !this.on && !autoAllowed(g.flags, hudParams(globalThis.location?.search || ''))) {
       // 새 버튼 안내가 이어지는 중이면 잠김 안내는 겹쳐 띄우지 않음 (딸깍만)
-      if (!g.ui?.coachBusy?.()) g.ui?.toast?.('🤖 자동은 첫 수확과 첫 판매 보상을 받으면 열려요');
+      if (!g.ui?.coachBusy?.()) g.ui?.toast?.('🤖 자동은 「첫 수확」과 「장터 거래」(10개 판매) 퀘스트 보상을 받으면 열려요');
       g.audio?.play?.('click', 0.35);
       return;
     }
@@ -46,7 +48,7 @@ export class AutoPlay {
     this._stopMove();
     this.task = null; this.hold = 0; this.cool = 0; this.skip.clear();
     if (v) { this.done = 0; this.earned = 0; this.nav = null; this.recent = []; }
-    g.ui.toast(v ? '🤖 오토플레이 시작! 유니코가 알아서 농사·목장 일을 하고 장터에서 사고팔아요 (P 또는 🤖 버튼으로 끄기 · 직접 움직이면 잠깐 멈춤)'
+    g.ui.toast(v ? '🤖 오토플레이 시작! 유니코가 알아서 농사·목장 일을 하고 장터에서 사고팔아요 (' + (touchUI() ? '🤖 버튼으로' : 'P 또는 🤖 버튼으로') + ' 끄기 · 직접 움직이면 잠깐 멈춤)'
       : `🤖 오토플레이 끔${this.done ? ` · 한 일 ${this.done}가지${this.earned ? ` · 판매 +${this.earned}🪙` : ''}` : ''}`);
     g.audio.play('click');
     g.ui.setAuto?.(v ? '준비 중…' : null, v);
@@ -70,7 +72,8 @@ export class AutoPlay {
     const sleeping = !!g.ranch.sleeping;
     const animals = g.ranch.ents.filter((e) => e.a).map((e) => ({ id: e.a.id, x: e.m.position.x, z: e.m.position.z, type: rs.actionFor(e.a, day).type, sleeping }));
     let sellCount = 0, sellValue = 0;
-    for (const bag of [eco.inventory.crops, eco.inventory.products]) for (const [k, n] of Object.entries(bag)) if (n > 0) { sellCount += n; sellValue += eco.sellPrice(k) * n; }
+    const want = wantedGoods(g); // 오늘 주문·부탁 몫은 팔 것으로 세지 않음
+    for (const bag of [eco.inventory.crops, eco.inventory.products]) for (const [k, n] of Object.entries(bag)) { const m = spareOf(want, k, n); if (m > 0) { sellCount += m; sellValue += eco.sellPrice(k) * m; } }
     const plotsFree = fs.plots.filter((p) => p.state === 'empty' || p.state === 'tilled').length;
     const hungry = rs.animals.filter((a) => !rs.isBaby(a) && !a.product && a.fedTimer <= 0).length;
     const rice = this._riceInfo();
@@ -149,6 +152,7 @@ export class AutoPlay {
     g.audio.play('coin');
     e.u.playAction('cheer', 1.2);
     g.npcs.applyRewards(e, rr);
+    g.onEvent('vreq'); // 직접 할 때처럼 부탁 경험치 (자동 진행 몫만큼)
     g.ui.toast(`🤖📝 ${e.name ?? e.n.name}의 부탁을 들어줬어요! +${rr.reward}🪙 · 우정 +${rr.gained}`);
   }
 
@@ -325,9 +329,9 @@ export class AutoPlay {
   _shop() {
     const g = this.g, eco = g.economy;
     let sold = 0;
-    const shipped = [];
+    const shipped = [], want = wantedGoods(g); // 오늘 주문·부탁 몫은 남김
     for (const bag of [eco.inventory.crops, eco.inventory.products]) {
-      for (const k of Object.keys(bag)) { const n = bag[k]; const got = eco.sell(k, n); sold += got; if (got > 0) shipped.push([k, n]); }
+      for (const k of Object.keys(bag)) { const n = spareOf(want, k, bag[k]); if (!n) continue; const got = eco.sell(k, n); sold += got; if (got > 0) shipped.push([k, n]); }
     }
     // 출하 도감: 자동 판매도 기록 (작물만 해당, 목장 기본 생산물은 출하 목록 밖이라 무시됨)
     let newShip = false;
@@ -347,7 +351,7 @@ export class AutoPlay {
     if (list.feed && eco.buyFeed(list.feed)) bought.push(`🌾 사료 ${list.feed}개`);
     if (list.seeds && eco.buySeed(list.seeds.crop, list.seeds.n)) { const C = CROPS[list.seeds.crop]; bought.push(`${C.emoji} ${C.name} 씨앗 ${list.seeds.n}개`); }
     if (list.rice && eco.buyItem('rice_seed', list.rice)) bought.push(`🌾 볍씨 ${list.rice}개`);
-    if (sold) { g.onEvent('sell', sold); g.onEvent('money', eco.money); }
+    if (sold) { g.onEvent('sell', shipped.reduce((a, [, n]) => a + n, 0)); g.onEvent('money', eco.money); }
     g.audio.play(sold || bought.length ? 'coin' : 'click');
     g.player.unico.playAction('cheer', 1);
     const parts = [];

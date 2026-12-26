@@ -132,12 +132,19 @@ export const HudUI = {
   setWeather(w, svc) {
     this.weatherInfo = { w, svc };
     const c = this.calendar;
-    const wi = weatherIco(w);
-    if (wi !== this._wxIco) { this._wxIco = wi; c.querySelector('.cal-wx').innerHTML = ico(wi); }
+    this._drawWxIco();
     c.querySelector('.cal-temp').textContent = w.temperature != null ? `${Math.round(w.temperature)}°` : '';
     c.setAttribute('aria-label', `날씨 ${w.label}${w.temperature != null ? ` ${Math.round(w.temperature)}도` : ''}`);
     if (this.panel?.dataset.kind === 'weather') this.openWeather();
   },
+
+  /** 달력의 날씨 그림: 옆에 적힌 게임 시계에 맞춰 밤이면 달 (바뀔 때만 그림) */
+  _drawWxIco() {
+    const wi = weatherIco(this.weatherInfo?.w, this.gameNight());
+    if (wi !== this._wxIco) { this._wxIco = wi; this.calendar.querySelector('.cal-wx').innerHTML = ico(wi); }
+  },
+
+  gameNight() { return (this.game?.world?.nightK || 0) > 0.5; },
 
   openWeather() {
     const info = this.weatherInfo;
@@ -147,11 +154,11 @@ export const HudUI = {
     const { w, svc } = info;
     const src = { live: '실시간 (Open-Meteo)', manual: '수동 설정', offline: '연결 실패 · 맑음으로 표시', default: '기본값' }[svc.source] || svc.source;
     const rows = [
-      `${ico(weatherIco(w))} <b>${w.label}</b>${w.temperature != null ? ` · ${Math.round(w.temperature)}°C` : ''}`,
+      `${ico(weatherIco(w, this.gameNight()))} <b>${w.label}</b>${w.temperature != null ? ` · ${Math.round(w.temperature)}°C` : ''}`,
       `${ico('pin-view')} ${esc(svc.loc?.name || '-')}${svc.usingDefault ? ' (기본 위치)' : ''}  <small>${svc.usingDefault ? "아래 '내 위치 날씨'를 누르면 지금 있는 동네 날씨로 바뀌어요 (위치는 약 1km 단위로만 써요)" : '(위치 권한을 거부하면 기본 위치를 사용해요)'}</small>`,
       `${ico('wind')} 바람 ${Math.round(w.windKmh || 0)} km/h · ${ico('cloud')} 구름 ${Math.round(w.cloud * 100)}%`,
       `${ico('auto')} 출처: ${src} · 15분마다 갱신`,
-      `${ico('sprout')} 게임 효과: ${w.autoWater ? '비가 와서 밭에 자동으로 물이 뿌려져요' : w.kind === 'snow' ? '눈 때문에 작물 성장이 40% 느려져요 (스마트팜은 영향 없음)' : w.kind === 'fog' ? '안개로 시야가 짧아져요' : '맑은 날엔 직접 물을 줘야 해요'}`,
+      `${ico('sprout')} 게임 효과: ${w.autoWater ? '비가 와서 밭에 자동으로 물이 뿌려져요' : w.kind === 'snow' ? '눈 때문에 작물 성장이 40% 느려져요' : w.kind === 'fog' ? '안개로 시야가 짧아져요' : '맑은 날엔 직접 물을 줘야 해요'}`,
     ];
     p.append(h('div', 'rows wx-rows', rows.map((t) => `<div class="row">${t}</div>`).join('')));
     p.append(h('h3', '', '날씨 바꿔 보기 (체험용)'));
@@ -346,9 +353,9 @@ export const HudUI = {
   },
 
   /** 밭·목장·논 숙련도 레벨업: 작은 청록 리본에 새 가공품을 함께 (카드 없음) */
-  skillLevelUp(title, recipes = []) {
+  skillLevelUp(title, recipes = [], note = '솜씨가 늘었어요') {
     const g = this.game;
-    showRibbon(this.root, { title, sub: recipes.length ? `새 가공: ${recipes.join(' · ')}` : '솜씨가 늘었어요', skill: true });
+    showRibbon(this.root, { title, sub: recipes.length ? `새 가공: ${recipes.join(' · ')}` : note, skill: true });
     g.audio?.play('win');
   },
 
@@ -412,6 +419,7 @@ export const HudUI = {
     // 시계: 시각만 (며칠째인지는 달력 풍선 도움말)
     const ct = g.world.clockText(), sp = ct.lastIndexOf(' ');
     put('time', el.time, 'text', ct.slice(sp + 1));
+    this._drawWxIco();
     put('day', this.calendar, 'title', `${sp > 0 ? ct.slice(0, sp) + ' · ' : ''}날씨 자세히 보기 · 계절은 7일마다 바뀌어요`);
     const q = g.quests;
     if (!q.maxed) put('lv', el.lv, 'text', String(q.level));

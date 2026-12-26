@@ -196,6 +196,8 @@ export function setLabelOccluders(list) {
 }
 /** 가림막에 가려 흐려질 때 불투명도 배율, 다시 재는 간격(초) */
 export const LABEL_OCC = { mul: 0.35, every: 0.2 };
+/** 카메라 코앞(d m 안)의 남의 이름표: 화면 절반을 덮으므로 거의 안 보이게 */
+export const LABEL_NEAR = { mul: 0.12, d: 3 };
 
 /** 선분 (ox,oy,oz)→(tx,ty,tz) 가 끝 3% 앞에서 상자를 지나나 (시작점이 상자 안이면 아님: 집 안에서 보는 화면) */
 export function segHitsBox(ox, oy, oz, tx, ty, tz, b) {
@@ -219,8 +221,9 @@ function updateOcclusion(shown, camera) {
   const p = camera.matrixWorld.elements, ox = p[12], oy = p[13], oz = p[14];
   for (const s of shown) {
     const u = s.userData;
-    if (s === HERO || !OCCLUDERS.length) { u.occ = false; continue; }
+    if (s === HERO) { u.occ = u.near = false; continue; }
     const e = s.matrixWorld.elements;
+    u.near = Math.hypot(e[12] - ox, e[13] - oy, e[14] - oz) < LABEL_NEAR.d;
     let hit = false;
     for (const b of OCCLUDERS) if (segHitsBox(ox, oy, oz, e[12], e[13], e[14], b)) { hit = true; break; }
     u.occ = hit;
@@ -256,7 +259,7 @@ export function declutterLabels(shown, camera, W, H, dt) {
   for (const r of rects) { r.s.userData.faded = r.fade && r.s !== HERO; r.s = null; r.group = null; }
   rects.length = 0;
   for (const s of shown) {
-    const u = s.userData, want = Math.min(u.faded ? LABEL_FADE.mul : 1, u.occ ? LABEL_OCC.mul : 1, MENU_DIM ? LABEL_MENU.mul : 1), m = u.fadeMul ?? 1;
+    const u = s.userData, want = Math.min(u.faded ? LABEL_FADE.mul : 1, u.occ ? LABEL_OCC.mul : 1, u.near ? LABEL_NEAR.mul : 1, MENU_DIM ? LABEL_MENU.mul : 1), m = u.fadeMul ?? 1;
     u.fadeMul = Math.abs(want - m) < 0.005 ? want : m + (want - m) * k;
   }
 }

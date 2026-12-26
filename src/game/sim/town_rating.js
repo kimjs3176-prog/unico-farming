@@ -13,7 +13,7 @@ export const PARTS = [
   { key: 'home', w: 0.1, max: 2, min: 30, label: (n) => `유니코 집 ${n}단계 넓히기`, short: (n) => `집 ${n}단계 더`, icon: '🏡' },
   { key: 'decor', w: 0.1, max: 20, min: 2, label: (n) => `꾸미기 소품 ${n}개 더 놓기`, short: (n) => `꾸미기 ${n}개 더`, icon: '🪑' },
   { key: 'hearts', w: 0.15, max: 5, min: 6, label: (n) => `주민과 우정 하트 ${n}개 더`, short: (n) => `하트 ${n}개 더`, icon: '💛' },
-  { key: 'book', w: 0.25, max: 1, min: 4, label: (n) => `도감 ${n}종 더 채우기`, short: (n) => `도감 ${n}종 더`, icon: '📖' },
+  { key: 'book', w: 0.25, max: 1, min: 4, label: (n) => `물고기·곤충·과일 도감 ${n}종 더 채우기`, short: (n) => `도감 ${n}종 더`, icon: '📖' },
   { key: 'stamps', w: 0.1, max: 6, min: 6, label: (n) => `체험관 스탬프 ${n}개 더`, short: (n) => `스탬프 ${n}개 더`, icon: '🏢' },
   { key: 'skill', w: 0.1, max: 1, min: 12, label: (n) => `밭·논 솜씨 ${n}레벨 더 올리기`, short: (n) => `솜씨 ${n}레벨 더`, icon: '🌾' },
 ];

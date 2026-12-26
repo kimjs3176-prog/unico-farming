@@ -2,7 +2,7 @@
 // (브라우저 없이 같은 선택자끼리만 단순 계산 — 규칙 목록·화면 크기는 tests/lib/css_env.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, value, mediaMatches, PHONE, LAND, DESK, DESK2, WIDE } from './lib/css_env.js';
+import { read, RULES, value, mediaMatches, PHONE, LAND, DESK, DESK2, WIDE } from './lib/css_env.js';
 
 test('데스크톱 값은 그대로 (모바일 규칙이 새지 않음)', () => {
   assert.equal(value(WIDE, '.chat', 'bottom'), '12px'); // 넓은 창은 채팅이 바닥 그대로 (좁은 창은 아래 시험)
@@ -12,7 +12,7 @@ test('데스크톱 값은 그대로 (모바일 규칙이 새지 않음)', () => 
     assert.equal(value(env, '.dlg', 'bottom'), '96px');
     assert.equal(value(env, '.prompt', 'white-space'), 'nowrap');
     assert.equal(value(env, '.prompt', 'bottom'), '120px');
-    assert.equal(value(env, '.actionbar button', 'font-size'), '11px');
+    assert.equal(value(env, '.actionbar button', 'font-size'), '12px');
     assert.equal(value(env, '.hud-top .calendar', 'width'), '150px'); // 달력은 미니맵 폭
     assert.equal(value(env, '.decor-bar', 'bottom'), '174px');
     assert.equal(value(env, '.soc-reqs', 'bottom'), '178px');
@@ -134,4 +134,58 @@ test('PC: 창이 떠 있어도 위 HUD·행동 막대·미니맵·채팅은 배�
     assert.equal(zOf(PHONE, c), undefined, `폰 ${c}`);
     assert.equal(zOf(LAND, c), undefined, `가로 폰 ${c}`);
   }
+});
+
+test('세로 폰: 스마트팜·논 패널이 떠도 알림은 평소 자리 그대로 (왼쪽 절반이 화면 밖으로 잘리지 않음)', () => {
+  const css = read('src/ui/css/toast.css'), base = /\n {2}\.toasts \{ right: auto; left: ([^;]+);/.exec(css)[1];
+  const over = /\n {2}#ui:has\(> \.smart-panel, > \.rice-panel\) > \.toasts \{([^}]*)\}/.exec(css)[1];
+  assert.equal(/(?:^|;)\s*left: ([^;]+)/.exec(over)?.[1], base);
+});
+
+test('세로 폰: 스마트팜 제어판은 화면 아래에 붙고, 겹치는 단추(점프·행동·시점)는 숨김', () => {
+  const PANEL = '.smart-panel:not(.rice-panel)';
+  assert.equal(value(PHONE, PANEL, 'top'), 'auto');
+  assert.match(value(PHONE, PANEL, 'bottom'), /^calc\(12px/);
+  const rule = /#ui:has\(> \.smart-panel:not\(\.rice-panel\)\) > :is\(([^)]*)\) \{ display: none/.exec(read('src/ui/css/minigame.css'))[1];
+  for (const c of ['.touch-btn', '.jump-btn', '.cam-pad', '.prompt']) assert.ok(rule.includes(c), c);
+});
+
+test('세로 폰: 논에 들어가 안내판이 떠도 행동 단추는 그대로 (논 안내판은 스마트팜 제어판 규칙에서 빠짐)', () => {
+  assert.match(read('src/ui/panels/activity.js'), /'smart-panel rice-panel'/);
+  for (const [r] of read('src/ui/css/minigame.css').matchAll(/#ui:has\([^{]*smart-panel[^{]*\{ display: none/g)) assert.match(r, /:not\(\.rice-panel\)/);
+});
+
+test('소품 놓기: 넓은 화면은 동작 막대가 비켜 주고, 세로 폰은 막대가 오른쪽 확대·축소 단추를 덮지 않음', () => {
+  assert.equal(value(DESK, '#ui:has(> .decor-bar) > .actionbar', 'display'), 'none');
+  assert.equal(value(DESK, '#ui:has(> .decor-bar) > .decor-bar', 'bottom'), '76px');
+  assert.match(value(PHONE, '.decor-bar', 'left'), /^calc\(8px/);
+  assert.match(value(PHONE, '.decor-bar', 'max-width'), /- 84px/);
+});
+
+test('세로 폰: 논 안내판은 이름이 윗줄 전체, 게이지가 아랫줄 (글이 잘리지 않게)', () => {
+  assert.equal(value(PHONE, '.rice-panel h3', 'grid-column'), '1 / -1');
+  assert.equal(value(PHONE, '.rice-panel', 'grid-template-columns'), 'minmax(0, 1fr) minmax(0, 1fr)');
+  assert.match(value(LAND, '.rice-panel', 'grid-template-columns'), /^auto/);
+});
+
+test('글자 "크게" + 가로 폰: 장터는 창 전체가 스크롤되고 닫기 단추는 위에 남음 (팔기 목록이 한 줄도 안 보이던 것)', () => {
+  assert.equal(value(LAND, '.ui-big .panel.market', 'overflow-y'), 'auto');
+  assert.equal(value(LAND, '.ui-big .panel.market .mk-body', 'overflow'), 'visible');
+  assert.equal(value(LAND, '.ui-big .panel.market h2', 'position'), 'sticky');
+  assert.equal(value(LAND, '.panel > .bag-detail:not(.show)', 'position'), 'static', '가방 안내 글은 칸을 가리지 않음');
+});
+
+test('글자 "크게" + 세로 폰: 장터 탭은 두 줄로 접혀 글이 잘리지 않음', () => {
+  assert.equal(value(PHONE, '.ui-big .mk-tabs button', 'white-space'), 'normal');
+  assert.equal(value(PHONE, '.ui-big .tw-stars', 'white-space'), 'nowrap');
+});
+
+test('글자 "크게" + 폰: 안내 풍선은 단추 칸만 비우고 넓게, 대화 선택지 줄은 눌려 잘리지 않음', () => {
+  assert.equal(value(PHONE, '.ui-big #ui > .prompt', 'max-width'), 'calc(100vw / var(--ui-zoom, 1) - 78px)');
+  for (const env of [PHONE, LAND]) assert.equal(value(env, env === LAND ? '.dlg-choices' : '.dlg.ch-stack > .dlg-choices', 'grid-auto-rows'), 'max-content');
+});
+
+test('가로 폰: 운전 중 알림은 왼쪽 위로 비켜 전진·내리기 단추를 가리지 않음', () => {
+  assert.equal(value(LAND, '#ui.driving > .toasts', 'right'), 'auto');
+  assert.match(value(LAND, '#ui.driving > .toasts', 'left'), /^calc\(8px/);
 });

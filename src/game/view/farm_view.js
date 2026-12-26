@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SURF, soilGlow } from '../surface.js';
 import { reducedMotion } from '../juice.js';
 import { FarmSim } from '../sim/farm.js';
 import { LAYOUT } from '../world.js';
@@ -80,7 +81,8 @@ function soilTexture() {
   t.anisotropy = 4;
   return t;
 }
-const EMPTY_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, map: soilTexture(), roughness: 1, transparent: true, opacity: 0.95, depthWrite: false });
+const EMPTY_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, map: soilTexture(), roughness: 1, transparent: true, opacity: 0.95, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0 });
+EMPTY_MAT.emissiveMap = EMPTY_MAT.map; // 밤에 빈 칸도 흙빛으로 (SURF.soilNight)
 
 /** 한 장의 텍스처에 물방울·잡초·수확 바구니. 기기별 이모지 글꼴에 의존하지 않는다. */
 function badgeTexture() {
@@ -175,6 +177,8 @@ function badgePoints(tiles) {
   return { points: pts, vis: geo.attributes.aVis, mat };
 }
 
+const LAND_WAIT = 0.6;      // 씨앗·물이 땅에 닿기를 기다리는 한도 (동작 신호가 안 와도 이 뒤엔 보임)
+const _hand = new THREE.Vector3();
 const TILL_POP = 0.35;      // 갈린 밭 이랑이 솟는 시간
 const PULL_FALLBACK = 0.45; // 뽑는 순간 신호가 안 오면 이때 수확물 등장
 const ITEM_ARC = 0.3;       // 흙 → 머리 위
@@ -284,9 +288,9 @@ export class FarmView {
     t.stage = this.sim.stage(i);
     t.wet = p.water > 0;
     // 물 준 흙은 어둡게
-    t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = o.material.clone(); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
+    t.plot.traverse((o) => { if (o.isMesh && !o.userData.mat) { o.userData.mat = soilGlow(o.material.clone()); o.material = o.userData.mat; o.userData.base = o.material.color.clone(); } });
     // 물 준 흙은 어둡게, 퇴비 준 흙은 검붉은 기름진 흙
-    t.plot.traverse((o) => { if (o.isMesh) { o.material.color.copy(o.userData.base).multiplyScalar(p.water > 0 ? 0.7 : 1); if (p.fert) o.material.color.multiply(FERT_TINT); } });
+    t.plot.traverse((o) => { if (o.isMesh) { o.material.color.copy(o.userData.base).multiplyScalar(p.water > 0 && !(t.wetHold > 0) ? 0.7 : 1); if (p.fert) o.material.color.multiply(FERT_TINT); } });
     const stage = t.stage;
     const key = p.crop ? `${p.crop}_${stage}` : '';
     if (key !== t.cropKey) {
@@ -328,7 +332,11 @@ export class FarmView {
         const k = 1 - t.tillPop / TILL_POP;
         t.plot.scale.y = t.tillPop > 0 ? 0.2 + 0.8 * ease(k) + Math.sin(k * Math.PI) * 0.22 : 1;
       }
+      // 흙은 물줄기가 닿을 때 젖고, 새싹은 씨앗이 땅에 놓일 때 돋음
+      if (t.wetHold > 0 && (t.wetHold -= dt) <= 0) this._landWater(i);
+      if (t.seedHold > 0 && (t.seedHold -= dt) <= 0) this._landSeed(i);
       if (!t.crop) return;
+      t.crop.visible = !(t.seedHold > 0);
       const p = this.sim.plots[i];
       let g = 1;
       if (p.state === 'growing') {
@@ -610,6 +618,7 @@ export class FarmView {
   }
 
   update(dt, playerPos) {
+    EMPTY_MAT.emissiveIntensity = SURF.soilNight.value;
     this._animateCrops(dt);
     this._animateItem(dt);
     this.sim.weedChance = this.grace ? 0 : 1 / 160;
@@ -635,6 +644,8 @@ export class FarmView {
     // 가장 가까운 플롯
     let best = -1, bd = 2.2;
     this.tiles.forEach((t, i) => { const d = Math.hypot(t.x - playerPos.x, t.z - playerPos.z); if (d < bd) { bd = d; best = i; } });
+    best = this._preferReady(best, playerPos);
+    if (best >= 0) bd = Math.hypot(this.tiles[best].x - playerPos.x, this.tiles[best].z - playerPos.z);
     this.nearD = bd;
     if (best !== this.near) {
       if (this.near >= 0) this.tiles[this.near].ring.visible = false;
@@ -647,10 +658,32 @@ export class FarmView {
       const act = this.sim.actionFor(best, hasSeed, eco.count('compost') > 0);
       if (!act) return null;
       const label = act.type === 'plant' ? this.plantLabel() : act.label;
-      return { d: bd, label, key: act.type, targetKey: `plot:${best}:${this.tiles[best].badge}`, onInteract: () => this.interact(best, act.type) };
+      return { d: bd, label, key: act.type, targetKey: `plot:${best}:${this.tiles[best].badge}`, onInteract: act.type === 'wait' ? undefined : () => this.interact(best, act.type) };
     }
     return null;
   }
+
+  /** 가장 가까운 칸에서 할 일이 없으면(씨앗 없음·기다리기) 손 닿는 곳의 다 익은 칸으로 */
+  _preferReady(best, p, reach = 2.2) {
+    if (best < 0) return best;
+    const S = this.sim, st = S.plots[best].state;
+    if (st === 'ready') return best;
+    const eco = this.game.economy, act = S.actionFor(best, Object.values(eco.inventory.seeds).some((n) => n > 0), eco.count('compost') > 0);
+    if (act && act.type !== 'need_seed' && act.type !== 'wait') return best;
+    let r = -1, rd = reach;
+    for (let i = 0; i < this.tiles.length; i++) {
+      if (S.plots[i].state !== 'ready') continue;
+      const d = Math.hypot(this.tiles[i].x - p.x, this.tiles[i].z - p.z);
+      if (d < rd) { rd = d; r = i; }
+    }
+    return r >= 0 ? r : best;
+  }
+
+  _landWater(i) { const t = this.tiles[i]; t.wetHold = 0; this.refresh(i); if (t.crop) t.pop = 0.45; }
+  _landSeed(i) { const t = this.tiles[i]; t.seedHold = 0; if (t.crop) { t.crop.visible = true; t.pop = 0.45; } }
+
+  /** 손에서 칸으로 알갱이를 떨어뜨림 (물·씨앗·퇴비) */
+  _toss(i, o) { const g = this.game, t = this.tiles[i]; g.fx.toss(g.player.unico.handPoint(_hand), t.x, 0.2, t.z, o); }
 
   /** 씨앗 심기 (고른 씨앗·오토플레이 공용). fert 면 퇴비도 같이 */
   plantCrop(i, crop, fert = false) {
@@ -659,8 +692,14 @@ export class FarmView {
     if (!this.sim.plant(i, crop)) { g.economy.addSeeds(crop, 1); return false; } // 못 심었으면 씨앗 되돌려 줌
     let extra = '';
     if (fert && !this.sim.plots[i].fert && g.economy.useItem('compost', 1)) { this.sim.fertilize(i); extra = ' + 🟫 퇴비'; g.onEvent('fert'); }
-    g.onEvent('plant'); g.audio.play('plant'); g.ui.toast(`${CROPS[crop].emoji} ${CROPS[crop].name} 씨앗을 심었어요${extra}${CROPS[crop].regrow ? ` (수확 후 ${CROPS[crop].regrow}번 더 열려요)` : ''}`);
-    this.face(i); g.player.unico.playAction('plant', 1.0); g.fx.burst(t.x, 0.25, t.z, 0x8a6a45, 6);
+    g.onEvent('plant'); g.juice?.haptic?.(8); g.ui.toast(`${CROPS[crop].emoji} ${CROPS[crop].name} 씨앗을 심었어요${extra}${CROPS[crop].regrow ? ` (수확 후 ${CROPS[crop].regrow}번 더 열려요)` : ''}`);
+    this.face(i); t.seedHold = LAND_WAIT;
+    g.player.unico.playAction('plant', 1.05, (n) => {
+      if (n === 0) { this._toss(i, { n: 3, spread: 0.12, time: 0.2, color: 0xe2c07a }); g.audio.play('plant'); return; }
+      if (n === 1) { this._landSeed(i); if (t.crop) g.juice?.pop(t.crop, 0.22, 0.3); } // 흙을 덮으면 새싹 + 팝
+      g.fx.burst(t.x, 0.25, t.z, 0x8a6a45, 5);
+      g.audio.play('dig', 0.35);
+    });
     return true;
   }
 
@@ -676,7 +715,8 @@ export class FarmView {
     });
     else if (type === 'weed') this.hoe(i, 2, () => {
       if (!this.sim.weed(i)) return;
-      g.onEvent('weed'); g.audio.play('pull');
+      g.onEvent('weed'); g.audio.play('pull'); g.juice?.feedback?.(1); g.juice?.haptic?.(8);
+      if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.18, 0.28);
       const wn = 1 + (Math.random() < 0.5 ? 1 : 0);
       g.economy.addItem('weed', wn);
       g.fx.pop(t.x, t.z, '🌿'); g.ui.toast(`🌿 김매기 완료! 흙이 부드러워져 한동안 더 잘 자라요 (잡초 ${wn}개 → 퇴비통 재료)`);
@@ -684,14 +724,28 @@ export class FarmView {
     else if (type === 'plant') this.plantSelected(i);
     else if (type === 'fert') {
       if (g.economy.useItem('compost', 1) && this.sim.fertilize(i)) {
-        this.face(i); g.player.unico.playAction('scatter', 1.1); g.audio.play('plant');
-        g.fx.burst(t.x, 0.3, t.z, 0x4a3322, 12);
+        this.face(i); g.juice?.haptic?.(8); g.player.unico.playAction('scatter', 1.1, () => {
+          this._toss(i, { n: 8, spread: 0.7, time: 0.3, color: 0x4a3322 });
+          g.audio.play('scatter');
+          if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.18, 0.3);
+        });
         g.ui.toast('🟫 퇴비를 줬어요! 30% 빨리 자라고 품질이 좋아져요 (대왕 작물 확률도 ↑)');
         g.onEvent('fert');
       }
     }
-    else if (type === 'need_seed') g.ui.toast('씨앗이 없어요. 장터에서 씨앗을 구매하세요 🛒', { sfx: 'deny' });
-    else if (type === 'water') { this.sim.water(i); g.onEvent('water'); g.audio.play('water'); this.face(i); g.player.unico.playAction('water', 1.4); g.fx.sprinkle(this.tiles[i].x, this.tiles[i].z); }
+    else if (type === 'need_seed') {
+      if (g.ui.openMarket && g.flags?.hud?.includes?.('market')) g.ui.openMarket('buy'); // 장터 단추가 열린 뒤에는 바로 사기 탭으로
+      else g.ui.toast('씨앗이 없어요. 장터 여우에게 가면 살 수 있어요 🛒', { sfx: 'deny' });
+    }
+    else if (type === 'water') {
+      t.wetHold = LAND_WAIT;
+      this.sim.water(i); g.onEvent('water'); g.juice?.haptic?.(8); this.face(i);
+      g.player.unico.playAction('water', 1.4, (n) => {
+        if (n === 0) g.audio.play('water');
+        if (n === 2) { this._landWater(i); if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.16, 0.28); } // 첫 물줄기가 땅에 닿을 무렵
+        this._toss(i, { n: 3, spread: 0.65 });
+      });
+    }
     else if (type === 'harvest') this.harvest(i);
   }
 }

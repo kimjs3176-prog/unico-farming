@@ -4,7 +4,7 @@ export const CROPS = {
   cabbage:    { name: '양배추', emoji: '🥬', seedPrice: 18, basePrice: 48,  growTime: 90,  unlockLevel: 2, yield: 2 },
   tomato:     { name: '토마토', emoji: '🍅', seedPrice: 25, basePrice: 42,  growTime: 110, unlockLevel: 2, yield: 3, regrow: 2, regrowYield: 2 }, // 수확 후 다시 열림 (추가 2번, 다시 열린 건 2개씩)
   strawberry: { name: '딸기',   emoji: '🍓', seedPrice: 40, basePrice: 65,  growTime: 150, unlockLevel: 3, yield: 3, regrow: 3, regrowYield: 2 }, // 다시 열린 건 2개씩
-  corn:       { name: '옥수수', emoji: '🌽', seedPrice: 30, basePrice: 75,  growTime: 180, unlockLevel: 4, yield: 3 },
+  corn:       { name: '옥수수', emoji: '🌽', seedPrice: 30, basePrice: 75,  growTime: 190, unlockLevel: 4, yield: 4 },
 };
 
 /** 목장 생산물 */

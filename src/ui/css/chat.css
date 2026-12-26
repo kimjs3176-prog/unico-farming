@@ -4,7 +4,7 @@
 /* 글자를 키웠는데 화면이 좁으면 채팅을 아래 행동 막대 위로 올림 */
 @media (max-width: 1500px) { body.ui-big .chat { bottom: 92px; width: min(60vw, 280px); } }
 /* 좁은 데스크톱 창·태블릿: 가운데 행동 막대(폭 약 641px)가 채팅 자리까지 넓어서 채팅을 막대 위로 (폰은 뒤의 모바일 블록이 이김) */
-@media (min-width: 601px) and (max-width: 1340px) { .chat { bottom: 112px; } body.ui-big .chat { bottom: 128px; }
+@media (min-width: 601px) and (max-width: 1340px) { .chat { bottom: 112px; width: clamp(180px, calc(50vw - 210px), 320px); /* 가운데 안내 글 밑으로 들어가지 않게 */ } body.ui-big .chat { bottom: 128px; }
   /* 올린 채팅이 가운데 안내(E)를 덮지 않게: 입력 중이 아닐 때만 맨 아래 층 (안내를 올리면 스마트팜 창·운전 버튼을 덮음).
      isolate: 채팅이 게임 화면 아래로 가지 않게 */
   #ui { isolation: isolate; } .chat:not(:focus-within) { z-index: -1; }

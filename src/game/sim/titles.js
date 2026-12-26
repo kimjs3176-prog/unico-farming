@@ -1,6 +1,8 @@
 import { TOUR_REWARD } from './koat.js';
 import { VILLAGER_HEART_REWARDS } from './villagers.js';
 import { STAR_REWARDS } from './town_rating.js';
+import { VILLAGER_NAMES } from '../species.js';
+import { josa } from './josa.js';
 
 /**
  * 칭호 모음: 이름표·프로필에 다는 짧은 칭호
@@ -26,7 +28,7 @@ export const TITLES = [
   // 주민이 ♥5 에 붙여 주는 칭호
   ...Object.entries(VILLAGER_HEART_REWARDS).flatMap(([vid, list]) => {
     const t = list.find((r) => typeof r.title === 'string')?.title;
-    return t ? [{ id: `v-${vid.toLowerCase().replace(/[^a-z0-9]/g, '')}`, name: t, icon: '💌', desc: '주민과 ♥5' }] : [];
+    return t ? [{ id: `v-${vid.toLowerCase().replace(/[^a-z0-9]/g, '')}`, name: t, icon: '💌', desc: `${VILLAGER_NAMES[vid]}${josa(VILLAGER_NAMES[vid], '와/과')} ♥5` }] : [];
   }),
 ];
 // 프로토타입 없는 객체: 'constructor'·'toString' 같은 물려받은 이름을 칭호로 치지 않게

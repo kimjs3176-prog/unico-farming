@@ -28,6 +28,7 @@ export class WeatherService {
 
   async start() {
     if (this.override && PRESETS[this.override]) return this.setPreset(this.override);
+    this.override = null; // 모르는 이름은 무시
     // 입장하자마자 권한 창을 띄우지 않음 (로딩·인트로를 가림): 이미 허용했을 때만 현재 위치
     this.loc = (await geoGranted()) ? await this.locate() : { ...DEFAULT_LOC };
     await this.refresh();
@@ -51,18 +52,21 @@ export class WeatherService {
   }
 
   async refresh() {
-    if (!this.enabled || !this.loc) return;
+    if (!this.enabled || !this.loc || this.override) return; // 직접 고른 날씨는 실시간이 덮지 않음
     const lat = this.loc.lat.toFixed(2), lon = this.loc.lon.toFixed(2);
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day,cloud_cover,wind_speed_10m&timezone=auto`;
       const d = await (await fetch(url)).json();
+      if (this.override) return; // 받는 사이에 직접 고름
       const c = d.current;
       this.state = describeWeather({ code: c.weather_code, temperature: c.temperature_2m, wind: c.wind_speed_10m, cloudCover: c.cloud_cover, isDay: c.is_day });
       this.source = 'live';
       if (this.loc.name === '현재 위치') this.loc.name = (await this.placeName(lat, lon)) || '현재 위치';
     } catch {
+      if (this.override) return;
       this.source = 'offline';
     }
+    if (this.override) return;
     this.onChange?.(this.state, this);
   }
 
@@ -75,7 +79,9 @@ export class WeatherService {
     } catch { return null; }
   }
 
+  /** 날씨를 직접 고름: '실시간 날씨'를 누를 때까지 그대로 */
   setPreset(name) {
+    this.override = name;
     this.state = describeWeather(PRESETS[name]);
     this.source = 'manual';
     this.loc = this.loc || { ...DEFAULT_LOC };

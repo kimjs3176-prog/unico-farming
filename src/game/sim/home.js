@@ -7,6 +7,8 @@
  */
 export const SLEEP_FROM = 18 / 24;  // 저녁 6시부터
 export const SLEEP_UNTIL = 6 / 24;  // 새벽 6시까지
+export const NIGHT_RATE = 0.5, NIGHT_MAX = 90; // 자는 동안 농장이 자라는 몫: 건너뛴 초의 절반, 많아야 90초
+export const nightSeconds = (skipped) => Math.max(0, Math.min(NIGHT_MAX, (Number(skipped) || 0) * NIGHT_RATE));
 export const WAKE_AT = 6.5 / 24;    // 아침 6시 30분에 일어남
 export const RESTED_SPEED = 1.15;
 
@@ -180,3 +182,7 @@ export class HomeSim {
     this.outfit = { hat: OUTFIT.hat.includes(o.hat) ? o.hat : null, scarf: OUTFIT.scarf.includes(o.scarf) ? o.scarf : null, goggles: !!o.goggles, sprout: o.sprout === undefined ? undefined : !!o.sprout, ...(o.set ? { set: true } : {}) };
   }
 }
+
+/** 집 단계마다 막는 반지름 · 커진 집을 뒤로 물린 거리 (앞문 위치는 그대로) */
+export const HOUSE_R = [2.8, 3.2, 3.5];
+export const HOUSE_BACK = 0.55;

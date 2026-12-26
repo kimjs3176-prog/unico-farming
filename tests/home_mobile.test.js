@@ -103,9 +103,30 @@ test('옷장 (세로 폰): 창을 닫으면 다음 프레임에 카메라가 원
   g.ui.openPanel = () => p; g.ui.panel = p;
   await h.openWardrobe(); // 옷장 창 코드는 처음 열 때 받음 (약속)
   assert.equal(cam.lookOffsetY, -1.25);
+  const label = g.player.unico.label = { visible: true };
+  h._updateInside(0.016, g.player.position);
+  assert.equal(label.visible, false, '옷을 가리지 않게 내 이름표를 숨김');
   g.ui.panel = null; // 창 닫음
   h._updateInside(0.016, g.player.position);
+  assert.equal(label.visible, true);
   assert.equal(cam.lookOffsetY, 0);
   assert.equal(cam.distance, 9.5);
   assert.equal(h._wdCam, null);
+});
+
+test('집 안 밤: 푸른 달빛 대신 따뜻한 공기빛, 낮에는 바깥빛 그대로', async () => {
+  const g = homeGame(), h = new HomeView(g), MOON = 0x6a7cc0;
+  await h.ensureRoom();
+  h.inside = true;
+  const light = (daylight) => {
+    const hemi = { color: new THREE.Color(MOON), groundColor: new THREE.Color(0x203040), intensity: 0.4 };
+    Object.assign(g.world, { daylight, hemi, ambient: { color: new THREE.Color(MOON) } });
+    h._updateInside(0.016, g.player.position);
+    return hemi;
+  };
+  const night = light(0), day = light(1);
+  assert.ok(night.color.r > night.color.b, '붉은 기가 파란 기보다 셈');
+  assert.ok(night.intensity > 0.4);
+  assert.equal(day.color.getHex(), MOON);
+  assert.equal(day.intensity, 0.4);
 });

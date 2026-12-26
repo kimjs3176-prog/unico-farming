@@ -1,8 +1,8 @@
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LAYOUT } from '../world.js';
-import { HomeSim, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
+import { LAYOUT, DAY_LENGTH } from '../world.js';
+import { HOUSE_R, HOUSE_BACK, HomeSim, nightSeconds, HOME_LEVELS, OUTFIT, WALLPAPERS, FLOORS, FURNITURE } from '../sim/home.js';
 import { COSTUMES, COSTUME, COSTUME_VARIANTS } from '../sim/costume.js';
 import { IO } from './home_io.js';
 // 실내 방 코드는 처음 들어갈 때(또는 쉬는 동안 미리) 받음 — 첫 화면 내려받기에서 뺌
@@ -16,6 +16,7 @@ import { TITLES } from '../sim/titles.js';
 import { saveGame } from '../save.js';
 import { reward, BUY_SOUND } from '../reward.js';
 import { lazyMethods } from '../lazy.js';
+import { touchUI } from '../input.js';
 
 /**
  * 유니코 집 (밭 남쪽): 문 앞에서 E → 집 창
@@ -26,6 +27,10 @@ import { lazyMethods } from '../lazy.js';
  *    침대(잠자기)·옷장(옷 갈아입기)·책장(도감)·달력(퀘스트)·책상(집 넓히기)·문(나가기)
  * 모양은 모두 코드로 만든 저폴리 (게임 팔레트)
  */
+const ROOM_DARK = 0x4a372b; // 방 밖: 새까맣지 않은 따뜻한 갈색
+/** 밤 방 안 공기빛(위·바닥)과 더하는 세기: 전등을 켠 방은 구석까지 따뜻하게 */
+const ROOM_AIR = new THREE.Color(0xffcf9e), ROOM_AIR_LOW = new THREE.Color(0x9a6a45), ROOM_AIR_ADD = 0.55;
+const ROOM_PULL = 0.82; // 카메라가 방 가운데 쪽을 보는 정도
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const MAT = {
   wall: M(0xfff4e2), wallB: M(0xf3e2c6), roof: M(0x2fa89c), roofD: M(0x24877e), wood: M(0xa8784a), woodD: M(0x7a5232),
@@ -55,15 +60,20 @@ function sphereBottom(o) {
   return _sph.center.y - _sph.radius;
 }
 
+const GLASS_DAY = 0x9fd3ea; // 낮 유리창 색
+/** 바깥 창유리: 벽처럼 시야 구멍이 뚫림 (유리만 남아 집 앞 유니코를 가리지 않게) */
+export const houseGlass = () => enhanceMaterial(new THREE.MeshStandardMaterial({ name: 'home_glass', color: GLASS_DAY, roughness: 0.2, emissive: 0xffc46b, emissiveIntensity: 0 }), 'base');
 /** 박공 지붕 (앞뒤로 기운 판 두 장 + 마룻대) */
-function roof(w, d, y, rise, mat = MAT.roof) {
+export function roof(w, d, y, rise, mat = MAT.roof) {
   const g = new THREE.Group(), half = d / 2 + 0.25, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half);
   for (const s of [-1, 1]) { const p = box(w + 0.5, 0.16, slope, mat, 0, y + rise / 2, s * half / 2); p.rotation.x = s * ang; g.add(p); }
   g.add(box(w + 0.6, 0.18, 0.22, MAT.roofD, 0, y + rise + 0.02, 0));
-  // 박공벽 (앞뒤 세모)
-  const tri = new THREE.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, rise); tri.closePath();
+  // 처마 밑 틈을 메우는 띠 + 박공벽 (용마루가 좌우로 뻗으므로 세모는 양옆에. 앞뒤에 두면 지붕을 뚫고 나옴)
+  const eave = rise * 0.25 / half;
+  g.add(box(w, eave, d, MAT.wallB, 0, y + eave / 2, 0));
+  const tri = new THREE.Shape(); tri.moveTo(-d / 2, eave); tri.lineTo(d / 2, eave); tri.lineTo(0, rise); tri.closePath();
   const geo = new THREE.ShapeGeometry(tri);
-  for (const s of [-1, 1]) { const t = new THREE.Mesh(geo, MAT.wallB); t.position.set(0, y, s * (d / 2 + 0.005)); if (s < 0) t.rotation.y = Math.PI; g.add(t); }
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(geo, MAT.wallB); t.position.set(s * w / 2, y, 0); t.rotation.y = s * Math.PI / 2; g.add(t); }
   return g;
 }
 
@@ -107,7 +117,7 @@ export function mergeByMaterial(g) {
 
 /** 집 전체 크기 배율: 벽 높이 1.9m × 1.5 ≈ 2.9m (키 1.8m 유니코보다 넉넉히 크게, 문 높이 약 2m) */
 const HOUSE_SCALE = 1.5;
-const HOUSE_BACK = 0.55; // 커진 만큼 뒤로 물려 앞문 위치는 그대로
+
 
 /** 단계별 집 모양 (앞 = +z, 문은 앞 가운데) */
 function buildHouse(level, glass) {
@@ -175,7 +185,7 @@ export class HomeView {
     this.root.position.set(H.x, 0, H.z);
     this.root.rotation.y = Math.PI; // 앞(+z)이 북쪽(-z)을 보게 → 길·처음 위치 쪽
     game.world.scene.add(this.root);
-    this.glass = new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: 0.2, emissive: 0xffc46b, emissiveIntensity: 0 });
+    this.glass = houseGlass();
     this.lamp = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffc46b, emissiveIntensity: 0 });
     this.obstacle = { x: H.x, z: H.z + HOUSE_BACK, r: 2.8 };
     game.world.obstacles.push(this.obstacle);
@@ -186,7 +196,7 @@ export class HomeView {
     this.inside = false;
     this.outPos = { x: LAYOUT.home.door.x, z: LAYOUT.home.door.z - 0.8 };
     this.outVec = new THREE.Vector3(this.outPos.x, 0, this.outPos.z);
-    this.roomGlass = new THREE.MeshStandardMaterial({ color: 0x9fd3ea, roughness: 0.2, emissive: 0x9fd3ea, emissiveIntensity: 0.3 });
+    this.roomGlass = new THREE.MeshStandardMaterial({ color: GLASS_DAY, roughness: 0.2, emissive: 0x9fd3ea, emissiveIntensity: 0.3 });
     this.roomLampMat = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffc46b, emissiveIntensity: 0.2 });
     this.roomLight = new THREE.PointLight(0xffd6a0, 0, 16, 1.4);
     this.roomLight.position.set(IO.x, IO.y + 2.7, IO.z);
@@ -214,7 +224,7 @@ export class HomeView {
     this.house.position.z = -HOUSE_BACK;
     this.yard = buildYard(this.sim.level, this.lamp);
     for (const o of [this.house, this.yard]) { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); this.root.add(o); }
-    this.obstacle.r = [2.8, 3.2, 3.5][this.sim.level];
+    this.obstacle.r = HOUSE_R[this.sim.level];
     this.buildRoom();
   }
 
@@ -312,6 +322,7 @@ export class HomeView {
   enter() {
     const g = this.game, cam = g.followCam;
     if (this.inside || this._fadeT || this._sleeping || g.ride.driving) return; // 페이드 중 E 를 또 눌러도 한 번만
+    if (g.herding?.active) { g.ui?.toast?.('🐑 양몰이가 끝나면 들어갈 수 있어요'); return; } // 놀이 카메라가 집 안에서 풀려 엉키지 않게
     if (!this.room) { // 실내 코드를 아직 안 받음: 받은 뒤 다시 (보통은 쉬는 동안 미리 받아 둠)
       if (this._roomLoading) return;
       this._roomLoading = true;
@@ -341,7 +352,7 @@ export class HomeView {
       g.player.unico.facing = -Math.PI / 2;
       cam.yaw = 0; cam.pitch = 0.92; cam.distance = [9.5, 10.5, 12][this.sim.level]; cam.first = true;
       g.world.playerCollision = (next, r) => this._collide(next, r);
-      g.ui.toast(`🏠 ${this.sim.info.name}에 들어왔어요 · 가구 앞에서 E`);
+      g.ui.toast(`🏠 ${this.sim.info.name}에 들어왔어요 · 가구 앞에서 ${touchUI() ? '노란 버튼' : 'E'}`);
       this._showNewTrophy();
     });
   }
@@ -366,6 +377,7 @@ export class HomeView {
     const go = () => {
       if (!this.inside) return;
       this.inside = false;
+      g.followCam.room = null;
       this.room.group.visible = false;
       g.world.playerCollision = null;
       this.roomLight.intensity = 0;
@@ -377,7 +389,7 @@ export class HomeView {
       g.player.unico.facing = Math.PI; // 북쪽(길)을 보고 나옴
       if (this._cam) Object.assign(cam, this._cam);
       cam.lookOffsetY = 0; // 옷장 미리보기 중에 지도로 나가도 시점이 낮은 채 남지 않게
-      this._wdCam = null; this._wdPanel = null;
+      this._wdCam = null; this._wdPanel = null; this._wdFrame(false);
       cam.first = true;
       if (g.world.scenery?.sky) g.world.scenery.sky.visible = true;
     };
@@ -399,23 +411,46 @@ export class HomeView {
     return next;
   }
 
+  _wdLabel(show) { const l = this.game.player.unico.label; if (l) l.visible = show; }
+
+  /** 옷장 창이 화면 가운데까지 오면(가로 폰·태블릿) 화면을 옆으로 밀어 유니코를 창 왼쪽 빈자리 가운데에 보여 줌 */
+  _wdFrame(on) {
+    if (!on) this._wdLabel(true); // 옷장을 닫으면 내 이름표를 다시 켬 (열린 동안은 크게 확대돼 옷을 가리므로 숨김 — 칭호 탭만 보임)
+    const cam = this.game.camera;
+    if (!cam) return;
+    const r = on && this._wdPanel?.getBoundingClientRect?.();
+    const x = r ? wardrobeShift(r.left, r.width, innerWidth) : 0;
+    if (x > 0) cam.setViewOffset(cam.aspect, 1, x * cam.aspect, 0, cam.aspect, 1); else cam.clearViewOffset();
+  }
+
   _updateInside(dt, pp) {
     const g = this.game, w = g.world, cam = g.followCam;
+    this._roomCam ||= { x: IO.x, z: IO.z, k: 0 };
+    this._roomCam.k = ROOM_PULL * Math.min(1, g.camera?.aspect || 1); // 세로 폰은 화면이 좁아 유니코가 가장자리로 밀리지 않게 덜 당김
+    cam.room = this._wdCam ? null : this._roomCam;
     // 바깥 가리기: 하늘·비·눈 끄고 배경·안개를 어둡게 (매 프레임 world.update 가 되돌리므로 그 뒤에 덮어씀)
     if (w.scenery?.sky) w.scenery.sky.visible = false;
     if (w.precip) { w.precip.rain.visible = false; w.precip.snow.visible = false; }
-    w.scene.background?.setHex(0x1c1720);
-    if (w.scene.fog) { w.scene.fog.color.setHex(0x1c1720); w.scene.fog.near = 18; w.scene.fog.far = 34; }
+    w.scene.background?.setHex(ROOM_DARK);
+    if (w.scene.fog) { w.scene.fog.color.setHex(ROOM_DARK); w.scene.fog.near = 18; w.scene.fog.far = 34; }
     // 실내 불빛: 밤일수록 따뜻하게, 창밖은 낮엔 하늘빛·밤엔 짙은 남색
     const night = 1 - THREE.MathUtils.clamp(w.daylight * 2.2, 0, 1);
-    this.roomLight.intensity = 0.9 + night * 2.4;
+    this.roomLight.intensity = 0.9 + night * (2.4 + this.sim.level * 0.5); // 집이 넓을수록 밝은 전등
+    if (night > 0 && w.hemi) { // 밤: 바깥 푸른 달빛 대신 전등에 물든 방 안 공기빛 (world.update 가 매 프레임 되돌림)
+      w.hemi.color.lerp(ROOM_AIR, night * 0.85);
+      w.hemi.groundColor.lerp(ROOM_AIR_LOW, night * 0.85);
+      w.hemi.intensity += night * ROOM_AIR_ADD;
+      w.ambient?.color.lerp(ROOM_AIR, night * 0.7);
+    }
     this.roomLampMat.emissiveIntensity = 0.3 + night * 1.8;
     this.roomGlass.emissive.setHex(night > 0.5 ? 0x1b2a55 : 0x9fd3ea);
+    this.roomGlass.color.setHex(night > 0.5 ? 0x24345e : GLASS_DAY); // 방 불빛을 받아 밤에도 하늘색으로 보이던 것
     this.roomGlass.emissiveIntensity = night > 0.5 ? 0.6 : 0.5;
     if (this.room.fire) { const f = this.room.fire; f.scale.y = 1 + Math.sin(performance.now() / 90) * 0.12; f.material.emissiveIntensity = 1.4 + Math.sin(performance.now() / 70) * 0.3; }
     // 옷장 미리보기: 창이 닫히면 카메라를 원래대로
-    if (this._wdCam && g.ui.panel !== this._wdPanel) { Object.assign(cam, this._wdCam); this._wdCam = null; this._wdPanel = null; }
-    if (this._wdCam) { cam.yaw = THREE.MathUtils.clamp(cam.yaw, -0.9, 0.9); return { d: 99, label: '👗 옷장', key: 'inside' }; }
+    if (this._wdCam && g.ui.panel !== this._wdPanel) { Object.assign(cam, this._wdCam); this._wdCam = null; this._wdPanel = null; this._wdFrame(false); }
+    if (this._wdCam && this._wdShift !== innerWidth) { this._wdShift = innerWidth; this._wdFrame(true); } // 창을 연 때와 화면을 돌린 때만
+    if (this._wdCam) { this._wdLabel(this._wdTab === 'title'); cam.yaw = THREE.MathUtils.clamp(cam.yaw, -0.9, 0.9); return { d: 99, label: '👗 옷장', key: 'inside' }; }
     // 카메라는 앞쪽에서만 (옆으로 너무 돌리면 벽 뒤가 보임)
     cam.yaw = THREE.MathUtils.clamp(((cam.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, -0.55, 0.55);
     cam.pitch = THREE.MathUtils.clamp(cam.pitch, 0.62, 1.2);
@@ -426,7 +461,7 @@ export class HomeView {
     // 가장 가까운 가구
     let best = null, bd = 1.35;
     for (const sp of this.room.spots) { const d = Math.hypot(IO.x + sp.x - pp.x, IO.z + sp.z - pp.z); if (d < bd) { bd = d; best = sp; } }
-    if (!best) return { d: 99, label: `🏠 ${this.sim.info.name} · 가구 앞에서 E`, key: 'inside' };
+    if (!best) return { d: 99, label: `🏠 ${this.sim.info.name} · 가구 앞에서 ${touchUI() ? '노란 버튼' : 'E'}`, key: 'inside' };
     return { d: bd, label: best.key === 'bed' && !this.sim.canSleep(w.time) ? '🛏️ 침대 · 저녁 6시부터 잘 수 있어요' : best.label, key: 'home_' + best.key, onInteract: () => this._use(best.key) };
   }
 
@@ -472,6 +507,8 @@ export class HomeView {
     g.juice.pop(this.root, 0.25);
     g.fx.burst(this.root.position.x, 2.5, this.root.position.z, 0xfff3a0, 34);
     g.ui.toast(`🏡 집을 '${this.sim.info.name}'으로 넓혔어요! ${this.sim.info.desc}`);
+    const moved = g.decor?.clearHouse(this.obstacle);
+    if (moved) g.ui.toast(`📦 집 자리에 있던 꾸미기 소품 ${moved}개를 보관함에 넣어 뒀어요`, { type: 'info' });
     g.onEvent('homeup');
     saveGame(g);
   }
@@ -483,6 +520,7 @@ export class HomeView {
     const r = this.sim.sleep(w.time, w.day);
     if (!r) return;
     this._sleeping = true;
+    const slept = ((r.newDay ? 1 : 0) + r.time - w.time) * DAY_LENGTH; // 건너뛰는 시간(초)
     g.ui.closePanel();
     g.player.frozen = true;
     const fade = document.createElement('div');
@@ -500,7 +538,8 @@ export class HomeView {
         if (this.inside) { const b = this.room?.spots.find((x) => x.key === 'bed'); if (b) g.player.position.set(IO.x + b.x, IO.y, IO.z + b.z); }
         reward(g, 1, { sound: null }); // 개운한 기지개 대신 콩콩
         g.audio.play('morning');
-        g.ui.toast(`☀️ ${w.day}일차 아침! 푹 자서 개운해요 · 오늘 하루 걷는 속도 +15%`);
+        const grown = this._overnight(slept);
+        g.ui.toast(`☀️ ${w.day}일차 아침! 푹 자서 개운해요 · 오늘 하루 걷는 속도 +15%${grown ? ` · 🌙 밤사이 ${grown}` : ''}`);
         g.onEvent('sleep');
         saveGame(g);
       } finally {
@@ -511,13 +550,23 @@ export class HomeView {
     }, 1300);
   }
 
-  /** 새 날 아침 우편함 */
+  /** 자는 동안 밭 작물·장독·가공소가 조금 자람 (익기 직전까지만: 마무리는 깨어 있을 때). → '작물 6칸·가공품 2개가 더 자랐어요' */
+  _overnight(slept) {
+    const g = this.game, sec = nightSeconds(slept);
+    const crops = g.farm?.sim?.night?.(sec, g.smartfarm?.boostLeft ?? 0) || 0;
+    if (g.smartfarm) g.smartfarm.boostUntil -= sec; // 잔 만큼 효과도 지나감
+    const jars = (g.farmcraft?.proc?.night?.(sec) || 0) + (g.ranch?.work?.night?.(sec) || 0);
+    if (!crops && !jars) return '';
+    return `${[crops && `작물 ${crops}칸`, jars && `가공품 ${jars}개`].filter(Boolean).join('·')}${jars ? '가' : '이'} 더 자랐어요`;
+  }
+
+  /** 새 날 아침 우편함: 받은 것은 글 목록으로 돌려줌 (아침 알림 한 장에 모음) */
   newDay() {
     const g = this.game, m = this.sim.mail();
-    if (!m) return;
+    if (!m) return [];
     g.economy.earn(m.coins);
     for (const [id, n] of m.items) g.economy.addItem(id, n);
-    g.ui.toast(`📬 우편함 선물: ${m.coins}🪙${m.items.length ? ` + ${m.items.map(([id, n]) => `${ITEMS[id]?.name || id} ${n}개`).join(', ')}` : ''}`);
+    return [`📬 우편함 ${m.coins}🪙${m.items.map(([id, n]) => `, ${ITEMS[id]?.name || id} ${n}개`).join('')}`];
   }
 
   toJSON() { return this.sim.toJSON(); }
@@ -528,6 +577,10 @@ export class HomeView {
 }
 
 // 창(책상·옷장)은 처음 열 때 받음
+/** 옷장 창(왼쪽 끝 left, 너비 width)이 유니코를 가릴 때 화면을 오른쪽으로 밀 몫(화면 너비 비율). 아래에 붙는 창·충분히 비켜난 창은 0 */
+const WD_CLEAR = 0.62;
+export const wardrobeShift = (left, width, vw) => (width > vw * 0.8 || left > vw * WD_CLEAR ? 0 : 0.5 - left / 2 / vw);
+
 export const HOME_PANEL_NAMES = ['_lk', 'openWardrobe', '_applyCos', 'open', '_openStyle', '_openFurniture'];
 export const prefetchHomePanels = lazyMethods(HomeView.prototype, () => import('./home_panels.js').then((m) => m.HomePanels), HOME_PANEL_NAMES,
   function () { this.game?.ui?.toast?.('⚠️ 창을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); });

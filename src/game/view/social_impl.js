@@ -2,12 +2,14 @@
 import { CROPS, PRODUCTS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
 import { validGift, validClientId, GIFT_MAX } from '../sim/social.js';
+import { filterBar } from '../../ui/cat_chips.js';
 import { saveGame } from '../save.js';
 
 const CATALOG = { ...CROPS, ...PRODUCTS, ...ITEMS };
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const WAVE_BACK_MS = 15000; // 이 안에 돌아온 인사는 답인사로 봄
 export const SocialMethods = {
   /** 서로 마주 보기 */
   face(r) {
@@ -34,7 +36,8 @@ export const SocialMethods = {
     };
     act('👋', '인사하기', '손을 흔들어요', () => { ui.closePanel(); this.wave(id); });
     act('🙌', '하이파이브', so.fives.length < 3 ? '받아 주면 둘 다 +10코인 (오늘 3명)' : '오늘 코인은 다 받았어요', () => { ui.closePanel(); this.ask(id, 'five'); });
-    act('🎁', '선물 보내기', `가방 물건 1~${GIFT_MAX}개 · 오늘 ${so.gifts}/10`, () => this.giftPicker(id), !!so.whyNotGift(99, 1));
+    const noGift = so.whyNotGift(99, 1, r.clientId); // 못 보내면 까닭을 그 자리에
+    act('🎁', '선물 보내기', noGift || `가방 물건 1~${GIFT_MAX}개 · 오늘 ${so.gifts}/10`, () => this.giftPicker(id), !!noGift);
     if (fr) act('💔', '친구 끊기', '내 친구 목록에서만 지워요', () => { so.removeFriend(r.name); g.net.labelOf(r); saveGame(g); ui.closePanel(); ui.toast(`${r.name} 님을 친구 목록에서 지웠어요`); });
     else act('⭐', '친구 추가', '상대가 받으면 친구가 돼요', () => { ui.closePanel(); this.ask(id, 'friend'); });
     p.append(grid);
@@ -46,6 +49,7 @@ export const SocialMethods = {
     this.face(r);
     g.player.unico.playAction('wave', 1.6);
     g.net.sendAct(id, 'wave');
+    (this.wavedAt ||= new Map()).set(id, Date.now());
     g.social.stats.waves++;
     g.onEvent('greet');
   },
@@ -68,6 +72,7 @@ export const SocialMethods = {
     const rows = el('div', 'rows');
     const all = { ...eco.inventory.crops, ...eco.inventory.products, ...eco.inventory.items };
     let any = false;
+    const list = [];
     for (const [k, n] of Object.entries(all)) {
       if (!n || !CATALOG[k] || k === 'paddy') continue;
       any = true;
@@ -79,8 +84,10 @@ export const SocialMethods = {
         b.onclick = () => this.sendGift(id, k, c);
         row.append(b);
       }
-      rows.append(row);
+      rows.append(row); list.push([k, row]);
     }
+    const bar = filterBar(list, () => g.audio?.play?.('click', 0.5));
+    if (bar) p.append(bar);
     if (!any) rows.append(el('div', 'mk-empty', '🧺 줄 수 있는 물건이 없어요. 밭·목장·호수에서 모아 보세요'));
     p.append(rows);
   },
@@ -91,16 +98,16 @@ export const SocialMethods = {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return g.ui.toast('🎁 인터넷 연결이 끊겨서 지금은 보낼 수 없어요');
     if (g.net.probeTimer) return g.ui.toast('🎁 연결을 확인하는 중이에요. 잠시 뒤 다시 보내 주세요'); // 반쯤 끊긴 소켓이면 서버가 못 받아 돌려받을 수도 없음
     if (!r) return g.ui.toast('그 플레이어가 방을 떠났어요');
-    const why = so.whyNotGift(eco.count(item), n);
+    const why = so.whyNotGift(eco.count(item), n, r.clientId);
     if (why) return g.ui.toast(`🎁 ${why}`);
     if (!validClientId(r.clientId) || r.giftV !== 1 || r.clientId === so.giftClientId) return g.ui.toast('🎁 상대가 게임을 새로고침한 뒤 다시 보내 주세요');
     if (!eco.take(item, n)) return;
     const seq = ++so.giftSeq;
-    so.giftPending = { tx: `${so.giftClientId}:${seq}`, toClientId: r.clientId, name: r.name, item, n };
+    so.giftPendings[r.clientId] = { tx: `${so.giftClientId}:${seq}`, toClientId: r.clientId, name: r.name, item, n };
     so.noteGift();
     // 차감과 미완료 거래를 먼저 함께 저장. 저장할 수 없으면 아무것도 전하지 않음.
     if (!this.persist()) {
-      this.refund(item, n); so.giftPending = null; so.undoGift();
+      this.refund(item, n); delete so.giftPendings[r.clientId]; so.undoGift();
       return g.ui.toast('🎁 농장을 저장할 수 없어 선물을 보내지 않았어요');
     }
     this.giftRetryAt = 0;
@@ -113,13 +120,17 @@ export const SocialMethods = {
 
   persist() { return typeof this.game.save === 'function' ? this.game.save() : saveGame(this.game); },
 
-  /** 같은 농장 식별자가 같은 방에 있을 때만 10초마다 미완료 거래 하나를 재전송. */
+  /** 같은 농장 식별자가 같은 방에 있을 때만 10초마다 미완료 거래를 재전송 (사람이 여럿이면 1초에 하나씩). */
   flushGift() {
-    const g = this.game, p = g.social.giftPending;
-    if (!p || !g.net.connected || g.net.probeTimer || this.now < (this.giftRetryAt || 0)) return;
-    const target = [...g.net.remote].find(([, r]) => r.clientId === p.toClientId && r.giftV === 1);
+    const g = this.game, so = g.social;
+    if (!so.giftPending || !g.net.connected || g.net.probeTimer || this.now < (this.giftRetryAt || 0)) return;
+    const sent = (this.giftSentAt ||= {}); // 거래 번호별 마지막 전송 시각
+    const due = (r) => { const p = r.giftV === 1 && Object.hasOwn(so.giftPendings, r.clientId) ? so.giftPendings[r.clientId] : null; return p && this.now >= (sent[p.tx] ?? -Infinity) + 10 ? p : null; };
+    const target = [...g.net.remote].find(([, r]) => due(r));
     if (!target) return;
-    this.giftRetryAt = this.now + 10;
+    const p = due(target[1]);
+    this.giftRetryAt = this.now + 1;
+    sent[p.tx] = this.now;
     g.net.send({ t: 'gift', to: target[0], targetId: p.toClientId, tx: p.tx, item: p.item, n: p.n });
   },
 
@@ -147,10 +158,10 @@ export const SocialMethods = {
   },
 
   onGiftAck(m) {
-    const g = this.game, so = g.social, p = so.giftPending;
+    const g = this.game, so = g.social, p = Object.hasOwn(so.giftPendings, m.fromClientId) ? so.giftPendings[m.fromClientId] : null;
     if (!p || p.tx !== m.tx || p.toClientId !== m.fromClientId) return;
-    so.giftPending = null;
-    if (!this.persist()) { so.giftPending = p; return; }
+    delete so.giftPendings[p.toClientId];
+    if (!this.persist()) { so.giftPendings[p.toClientId] = p; return; }
     g.ui.toast(`🎁 ${p.name} 님에게 ${CATALOG[p.item]?.name || p.item} ${p.n}개가 전달됐어요`);
     g.onEvent('giftp');
   },
@@ -178,6 +189,8 @@ export const SocialMethods = {
     switch (m.k) {
       case 'wave':
         if (r) r.unico.say('👋 안녕!', 2.5);
+        // 내가 방금 인사한 사람의 답인사면 말풍선만 (답인사가 끝없이 오가지 않게)
+        if (Date.now() - (this.wavedAt?.get(m.from) ?? -Infinity) < WAVE_BACK_MS) { g.ui.toast(`👋 ${name} 님이 인사를 받아 줬어요`); break; }
         this.card(`👋 ${name} 님이 인사했어요`, '👋 답인사', () => this.wave(m.from));
         break;
       case 'five':
@@ -247,7 +260,7 @@ export const SocialMethods = {
     const c = el('div', 'soc-req', `<span>${esc(text)}</span>`);
     const ok = el('button', 'gold', okLabel), no = el('button', 'ghost', '✕');
     const close = () => { c.classList.add('out'); setTimeout(() => c.remove(), 250); };
-    ok.onclick = () => { close(); onOk(); };
+    ok.onclick = () => { if (c.classList.contains('out')) return; close(); onOk(); }; // 사라지는 동안 두 번째 클릭은 무시
     no.onclick = close;
     c.append(ok, no);
     this.box.append(c);

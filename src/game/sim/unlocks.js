@@ -1,8 +1,8 @@
 // 레벨 해금 목록: 씨앗·마을 건물·의상·꾸미기·집·낚싯대 표에서 바로 모음 (따로 적어 두지 않아 표와 어긋나지 않음)
 import { CROPS } from './crops.js';
-import { BUILDINGS } from './town.js';
+import { BUILDINGS, MAX_TIER, tierLevel } from './town.js';
 import { COSTUMES, COSTUME } from './costume.js';
-import { DECOR } from './decor.js';
+import { DECOR, DECOR_PREMIUM } from './decor.js';
 import { HOME_LEVELS } from './home.js';
 import { RODS } from './angling.js';
 import { LEVELS } from './quests.js';
@@ -49,8 +49,13 @@ export function unlocksAt(lv) {
   const out = [];
   for (const c of Object.values(CROPS)) if (c.unlockLevel === lv && lv > 1) out.push({ icon: c.emoji, name: `${c.name} 씨앗`, kind: 'seed' });
   for (const b of Object.values(BUILDINGS)) if (b.lv === lv && lv > 1) out.push({ icon: b.emoji, name: b.name, kind: 'building' });
+  for (let t = 2; t <= MAX_TIER; t++) { // 건물 등급: 같은 레벨에 여럿 열려서 한 줄로
+    const open = Object.keys(BUILDINGS).filter((id) => tierLevel(id, t) === lv);
+    if (open.length) out.push({ icon: '⭐', name: open.length === 1 ? `${BUILDINGS[open[0]].name} ★${t}` : `건물 ${open.length}곳 ★${t} 등급`, kind: 'building' });
+  }
   for (const c of COSTUMES) if (c.lv === lv && lv > 1 && c.unlock !== 'stamps' && !c.festival) out.push({ icon: c.icon, name: c.name, kind: 'costume' });
   for (const d of DECOR) if (d.lv === lv && lv > 1) out.push({ icon: CARD_ICON[d.id] || d.icon, name: d.name, kind: 'decor' });
+  for (const d of DECOR_PREMIUM) if (d.lv === lv) out.push({ icon: d.icon, name: d.name, kind: 'decor' });
   for (const h of HOME_LEVELS) if (h.lv === lv && lv > 1) out.push({ icon: '🏡', name: `${h.name} 넓히기`, kind: 'home' });
   for (const r of RODS) if (r.level === lv && lv > 1) out.push({ icon: r.emoji, name: r.name, kind: 'rod' });
   const G = LEVEL_GIFTS[lv];
@@ -82,7 +87,7 @@ export function nextUnlockLine(lv) {
   const n = nextUnlockLevel(lv);
   if (!n) return '최고 레벨! 이제 ⭐ 별 다섯 개 마을과 계절 도전에 힘써 봐요';
   const list = unlocksAt(n);
-  const pick = list.slice(0, 2).map((u) => `${u.icon} ${u.name}`).join(' · ');
+  const pick = [...list.filter((u) => u.kind !== 'decor'), ...list.filter((u) => u.kind === 'decor')].slice(0, 2).map((u) => `${u.icon} ${u.name}`).join(' · ');
   return `다음 해금: Lv.${n} ${pick}${list.length > 2 ? ` 외 ${list.length - 2}개` : ''}`;
 }
 

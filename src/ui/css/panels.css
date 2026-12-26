@@ -149,3 +149,54 @@ input.switch:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .gfx-row input[type=range], .gfx-row select { min-height: 44px; }
   .hud-top .calendar { min-height: 44px; }
 }
+/* 방·선물 고르기: 빈 안내 줄은 두 칸을 다 씀 */
+.room-list > .row, .seed-grid > .row, .gift-grid > .row { grid-column: 1 / -1; }
+/* 낚시 가게(좁은 화면): 이름·설명은 첫 줄, 값과 단추는 둘째 줄 오른쪽 */
+@media (max-width: 600px) {
+  .row.shop-row { flex-wrap: wrap; justify-content: flex-end; }
+  .panel .row.shop-row .nm { flex: 1 1 calc(100% - 44px); }
+}
+/* 손가락으로 누르는 기기: 작은 단추·입력칸도 44px */
+@media (pointer: coarse) {
+  .name-input, .map-places button, .mk-sellhead button { min-height: 44px; }
+}
+/* 창 자체의 초점은 Tab 출발점일 뿐 테두리를 그리지 않음 */
+.panel:focus { outline: none; }
+/* 글자를 키운 세로 폰: 좁은 줄에서는 글 칸을 한 줄 다 쓰고 값·단추는 아래로 */
+@media (max-width: 600px) {
+  .ui-big .panel.qpanel .quest:not(.wk-row) { flex-wrap: wrap; }
+  .ui-big .panel.qpanel .quest:not(.wk-row) > .qmain { flex: 1 1 100%; }
+  .ui-big .build-panel .build-row { flex-wrap: wrap; justify-content: flex-end; }
+  .ui-big .build-panel .build-row > .nm { flex: 1 1 calc(100% - 50px); }
+  .ui-big .mk-tabs { gap: 3px; }
+  .ui-big .panel.market { height: calc(90vh / var(--ui-zoom, 1)); height: calc(90dvh / var(--ui-zoom, 1)); max-height: none; }
+  .ui-big .mk-tabs button { font-size: 13px; padding-left: 1px; padding-right: 1px; letter-spacing: -0.04em; white-space: normal; word-break: keep-all; line-height: 1.25; } /* 그림 위·글 아래 두 줄: 칸이 좁아 한 줄이면 글이 잘림 */
+  .ui-big .tw-head { flex-wrap: wrap; row-gap: 0; }
+  .ui-big .tw-stars { white-space: nowrap; }
+  .ui-big .panel h2 { font-size: 17px; letter-spacing: -0.03em; }
+  .ui-big .dlg-name .dlg-hearts em { display: none; }
+}
+/* 글자를 키운 가로 폰: 카메라 단추를 가로 한 줄로 (세로로 쌓으면 미니맵 밑에 깔림) */
+@media (pointer: coarse) and (max-height: 500px) { .ui-big .cam-pad { flex-direction: row; } }
+/* 글자를 키운 가로 폰: 창 머리와 탭을 낮춰 목록이 보이게 (장터 팔기 목록이 한 줄도 안 보이던 것) */
+@media (max-height: 500px) {
+  .ui-big .panel h2 { padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel h2 .close { width: calc(44px / var(--ui-zoom, 1)); height: calc(44px / var(--ui-zoom, 1)); } /* 이미 커진 크기: 화면에서는 44px */
+  /* 창 전체가 함께 스크롤: 머리·탭·합계가 자리를 다 차지해 목록 칸이 남지 않음 */
+  .ui-big .panel.market { overflow-y: auto; overscroll-behavior: contain; }
+  .ui-big .panel.market h2 { position: sticky; top: -20px; } /* 닫기 단추는 늘 보이게 */
+  .ui-big .panel.market .mk-body { flex: none; overflow: visible; min-height: 0; }
+  .ui-big .panel.market .ti { display: none; }
+  .ui-big .panel.market .mk-tabs button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel.market .mk-coin { padding-top: 4px; padding-bottom: 4px; }
+  .ui-big .panel.market .mk-foot button { padding-top: 6px; padding-bottom: 6px; }
+}
+.panel :is(.proc-all, .barn-all) { display: block; width: 100%; margin: 8px 0 12px; }
+/* 고른 종류가 아닌 줄은 숨김 (.row·.seed-grid 단추의 display 가 hidden 을 덮지 않게) */
+.panel [hidden] { display: none !important; }
+/* 폰·터치: 창 아래쪽 단추·접는 제목·설정 켜고 끄기도 44px */
+@media (max-width: 600px), (pointer: coarse) {
+  .panel :is(.mk-foot, .decor-foot, .gfx-body) > button, .panel.qhelp > button, .panel button.barn-all, .cine-skip, .tip-card .tip-ok { min-height: 44px; }
+  details.qach > summary { min-height: 44px; line-height: 32px; }
+  .gfx-row.check, .panel label.row { min-height: 44px; }
+}

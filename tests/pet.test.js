@@ -68,3 +68,12 @@ test('강아지 땅 파기 간격은 주입한 rng 로 정해짐 (rng 0 → 90�
   q.affection = 60; q.hunger = 100; q.digTimer = 0.01; q.tick(0.05);
   assert.ok(q.digTimer > 149 && q.digTimer < 150, `digTimer ${q.digTimer}`);
 });
+
+test('반려견이 찾아 온 것: 받기 전에 다시 접속해도 남고, 이상한 값은 버림', () => {
+  const p = new PetSim(), q = new PetSim();
+  p.found = { type: 'coin', n: 60 };
+  q.load(JSON.parse(JSON.stringify(p.toJSON())));
+  assert.deepEqual(q.take(), { type: 'coin', n: 60 });
+  q.load({ found: { type: 'gold' } });
+  assert.equal(q.found, null);
+});

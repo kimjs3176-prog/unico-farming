@@ -35,7 +35,8 @@ export const ObjectiveUI = {
     this.objective.classList.toggle('done', q.complete);
     // 휴대폰: 새 퀘스트·완료가 되면 설명 줄을 잠깐 펼쳐 보여 줌
     const pk = `${q.id}|${q.complete}`;
-    if (pk !== this._objPk) { this._objPk = pk; if (compact()) this._objPeek(true); }
+    const seen = !this.game?.cinema?.locked && !this.game?.dialogue?.active; // 컷신·대화 중에는 칩이 가려져 있으므로 끝난 뒤에 펼침
+    if (seen && pk !== this._objPk) { this._objPk = pk; if (compact()) this._objPeek(true); }
     // 구조는 퀘스트·진행이 바뀔 때만 다시 그리고, 걸을 때 바뀌는 거리·남은 시간은 글자만 바꿈
     const hasDist = dist !== null && !q.complete;
     const key = `${q.id}|${q.complete}|${q.count}|${hasDist}`;

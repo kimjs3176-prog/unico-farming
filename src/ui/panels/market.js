@@ -1,5 +1,9 @@
 // 장터 창: 사기·팔기·의상·시설 탭
-import { h } from '../dom.js';
+import { h, esc } from '../dom.js';
+import { keepFocus } from '../keep_focus.js';
+import { sellCat, chipCats, chipBar } from '../cat_chips.js';
+import { wantedGoods, neededGoods, needText } from '../needs.js';
+import { cropFacts } from '../crop_facts.js';
 import { josa } from '../../game/sim/josa.js';
 import { COSTUMES } from '../../game/sim/costume.js';
 import { CROPS, PRODUCTS, FEED_PRICE } from '../../game/sim/crops.js';
@@ -20,6 +24,8 @@ const meta = (segs) => {
 const lockHtml = (t, lk = '🔒') => { const m = /^(Lv\.\d+)( 해금)$/.exec(t); return m ? `${lk} ${m[1]}<span class="lk-x">${m[2]}</span>` : `${lk} ${t}`; };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const nameOfGood = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
+
 /** 장터 창 메서드 (UI.prototype 에 합쳐짐) */
 export const MarketPanel = {
   /**
@@ -30,7 +36,8 @@ export const MarketPanel = {
     const g = this.game, eco = g.economy;
     const p = this.openPanel('🛒 농산물 장터');
     p.classList.add('market');
-    this.marketTab = tab || this.marketTab || 'buy';
+    const firstSale = !g.quests?.claimed?.sell3; // 첫 판매를 배우는 중: 팔 것이 있으면 팔기 탭부터, 주문·부탁 확인은 아직 안 함
+    this.marketTab = tab || (firstSale && Object.values(eco.inventory.crops).some((n) => n > 0) ? 'sell' : this.marketTab) || 'buy';
     const top = h('div', 'mk-top');
     p.append(top);
     const body = h('div', 'mk-body');
@@ -57,6 +64,7 @@ export const MarketPanel = {
       return r;
     };
     const btnsOf = (r) => r.querySelector('.btns');
+    let pickCat = 'all'; // 팔기 목록에서 고른 묶음
     let baked = false; // 이 탭 묶음을 구운 그림으로 그릴지 (한 탭 안에 이모지와 섞지 않음)
     const icon = (key) => this.itemIcon ? this.itemIcon(key, { baked }) : '';
     const buyRow = (key, _emoji, name, have, price, opts, note = '', locked = '') => {
@@ -97,15 +105,16 @@ export const MarketPanel = {
       const p0 = this.panel;
       setTimeout(() => { if (body.isConnected && this.panel === p0 && this.marketTab === 'sell') render(); }, 290); // 0.12초 흐려짐 + 0.16초 접힘 뒤
     };
-    const render = () => {
+    const render = () => keepFocus(p, draw);
+    const draw = () => {
       const scroll = body.scrollTop;
       const cur = this.marketTab;
       top.innerHTML = '';
-      const coin = h('div', 'mk-coin', `🪙 <b class="money">${Math.max(0, eco.money - (this.coinHold || 0)).toLocaleString()}</b> 코인${eco.festival ? ` <span class="mk-ev fest">${/^\p{Extended_Pictographic}/u.test(eco.festival.name || '') ? '' : '🎉 '}${(eco.festival.name || '축제').split('!')[0]} · 모두 ${eco.festival.mult}배</span>` : ''}${eco.event ? ` <span class="mk-ev">🔥 ${eco.event.name}</span>` : ''}`);
+      const coin = h('div', 'mk-coin', `🪙 <b class="money">${Math.max(0, eco.money - (this.coinHold || 0)).toLocaleString()}</b> 코인${eco.festival ? ` <span class="mk-ev fest">${/^\p{Extended_Pictographic}/u.test(eco.festival.name || '') ? '' : '🎉 '}${(eco.festival.name || '축제').split('!')[0]} · 작물·생산물 ${eco.festival.mult}배</span>` : ''}${eco.event ? ` <span class="mk-ev">🔥 ${eco.event.name}</span>` : ''}`);
       const tabs = h('div', 'mk-tabs');
       for (const [id, label] of TABS) {
         const n = id === 'sell' ? sellables().filter(([k]) => eco.count(k) > 0).length : 0;
-        const t = h('button', cur === id ? 'on' : '', `${label}${n ? ` <i>${n}</i>` : ''}`);
+        const t = h('button', cur === id ? 'on' : '', `${label.replace(/^(\S+) /, '<span class="ti">$1</span> ')}${n ? ` <i>${n}</i>` : ''}`);
         t.onclick = () => { if (this.marketTab === id) return; this.marketTab = id; g.audio.play('click', 0.5); body.scrollTop = 0; render(); };
         tabs.append(t);
       }
@@ -116,10 +125,12 @@ export const MarketPanel = {
         baked = this.itemIconsBaked?.([...Object.keys(CROPS).map((k) => `seed:${k}`), 'feed', 'compost', 'rice_seed', 'pet_treat']) ?? false;
         body.append(h('h3', '', '🌱 씨앗 (레벨이 오르면 해금)'));
         const seeds = h('div', 'rows');
+        const want = wantedGoods(g);
         for (const [k, c] of Object.entries(CROPS)) {
           const locked = g.quests.level < c.unlockLevel ? `Lv.${c.unlockLevel} 해금` : '';
-          const segs = [g.season?.cur?.crops.includes(k) ? `${g.season.cur.icon} 제철` : '', `${c.growTime}초`, `판매 ${c.basePrice}🪙`, c.regrow ? `${c.regrow}번 더 열림${c.regrowYield != null && c.regrowYield !== c.yield ? `(${c.regrowYield}개씩)` : ''}` : ''];
-          seeds.append(buyRow(`seed:${k}`, c.emoji, `${c.name} 씨앗`, eco.inventory.seeds[k] || 0, c.seedPrice, [[1, (n) => eco.buySeed(k, n)], [5, (n) => eco.buySeed(k, n)]], segs, locked));
+          const F = cropFacts(g, k), need = needText(want.get(k)); // 지금 계절에 걸리는 시간 · 오늘 값
+          const segs = [F.inSeason ? `${g.season.cur.icon} 제철` : '', `${F.sec}초`, F.slow ? '❄️ 겨울이라 느려요' : '', `오늘 ${F.price}🪙${F.arrow}`, !c.regrow && F.total > 1 ? `${F.total}개 열림` : '', c.regrow ? `${c.regrow}번 더 열림${c.regrowYield != null && c.regrowYield !== c.yield ? `(${c.regrowYield}개씩)` : ''}` : ''];
+          seeds.append(buyRow(`seed:${k}`, c.emoji, `${c.name} 씨앗${need ? ` <span class="need-tag">📋 ${need}</span>` : ''}`, eco.inventory.seeds[k] || 0, c.seedPrice, [[1, (n) => eco.buySeed(k, n)], [5, (n) => eco.buySeed(k, n)]], segs, locked));
         }
         body.append(seeds);
         body.append(h('h3', '', '🧺 농장 용품'));
@@ -139,24 +150,39 @@ export const MarketPanel = {
         tg.onclick = () => { this.marketAll = !all; render(); };
         head.append(tg);
         body.append(head);
+        const listed = sellables().filter(([k]) => all || eco.count(k) > 0);
+        const cats = chipCats(listed.map(([k]) => k));
+        if (!cats?.some(([id]) => id === pickCat)) pickCat = 'all';
+        if (cats) {
+          const bar = chipBar(cats, pickCat, (id) => { pickCat = id; g.audio.play('click', 0.5); render(); });
+          body.append(bar);
+          const on = bar.querySelector('.on'); // 다시 그려도 고른 단추가 보이게 (폰은 옆으로 미는 한 줄)
+          if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 40;
+        }
         const rows = h('div', 'rows');
         let shown = 0;
         baked = this.itemIconsBaked?.(sellables().filter(([k]) => all || eco.count(k) > 0).map(([k]) => k)) ?? false;
         rows.dataset.icoSet = '';
+        const want = wantedGoods(g);
         for (const [k, c] of sellables()) {
+          const need = needText(want.get(k));
           const have = eco.count(k);
           if (!all && have <= 0) continue;
+          if (pickCat !== 'all' && sellCat(k) !== pickCat) continue;
           shown++;
           const tr = eco.prices[k]?.trend || 0;
           const trend = tr > 0 ? '<span class="trend-up">▲</span>' : tr < 0 ? '<span class="trend-down">▼</span>' : '<span class="trend-flat">–</span>';
           const ev = eco.event?.item === k ? ' 🔥' : '';
-          const r = row(have ? '' : 'none', `sell:${k}`, have, icon(k), `${c.name}${ev} <span class="qty">보유 ${have}</span>`, `${eco.sellPrice(k)}🪙 ${trend}`);
-          if (have > 1) { const b1 = h('button', '', '1개'); b1.onclick = () => { const got = eco.sell(k, 1); g.onEvent('sell', 1); if (got > 0) ship([[k, 1]]); sold(got, b1); saveSoon(); render(); }; btnsOf(r).append(b1); }
+          const r = row(have ? '' : 'none', `sell:${k}`, have, icon(k), `${c.name}${ev} <span class="qty">보유 ${have}</span>${need ? ` <span class="need-tag">📋 ${need}</span>` : ''}`, `${eco.sellPrice(k)}🪙 ${trend}`);
+          if (have > 1) { const b1 = h('button', '', '1개'); b1.onclick = () => { const got = eco.sell(k, 1); if (!(got > 0)) return; g.onEvent('sell', 1); ship([[k, 1]]); sold(got, b1); saveSoon(); render(); }; btnsOf(r).append(b1); }
           const b = h('button', 'gold', have > 1 ? `전부 ${(eco.sellPrice(k) * have).toLocaleString()}` : '판매');
           b.disabled = have <= 0;
           b.onclick = () => {
-            const got = eco.sell(k, have); g.onEvent('sell', have); if (got > 0) ship([[k, have]]); sold(got, b); saveSoon();
-            if (!all && got > 0) soldOut([r]); else render();
+            const got = eco.sell(k, have);
+            if (!(got > 0)) return; // 줄이 사라지는 동안 Enter 를 또 눌러도 두 번 세지 않게
+            b.setAttribute('aria-disabled', 'true'); // disabled 로 막으면 초점이 사라져 다시 그린 뒤 되돌릴 수 없음
+            g.onEvent('sell', have); ship([[k, have]]); sold(got, b); saveSoon();
+            if (!all) soldOut([r]); else render();
           };
           btnsOf(r).append(b);
           rows.append(r);
@@ -164,11 +190,18 @@ export const MarketPanel = {
         if (!shown) rows.append(h('div', 'mk-empty', '🧺 팔 물건이 없어요. 밭과 목장에서 수확해 오세요!<br><small>‘시세 전체 보기’로 오늘 시세를 볼 수 있어요</small>'));
         body.append(rows);
         const total = ownedValue();
-        if (total > 0) {
+        if (total > 0 && pickCat === 'all') { // 골라 보는 중에는 '모두 판매' 숨김 (보이지 않는 것까지 팔리지 않게)
           foot.style.display = '';
-          foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b>${total.toLocaleString()}🪙</b>`));
+          foot.append(h('span', 'mk-total', `가방 속 판매 가능 <b style="white-space:nowrap">${total.toLocaleString()}🪙</b>`));
           const ab = h('button', 'gold', '🧺 모두 판매하기');
+          const need = firstSale ? [] : neededGoods(g); // 오늘 주문·부탁에 쓸 물건이 섞여 있으면 한 번 더 물음
           ab.onclick = () => {
+            if (need.length && !ab.dataset.sure) {
+              ab.dataset.sure = '1';
+              ab.textContent = '그래도 모두 판매';
+              foot.querySelector('.mk-total').innerHTML = `📋 오늘 주문·부탁에 쓸 <b>${need.map((k) => esc(nameOfGood(k))).join(', ')}</b>도 함께 팔려요`;
+              return;
+            }
             const before = sellables().map(([k]) => [k, eco.count(k)]);
             const n = before.reduce((a, [, c]) => a + c, 0); const got = eco.sellAll(); g.onEvent('sell', n);
             if (got > 0) ship(before.map(([k, c]) => [k, c - eco.count(k)])); sold(got, ab, true); saveSoon();
@@ -182,11 +215,11 @@ export const MarketPanel = {
         const left = () => untilNextShelf(g.world?.time ?? 0);
         const head = h('div', 'mk-todayhead', `<span>✨ 오늘의 특별 상품</span><span class="mk-clock nw" title="자정에 새 상품으로 바뀌어요">⏰ 다음 상품까지 <b>${left()}</b></span>`);
         body.append(head);
-        body.append(h('p', 'mk-note mk-today', '🦊 여우 상인이 오늘만 들여온 물건이에요 · <b class="nw">자정이면 바뀌어요</b>'));
+        body.append(h('p', 'mk-note mk-today', '🦊 장터 여우가 오늘만 들여온 물건이에요 · <b class="nw">자정이면 바뀌어요</b>'));
         // 남은 시간: 게임 시계를 따라 1초마다 (바뀔 때만 씀, 탭을 떠나거나 창이 닫히면 멈춤)
         clearInterval(this._mkClock);
         const clk = head.querySelector('.mk-clock b');
-        this._mkClock = setInterval(() => { if (!clk.isConnected) { clearInterval(this._mkClock); return; } const v = left(); if (clk.textContent !== v) clk.textContent = v; }, 1000);
+        this._mkClock = setInterval(() => { if (!clk.isConnected) { clearInterval(this._mkClock); return; } if ((g.world?.day || 1) !== day) { clearInterval(this._mkClock); this.toast('🌅 새 물건이 들어왔어요'); render(); return; } const v = left(); if (clk.textContent !== v) clk.textContent = v; }, 1000);
         const cards = h('div', 'mk-cards');
         for (const it of todaySpecial(day)) {
           const isDecor = it.kind === 'decor', d = isDecor ? DECOR_BY_ID[it.id] : COSTUME[it.id];

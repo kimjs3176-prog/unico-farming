@@ -3,6 +3,7 @@
    덮으려면 클래스 하나 더: .seed-chip button.gold, .panel.seed-chip h2 (.row 배경은 테마가 !important) */
 #ui > button.seed-chip { position: absolute; z-index: 4; pointer-events: auto; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #fff8e6; color: var(--ink); border: 2px solid var(--gold); box-shadow: 0 3px 0 #d9a21c, 0 4px 10px rgba(60, 40, 20, 0.25); font-weight: 800; line-height: 1; white-space: nowrap; transform: translate(0, -50%); }
 #ui > button.seed-chip.on-btn { transform: translate(-100%, 0); }
+#ui > button.seed-chip { transition: filter 0.12s; } /* 단추 공통 transform 전환을 끔: 나타날 때 심기 단추 위를 미끄러져 지나감 */
 #ui > button.seed-chip.hidden { display: none; }
 #ui > button.seed-chip:hover:not(:disabled) { filter: brightness(1.03); }
 #ui > button.seed-chip:active:not(:disabled) { box-shadow: 0 1px 0 #d9a21c; }

@@ -1,13 +1,17 @@
 import { cloneMaterial } from '../surface.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
-import { HILLS, CHESTS, heightAt } from '../terrain.js';
+import { HILLS, CHESTS, heightAt, normalAt } from '../terrain.js';
 import { CROPS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
 import { Postcards, POSTCARD_TOTAL } from '../sim/postcards.js';
 import { seasonOf } from '../sim/season.js';
 import { lookoutPennant } from './lookout_art.js';
+
+/** 전망 데크를 묻는 깊이: 널판 윗면(0.21m)이 땅에서 4cm 만 올라오게 (서면 다리가 널판에 묻히던 것) */
+const DECK_SINK = 0.17;
+const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * 언덕 탐험: 꼭대기 전망대(처음 오르면 파노라마 연출 + 보상), 비탈의 숨은 보물 상자(하루 한 번)
@@ -23,7 +27,7 @@ export class ExploreView {
     // 전망대: 나무 데크 + 벤치 + 이름 표지판
     this.lookouts = HILLS.map((H) => {
       const L = H.lookout;
-      W.place('dock', L.x, L.z, L.rot, 0.75, { collide: false, dynamic: true });
+      W.place('dock', L.x, L.z, L.rot, 0.75, { collide: false, dynamic: true }).position.y -= DECK_SINK;
       const fx = Math.sin(L.rot), fz = Math.cos(L.rot);
       W.place('bench', L.x - fx * 0.9, L.z - fz * 0.9, L.rot + Math.PI, 1, { r: 0.6 });
       const sign = W.place('sign', L.x + fz * 2.2, L.z - fx * 2.2, L.rot, 1, { collide: false, dynamic: true });
@@ -40,8 +44,9 @@ export class ExploreView {
       const m = game.assets.clone('crate');
       m.traverse((o) => { if (o.isMesh) { o.material = cloneMaterial(o.material); o.material.color.multiply(new THREE.Color(0xffe0a0)); o.material.emissive = new THREE.Color(0x553300); o.material.emissiveIntensity = 0.25; } });
       m.scale.setScalar(0.8);
-      m.position.set(c.x, heightAt(c.x, c.z) - 0.05, c.z);
-      m.rotation.y = (c.x * 7 + c.z * 3) % 6.28;
+      m.position.set(c.x, heightAt(c.x, c.z) - 0.09, c.z);
+      m.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...normalAt(c.x, c.z, 0.5))); // 비탈에 맞춰 기울임 (수평으로 두면 반이 묻힘)
+      m.rotateY((c.x * 7 + c.z * 3) % 6.28);
       W.scene.add(m);
       return { ...c, m, glint: Math.random() * 3 };
     });
@@ -59,7 +64,7 @@ export class ExploreView {
       const ok = this.available(c);
       c.m.visible = ok;
       if (!ok) continue;
-      c.m.position.y = heightAt(c.x, c.z) - 0.05 + Math.max(0, Math.sin(this.t * 2 + c.glint)) * 0.04;
+      c.m.position.y = heightAt(c.x, c.z) - 0.09 + Math.max(0, Math.sin(this.t * 2 + c.glint)) * 0.04;
       const d = Math.hypot(c.x - pp.x, c.z - pp.z);
       c.glint -= dt;
       if (d < 14 && c.glint <= 0) { c.glint = 1.6 + Math.random(); this.game.fx.burst(c.x, c.m.position.y + 0.7, c.z, 0xffe27a, 5); }
@@ -89,7 +94,8 @@ export class ExploreView {
     const count = Object.keys(this.seen).length + (first ? 1 : 0);
     g.cinema.play([
       { cam: [[cx, hy + 6.5, cz], [H.x + Math.sin(toCenter) * 18, 1, H.z + Math.cos(toCenter) * 18], 2.2] },
-      { cam: [[cx, hy + 6.5, cz], [H.x, hy + 1.2, H.z], 3.6, { orbit: 0.22 }] },
+      // 말하는 동안에도 마을이 화면 위쪽에 넓게 보이게: 내 뒤에서 앞쪽 14m 를 바라보며 천천히 돔
+      { cam: [[cx, hy + 4.6, cz], [H.x + Math.sin(toCenter) * 14, hy * 0.5, H.z + Math.cos(toCenter) * 14], 2.6, { orbit: 0.06 }] },
       { say: [{ ...me, text: first ? `와… ${H.name}에서 보니 농장이 한눈에 보여! (전망대 ${count}/${HILLS.length})` : newCard ? `오늘 본 ${season.name} 풍경을 엽서에 담을래.` : `역시 ${H.name} 경치는 언제 봐도 좋아.` }] },
       { run: () => {
         // 건너뛰어도 실행되는 기존 컷신 완료 단계. 같은 전망대·계절은 중복 기록하지 않는다.
@@ -124,7 +130,7 @@ export class ExploreView {
       text = `${CROPS[k].emoji} ${CROPS[k].name} 씨앗 3개`; icon = CROPS[k].emoji;
     } else {
       const k = ['fruit_apple', 'fruit_peach', 'fruit_pear', 'fruit_persimmon'][Math.floor(Math.random() * 4)];
-      eco.addItem(k, 2);
+      eco.addItem(k, 2); g.discover?.(k);
       text = `${ITEMS[k].emoji} ${ITEMS[k].name} 2개`; icon = ITEMS[k].emoji;
     }
     // 보물 상자는 중간 보상 (주먹 불끈 + 종소리). 코인은 지갑으로, 물건은 가방으로 — 상자에서 나온 실제 것이 날아감

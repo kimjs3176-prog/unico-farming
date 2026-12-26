@@ -6,6 +6,7 @@
  *  - mgTick: 남은 시간 5초부터 째깍 소리 + 빨간 깜빡임
  */
 import { reward, minigameTier } from '../game/reward.js';
+import { MG_DAILY } from '../game/sim/quests.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
@@ -57,7 +58,7 @@ export function mgIntro(g, o) {
   };
   const key = (e) => {
     if (ui.panel !== p) { window.removeEventListener('keydown', key, true); return; }
-    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); start(); }
+    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) start(); } // 표지판에서 E 를 누른 채면 규칙을 읽기도 전에 시작하지 않게
   };
   window.addEventListener('keydown', key, true);
   go.onclick = start;
@@ -65,15 +66,34 @@ export function mgIntro(g, o) {
   return p;
 }
 
+/** 미니게임 코드를 못 받았을 때: 조용히 멈추지 않고 알림 (다시 누르면 다시 받음) */
+export function mgLoadFail(g, e) {
+  g.ui?.toast?.('⚠️ 미니게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
+  console.warn('미니게임 불러오기 실패', e);
+}
+
+/** 미니게임이 화면을 덮은 동안: 이 키는 미니게임 것 → 뒤의 농장 단축키(Q·I·P·E…)로 새지 않게. 글 쓰는 칸·Tab·Ctrl 조합은 그대로 */
+export function mgHoldKey(e) {
+  const T = e.target?.tagName;
+  if (T === 'INPUT' || T === 'TEXTAREA' || e.code === 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  e.stopPropagation();
+  return true;
+}
+
 /** 3·2·1·시작! (약 2.6초) */
 export function mgCountdown(g) {
+  const before = g.ui?.panel || null;
   return new Promise((resolve) => {
     const el = h('div', 'mg-count');
     document.getElementById('ui').append(el);
     const steps = ['3', '2', '1', '시작!'];
     let i = 0;
     const next = () => {
-      if (i >= steps.length) { el.remove(); resolve(); return; }
+      if (i >= steps.length) {
+        el.remove();
+        if (!before && g.ui?.panel) g.ui.closePanel(); // 세는 동안 연 다른 창은 접고 시작 (창 뒤에서 시간이 가지 않게)
+        resolve(); return;
+      }
       el.innerHTML = `<span class="${i === 3 ? 'go' : ''}">${steps[i]}</span>`;
       g.audio.play(i === 3 ? 'go' : 'count');
       i++;
@@ -95,13 +115,19 @@ export function mgTick(g, left, ref) {
  * @param o { id, icon, title, score, unit, th, lines: [html...], prevBest?, onRetry?, onClose? }
  * @returns 별 개수
  */
+/** 오늘 별 경험치를 몇 판 받았나 (하루 MG_DAILY 판까지, game_progress 가 flags.mgXp 에 셈) */
+export function mgXpText(m, day, id) {
+  const n = m && m.day === (day || 0) ? m.n?.[id] || 0 : 0;
+  return !n ? '' : n >= MG_DAILY ? `✨ 오늘 별 경험치 ${MG_DAILY}판을 다 받았어요 · 내일 또 받아요` : `✨ 오늘 별 경험치 ${n}/${MG_DAILY}판`;
+}
+
 export function mgResult(g, o) {
   const ui = g.ui;
   const prev = o.prevBest ?? bestOf(o.id);
   const isNew = o.score > prev;
   if (isNew) saveBest(o.id, o.score);
   const stars = starsFor(o.score, o.th);
-  if (stars > 0) g.onEvent?.('mgstars', stars, o.id); // 하루 첫 3판까지 별당 경험치
+  if (stars > 0) g.onEvent?.('mgstars', stars, o.id); // 하루 첫 3판까지 별당 경험치 (한 판에 한 번만)
   const p = ui.openPanel(`${o.icon} ${o.title}`);
   p.classList.add('mg-result');
   p.onDismiss = () => { ui.closePanel(); o.onClose?.(); }; // 배경막 탭·✕·Esc 로 닫아도 onClose
@@ -114,6 +140,8 @@ export function mgResult(g, o) {
   p.append(grade);
   if (o.lines?.length) p.append(h('div', 'rows', o.lines.map((t) => `<div class="row">${t}</div>`).join('')));
   p.append(h('div', 'mg-best', `최고 기록 ${Math.max(prev, o.score)}${o.unit}`));
+  const xpLine = mgXpText(g.flags?.mgXp, g.world?.day, o.id);
+  if (xpLine) p.append(h('div', 'mg-best', xpLine));
   const btns = h('div', 'mg-btns');
   if (o.onRetry) { const r = h('button', 'ghost', '🔁 다시 하기'); r.onclick = () => { ui.closePanel(); o.onRetry(); }; btns.append(r); }
   const ok = h('button', 'gold', '확인');
@@ -142,7 +170,6 @@ export function mgResult(g, o) {
         // 결과 보상: 통과는 주먹 불끈, 별 셋·새 기록은 만세 (소리도 등급대로)
         const tier = minigameTier(stars, isNew);
         if (tier) reward(g, tier);
-        g.onEvent?.('mgstars', stars, o.id); // 별 수 (경험치·도전 과제가 씀)
       }, 220 * stars + 200);
     }
   };

@@ -61,6 +61,42 @@ export function createLampHalos(heads) {
   return mesh;
 }
 
+/** 놓인 등 모델의 머리(전구 한가운데) 자리. 전구를 못 찾으면 null */
+export function lampHeadOf(obj) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  obj.traverse((o) => { if (isLampBulb(o)) box.expandByObject(o); });
+  return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
+}
+
+/** 바닥 불빛 고임의 지름(m)·가장 밝을 때 진하기 (마을 가로등과 같게) */
+export const POOL = { size: 6.5, color: 0xff8f3c, max: 0.42 };
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), ONE = new THREE.Vector3(1, 1, 1);
+/** (x, z) 에서 비탈에 맞춘 고임의 자리·기울기 (둘레 네 점의 높이로 구함, 볼록한 땅에도 묻히지 않게 조금 띄움) */
+export function poolPose(x, z, heightAt, r = POOL.size * 0.35) {
+  const e = heightAt(x + r, z), w = heightAt(x - r, z), s = heightAt(x, z + r), n = heightAt(x, z - r), c = heightAt(x, z);
+  const up = new THREE.Vector3((w - e) / (2 * r), 1, (n - s) / (2 * r)).normalize();
+  const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(FLAT);
+  return { position: new THREE.Vector3(x, Math.max(c, (e + w + n + s) / 4) + 0.03 + Math.abs((e + w + n + s) / 4 - c) * 0.5, z), quaternion };
+}
+/** 바닥 불빛 고임 여러 개를 그리기 1번에 (poses: poolPose 배열). 없으면 null */
+export function createLampPools(spots, map = null) {
+  if (!spots?.length) return null;
+  const mat = new THREE.MeshBasicMaterial({ map, color: POOL.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(POOL.size, POOL.size), mat, spots.length), m = new THREE.Matrix4();
+  spots.forEach((p, i) => mesh.setMatrixAt(i, m.compose(p.position, p.quaternion, ONE)));
+  mesh.computeBoundingSphere();
+  mesh.renderOrder = 1;
+  mesh.name = 'lampPools';
+  mesh.visible = false;
+  return mesh;
+}
+export function setLampPools(mesh, k) {
+  if (!mesh) return;
+  mesh.visible = k > 0.02;
+  mesh.material.opacity = k * POOL.max;
+}
+
 export function setLampHalo(mesh, k) {
   if (!mesh) return;
   const v = Math.max(0, Math.min(1, k));

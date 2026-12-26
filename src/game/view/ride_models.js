@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeSiblings } from '../assets.js';
 
 /**
  * 코드로 만든 마을 탈것 모델 (트랙터는 GLB, 자전거·농장 카트는 여기서)
@@ -41,6 +42,15 @@ function bikeWheel(name, z) {
   for (let i = 0; i < 4; i++) { const s = mesh(new THREE.BoxGeometry(0.012, 0.56, 0.012), mat(C.steel, { rough: 0.35, metal: 0.6 })); s.rotation.x = (i * Math.PI) / 4; s.castShadow = false; w.add(s); }
   w.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 10).rotateZ(Math.PI / 2), mat(C.steel, { metal: 0.5 })));
   return w;
+}
+
+/** 따로 움직이지 않는 부품끼리 한 덩어리로 (그리기 횟수를 줄임: 카트 39 → 7). 바퀴·조향·종은 따로 움직이므로 그 안에서만 묶음 */
+function joinParts(g) {
+  const groups = [g];
+  g.traverse((o) => { if (o !== g && !o.isMesh && o.children.length) groups.push(o); });
+  for (const o of groups) mergeSiblings(o, true);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
 }
 
 /** 민트색 마을 자전거 (앞 바구니에 당근·꽃) */
@@ -88,7 +98,7 @@ export function makeBike() {
   const fw = bikeWheel('WheelF', 0.1);
   steer.add(fw);
   g.add(steer);
-  return g;
+  return joinParts(g);
 }
 
 /** 자동차 바퀴 (축 = X) */
@@ -131,9 +141,9 @@ export function makeCart() {
   g.add(mesh(new THREE.BoxGeometry(0.42, 0.3, 0.36), mat(0xb98a55, { rough: 0.9 }), -0.28, 0.91, -0.8));
   g.add(mesh(new THREE.BoxGeometry(0.42, 0.04, 0.36), mat(C.carrot), -0.28, 1.07, -0.8));
   g.add(mesh(new THREE.SphereGeometry(0.16, 12, 10), mat(0x8fd05e, { rough: 0.8 }), 0.25, 0.92, -0.72), mesh(new THREE.SphereGeometry(0.13, 12, 10), mat(0x6dbb4f, { rough: 0.8 }), 0.3, 0.9, -1.05));
-  // 지붕 (줄무늬 차양) + 기둥 4개
-  for (const [x, z] of [[-0.58, 0.45], [0.58, 0.45], [-0.58, -0.4], [0.58, -0.4]]) g.add(tube([x, 0.9, z], [x, 1.85, z * 0.95], 0.03, mat(C.steel, { metal: 0.5, rough: 0.4 })));
-  for (let i = 0; i < 5; i++) g.add(mesh(new THREE.BoxGeometry(0.28, 0.06, 1.1), mat(i % 2 ? C.cream : C.red, { rough: 0.6 }), -0.56 + i * 0.28, 1.88, 0.02));
+  // 지붕 (줄무늬 차양) + 기둥 4개: 탄 유니코의 뿔·모자가 뚫고 나오지 않는 높이
+  for (const [x, z] of [[-0.58, 0.45], [0.58, 0.45], [-0.58, -0.4], [0.58, -0.4]]) g.add(tube([x, 0.9, z], [x, 2.17, z * 0.95], 0.03, mat(C.steel, { metal: 0.5, rough: 0.4 })));
+  for (let i = 0; i < 5; i++) g.add(mesh(new THREE.BoxGeometry(0.28, 0.06, 1.1), mat(i % 2 ? C.cream : C.red, { rough: 0.6 }), -0.56 + i * 0.28, 2.2, 0.02));
   // 바퀴: 앞 두 개는 조향
   for (const [n, x] of [['L', -0.62], ['R', 0.62]]) {
     const s = new THREE.Group();
@@ -143,5 +153,5 @@ export function makeCart() {
     s.add(w);
     g.add(s, carWheel(`WheelB${n}`, x, -0.8));
   }
-  return g;
+  return joinParts(g);
 }

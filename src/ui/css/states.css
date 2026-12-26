@@ -1,6 +1,8 @@
 /* 여러 조각에 걸친 상태 규칙 (운전 중 E·☰ 숨김, 컷신 중 HUD 숨김, 누르는 메뉴 층 등) — style.css 안에서 마지막 (theme.css 는 그 뒤에 읽힘) */
 /* 트랙터 운전 중(#ui.driving): 운전 버튼과 겹치는 E·☰ 숨김 (내리기는 운전 버튼에 있음) */
 #ui.driving .touch-btn, #ui.driving .bar-toggle { display: none; }
+/* 넓은 화면: 채팅 단추를 왼쪽 회전 단추 위로 (밑에 깔려 누를 수 없던 것) */
+@media (min-width: 601px) and (min-height: 501px) { #ui.driving > .chat { bottom: 108px; } }
 /* 카메라 버튼: 운전 버튼·펼친 행동 막대(E 버튼이 올라감)·컷신과 겹치지 않게 숨김 */
 #ui.driving .cam-pad, #ui.bar-open .cam-pad, body.cine .cam-pad, #ui.driving .jump-btn, #ui.bar-open .jump-btn, body.cine .jump-btn { display: none; }
 /* 논 상태 띠(폰: 맨 아래)도 펼친 행동 막대·운전 버튼·컷신과 겹치지 않게 */

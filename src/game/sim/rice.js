@@ -13,6 +13,7 @@ export const RICE_STAGES = [
   { name: '황금 들녘', water: [0, 1.5], time: 40 }, // 물떼기
 ];
 export const WATER_MAX = 10;
+export const WATER_STEP = 2.5; // 물 대기·빼기 한 번에 움직이는 최대(cm)
 export const EVAPORATION = 0.045; // cm/초
 export const RAIN_GAIN = 0.35; // cm/초
 
@@ -36,10 +37,10 @@ export class RiceSim {
     if (p.state === 'ripe') return [{ type: 'harvest', label: '벼 베기 (수확)' }];
     if (p.state === 'growing') {
       const st = RICE_STAGES[p.stage];
-      const acts = [];
+      const acts = []; // 물부터: 물이 얕으면 잡초가 훨씬 빨리 자람
+      if (p.water < st.water[0]) acts.push({ type: 'water', label: `물 대기 (적정 ${st.water[0]}~${st.water[1]}cm)` });
+      else if (p.water > st.water[1]) acts.push({ type: 'drain', label: `물 빼기 (적정 ${st.water[0]}~${st.water[1]}cm)` });
       if (p.weeds > 0) acts.push({ type: 'weed', label: `잡초 뽑기 (${p.weeds})` });
-      if (p.water < st.water[0]) acts.push({ type: 'water', label: `물 대기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
-      else if (p.water > st.water[1]) acts.push({ type: 'drain', label: `물 빼기 (현재 ${p.water.toFixed(1)}cm, 적정 ${st.water[0]}~${st.water[1]})` });
       if (!acts.length) acts.push({ type: 'check', label: `${st.name} · 물 ${p.water.toFixed(1)}cm 적정 · 품질 ${Math.round(p.quality)}` });
       return acts;
     }
@@ -55,8 +56,16 @@ export class RiceSim {
     this.emit('plant', i);
     return true;
   }
-  water(i, amount = 2.5) { const p = this.paddies[i]; if (p.state !== 'growing' && p.state !== 'flooded') return false; p.water = Math.min(WATER_MAX, p.water + amount); this.emit('water', i); return true; }
-  drain(i, amount = 2.5) { const p = this.paddies[i]; if (p.state !== 'growing') return false; p.water = Math.max(0, p.water - amount); this.emit('drain', i); return true; }
+  water(i, amount = WATER_STEP) { const p = this.paddies[i]; if (p.state !== 'growing' && p.state !== 'flooded') return false; p.water = Math.min(WATER_MAX, p.water + amount); this.emit('water', i); return true; }
+  drain(i, amount = WATER_STEP) { const p = this.paddies[i]; if (p.state !== 'growing') return false; p.water = Math.max(0, p.water - amount); this.emit('drain', i); return true; }
+  /**
+   * 한 번에 대거나 뺄 물(cm, 최대 2.5): 적정 범위 안에서 멈춤 (모 단계는 폭이 2cm 라 2.5cm 를 다 움직이면 늘 지나침)
+   * 대기는 범위의 3/4 높이(곧 증발하므로), 빼기는 가운데까지
+   */
+  waterStep(i) {
+    const p = this.paddies[i], [lo, hi] = RICE_STAGES[p.stage].water;
+    return p.water < lo ? Math.min(WATER_STEP, lo + (hi - lo) * 0.75 - p.water) : Math.min(WATER_STEP, Math.max(0, p.water - (lo + hi) / 2));
+  }
   weed(i) { const p = this.paddies[i]; if (!p.weeds) return false; p.weeds--; this.emit('weed', i); return true; }
 
   /** 수확: 벼 개수와 품질(0~100) 반환, 논은 dry 로 */
@@ -78,7 +87,9 @@ export class RiceSim {
     const lv = this.skillLevel;
     this.paddies.forEach((p, i) => {
       if (p.state === 'flooded' || p.state === 'growing' || p.state === 'ripe') {
-        p.water = Math.max(0, Math.min(WATER_MAX, p.water - EVAPORATION * dt + (raining ? RAIN_GAIN * dt : 0)));
+        // 비는 지금 단계의 알맞은 높이까지만 채움 (오래 오는 비에 물 빼기만 되풀이하지 않게)
+        const cap = Math.max(p.water, p.state === 'growing' ? RICE_STAGES[p.stage].water[1] : WATER_MAX);
+        p.water = Math.max(0, Math.min(WATER_MAX, cap, p.water - EVAPORATION * dt + (raining ? RAIN_GAIN * dt : 0)));
       }
       if (p.state !== 'growing') return;
       const st = RICE_STAGES[p.stage];
@@ -105,6 +116,24 @@ export class RiceSim {
 }
 
 function fresh() { return { state: 'dry', stage: 0, progress: 0, water: 0, quality: 50, weeds: 0 }; }
+
+/** 논두렁 높이(m)와 가장자리에서 올라서는 거리 */
+export const BUND_H = 0.22, BUND_EASE = 0.2;
+/** 한 방향에서 논 밖으로 벗어난 거리 (안이면 0) */
+const outOf = (v, len) => (v < 0 ? -v : v > len ? v - len : 0);
+/** 한 칸 안에서 둑까지 거리 (둑 위면 0) */
+const toBund = (u, bund, per) => (u <= bund ? 0 : Math.min(u - bund, per - u));
+/** (x, z) 에서 논두렁을 밟는 높이. P = LAYOUT.paddy { cols, rows, size, bund, x0, z0 } */
+export function bundLift(P, x, z) {
+  const per = P.size + P.bund, vx = x - P.x0, vz = z - P.z0;
+  const ox = outOf(vx, P.cols * per + P.bund), oz = outOf(vz, P.rows * per + P.bund);
+  if (ox >= BUND_EASE || oz >= BUND_EASE) return 0; // 논 밖 (캐릭터마다 매 프레임 부르므로 먼저 걸러냄)
+  const dx = ox || toBund(vx % per, P.bund, per), dz = oz || toBund(vz % per, P.bund, per);
+  const d = Math.min(Math.max(dx, oz), Math.max(dz, ox)); // 세로 둑 / 가로 둑 가운데 가까운 쪽
+  if (d >= BUND_EASE) return 0;
+  const t = 1 - d / BUND_EASE;
+  return BUND_H * t * t * (3 - 2 * t);
+}
 
 /** 탈곡: 연타 게이지(0~1) → 벼 → 쌀 변환 효율 */
 export function thresh(paddyCount, gauge) {

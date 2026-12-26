@@ -1,4 +1,5 @@
 import { cloneMaterial } from '../surface.js';
+import { keepFocus } from '../../ui/keep_focus.js';
 import { shoreR, shoreDist } from '../terrain.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
@@ -8,6 +9,7 @@ import { SEASON } from '../sim/season.js';
 import { RODS } from '../sim/angling.js';
 import { signTexture, attachSign } from './koat_view.js';
 import { villagerName } from '../species.js';
+import { touchUI } from '../input.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
@@ -118,7 +120,7 @@ export class LakeView {
       game.audio.play('splash', on ? 0.9 : 0.4);
       if (on) {
         game.onEvent('swim');
-        const t = '🏊 첨벙! 헤엄치는 중이에요. 물속에서 반짝이는 곳에 가면 잠수해서 보물을 찾을 수 있어요 (E)';
+        const t = '🏊 첨벙! 헤엄치는 중이에요. 물속에서 반짝이는 곳에 가면 잠수해서 보물을 찾을 수 있어요' + (touchUI() ? '' : ' (E)');
         if (game.ui.tip) game.ui.tip('swim', t); // 한 번만 뜨는 팁 (예전 swimTip 표시는 tip.js 가 옮김)
         else if (!game.flags.swimTip) { game.flags.swimTip = true; game.ui.toast(t); }
       }
@@ -323,7 +325,8 @@ export class LakeView {
     const g = this.game, A = g.angling, eco = g.economy, ui = g.ui;
     const p = ui.openPanel('🎣 유니코 낚시 가게');
     p.dataset.kind = 'lakeshop';
-    const render = () => {
+    const render = () => keepFocus(p, draw);
+    const draw = () => {
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
       body.append(h('div', 'chip', `🪙 보유 <span class="money">${eco.money.toLocaleString()}</span> 코인`));
@@ -331,7 +334,7 @@ export class LakeView {
       const rows = h('div', 'rows');
       for (const [i, r] of RODS.entries()) {
         const own = i <= A.rod, cur = i === A.rod, next = i === A.rod + 1;
-        const row = h('div', 'row', `<span>${r.emoji}</span><span class="nm">${r.name}${cur ? ' <span class="qty">사용 중</span>' : ''}<br><small>${r.desc} · 버팀 ×${r.tension} · 감기 ×${r.reel}</small></span><span class="pr">${own ? '보유' : `${r.price.toLocaleString()}🪙 · Lv.${r.level}`}</span>`);
+        const row = h('div', 'row shop-row', `<span>${r.emoji}</span><span class="nm">${r.name}${cur ? ' <span class="qty">사용 중</span>' : ''}<br><small>${r.desc} · 버팀 ×${r.tension} · 감기 ×${r.reel}</small></span><span class="pr">${own ? '보유' : `${r.price.toLocaleString()}🪙 · Lv.${r.level}`}</span>`);
         if (next) {
           const c = A.canUpgrade(eco.money, g.quests.level);
           const b = h('button', '', c.ok ? '구매' : c.reason === 'level' ? `Lv.${c.need} 필요` : '코인 부족');
@@ -346,13 +349,13 @@ export class LakeView {
             render();
           };
           row.append(b);
-        }
+        } else if (!own) row.append(h('small', 'rod-lock', `🔒 ${RODS[i - 1].name} 먼저`));
         rows.append(row);
       }
       body.append(rows);
       body.append(h('h3', '', '🪱 떡밥 (던질 때 1개씩: 입질이 빨라지고 희귀한 물고기가 잘 와요)'));
       const bt = ITEMS.bait;
-      const br = h('div', 'row', `<span>${bt.emoji}</span><span class="nm">${bt.name} <span class="qty">보유 ${eco.count('bait')}</span></span><span class="pr">${bt.price}🪙</span>`);
+      const br = h('div', 'row shop-row', `<span>${bt.emoji}</span><span class="nm">${bt.name} <span class="qty">보유 ${eco.count('bait')}</span></span><span class="pr">${bt.price}🪙</span>`);
       for (const n of [1, 5, 10]) {
         const cost = n === 10 ? bt.price * 9 : bt.price * n; // 10개 묶음은 1개 덤
         const b = h('button', '', n === 10 ? `10개 (${cost}🪙)` : `${n}개`);

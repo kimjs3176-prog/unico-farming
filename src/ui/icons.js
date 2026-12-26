@@ -33,11 +33,11 @@ export function ico(name, cls = '') {
 export const SEASON_ICO = { '🌸': 'spring', '☀️': 'sun', '☀': 'sun', '🍁': 'autumn', '❄️': 'winter', '❄': 'winter' };
 
 /** 날씨 상태(describeWeather 결과) → 아이콘 (weather.js 의 이모지는 그대로 두고 코드·종류로 고름) */
-export function weatherIco(w) {
-  if (!w) return 'sun';
+export function weatherIco(w, night = w?.isDay === false) { // night: 게임 시계의 밤 (안 주면 실제 낮밤)
+  if (!w) return night ? 'moon' : 'sun';
   const k = w.kind;
-  if (k === 'clear') return w.isDay === false ? 'moon' : w.code === 1 ? 'suncloud' : 'sun';
-  if (k === 'cloudy') return w.code === 2 ? 'suncloud' : 'cloud';
+  if (k === 'clear') return night ? 'moon' : w.code === 1 ? 'suncloud' : 'sun';
+  if (k === 'cloudy') return w.code === 2 && !night ? 'suncloud' : 'cloud';
   return { fog: 'fog', rain: 'rain', snow: 'snow', storm: 'storm' }[k] || 'cloud';
 }
 

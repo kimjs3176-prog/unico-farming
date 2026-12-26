@@ -99,6 +99,7 @@ function clientIp(peer, xff, trustProxy = TRUST_PROXY) {
 }
 
 wss.on('connection', (ws, req) => {
+  ws.on('error', () => {}); // 맨 먼저: 바로 거절하는 접속이 잘못된 프레임을 보내도 서버가 죽지 않게
   const ip = clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for']);
   if (ALLOWED.length && !ALLOWED.includes(req.headers.origin)) return ws.close(1008, 'origin');
   if ((perIp.get(ip) || 0) >= MAX_PER_IP) return ws.close(1013, 'too many');
@@ -132,7 +133,6 @@ wss.on('connection', (ws, req) => {
     const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip);
     if (player) rooms.leave(player);
   });
-  ws.on('error', () => {});
 });
 
 setInterval(() => rooms.tick(), TICK_MS);

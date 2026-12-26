@@ -33,7 +33,7 @@ test('claim 은 gainXp 를 거치고 합계는 그대로', () => {
 
 const mockGame = () => {
   const g = {
-    quests: new Quests(), flags: {}, decor: { sim: new DecorSim() }, costume: new CostumeSim(), saveTimer: 0, world: { day: 1 },
+    quests: new Quests(), flags: {}, decor: { sim: new DecorSim() }, costume: new CostumeSim(), saveTimer: 0, world: { day: 1 }, economy: { money: 0 }, audio: { play() {} },
     ui: { toast() {}, xpFloat() {} }, npcs: { grantTitle(t) { g.flags.title = t; } }, autoplay: { on: false },
   };
   return Object.assign(g, GameProgress);
@@ -110,6 +110,7 @@ test('Lv.7 선물 의상: 표에 있는 옷 중 아직 없는 첫 것 (한복 �
   const g = mockGame();
   g.levelGifts(6, 7, { quiet: true });
   assert.ok(g.costume.has('hanbok'), '레벨 선물로 한복이 옷장에');
+  assert.equal(g.quests.progress.cos4, 1, "선물로 받은 옷도 '옷장 수집가' 에 셈");
 });
 
 test('따라갈 목표 없을 때 목표: 바뀔 때만 새로 만듦 (매 프레임 같은 객체)', () => {

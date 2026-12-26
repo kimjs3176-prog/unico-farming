@@ -13,7 +13,7 @@
 import { addToLedger, reserveBudget, limits, nextReset } from './budget.js';
 import { MAX_PLAYERS, MAX_ROOMS } from './limits.js';
 import { sanitizeAct, sanitizeGid, ACT_LIMIT, LOOK_MS, validClientId, giftEnvelope } from '../../server/rooms.js';
-import { sanitizeContrib, rollGoal, addContrib, nextGoal, goalMsg, rateOk, contribKey, GOAL_FLUSH_MS } from '../../server/goal.js';
+import { sanitizeContrib, rollGoal, addContrib, finishGoal, missedGoals, goalMsg, rateOk, contribKey, GOAL_FLUSH_MS } from '../../server/goal.js';
 
 const LEDGER = '__ledger__';
 const MAX_MSG = 4096;           // 메시지 최대 길이(바이트)
@@ -284,6 +284,7 @@ export class FarmRoom {
       ws.serializeAttachment(p);
       const n = this.players().length;
       ws.send(JSON.stringify({ t: 'welcome', id: p.id, room: p.room, count: n, players: this.players().filter((x) => x.id !== p.id).map((x) => this.pub(x)), goal: goalMsg(this.goalState?.goal, this.goalState?.tally) }));
+      for (const d of missedGoals(this.goalState, p)) ws.send(JSON.stringify(d)); // 나가 있는 동안 다 채워진 목표의 보상
       this.broadcast({ t: 'joined', p: this.pub(p), count: n }, p.id);
       return;
     }
@@ -310,8 +311,7 @@ export class FarmRoom {
       if (!addContrib(goal, st.tally, contribKey(p), m.n).changed) return;
       if (goal.done) {
         this.goalDone.push({ goal: { ...goal }, tally: { ...st.tally } });
-        const next = nextGoal(goal);
-        if (next) this.goalState = { goal: next, tally: {} };
+        this.goalState = finishGoal(st);
       }
       this.goalLater();
     } else if (m.t === 'ping') {

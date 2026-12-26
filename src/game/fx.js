@@ -32,6 +32,23 @@ export function faceToward(facing, px, pz, cx, cz, turn = ITEM_GET.turn) {
 }
 const easeOutBack = (k) => { const c = 1.70158; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
 
+/**
+ * 바닥·젖음 상태별 발밑 입자 스타일 (집 안 마루는 null — 실내에서 흙먼지가 튀지 않게)
+ * @param {'floor'|'wood'|'snow'|'stone'|'dirt'|'grass'|undefined} surface
+ * @param {boolean} wet
+ */
+export function dustStyle(surface, wet = false) {
+  if (surface === 'floor') return null;
+  if (surface === 'snow') return { color: 0xf2f7ff, opacity: 0.82, scale: 1.05, vy: 0.55, grow: 2.0 };
+  if (wet) return { color: 0x9fd8f5, opacity: 0.75, scale: 0.72, vy: 0.85, grow: 1.4 };
+  if (surface === 'dirt') return { color: 0xc9a374, opacity: 0.72, scale: 1.0, vy: 0.5, grow: 2.2 };
+  if (surface === 'grass') return { color: 0xd9e0c2, opacity: 0.62, scale: 0.9, vy: 0.5, grow: 2.1 };
+  if (surface === 'stone' || surface === 'wood') return { color: 0xdcdad2, opacity: 0.45, scale: 0.75, vy: 0.4, grow: 1.8 };
+  return { color: 0xe9dcc0, opacity: 0.7, scale: 1.0, vy: 0.5, grow: 2.2 };
+}
+
+const TOSS_G = 9.8; // 던진 알갱이 중력
+
 /** 간단 이펙트: 떠오르는 이모지, 물방울 */
 export class FX {
   constructor(scene, quality = null) {
@@ -45,7 +62,7 @@ export class FX {
     this.group = new THREE.Group();
     this.group.name = 'fx';
     scene.add(this.group);
-    this.pool = { star: [], dust: [], drop: [] };
+    this.pool = { star: [], dust: [], drop: [], grain: [] };
     this.dropGeo = new THREE.SphereGeometry(0.06, 6, 5);
     this.dropMat = new THREE.MeshBasicMaterial({ color: 0x6fc3e8, transparent: true, opacity: 0.9 });
   }
@@ -117,13 +134,43 @@ export class FX {
     for (let i = 0; i < 14; i++) {
       const m = this._take('drop', make);
       if (!m) break;
+      m.scale.setScalar(1);
       m.position.set(x + (Math.random() - 0.5) * 1.6, 1.4 + Math.random() * 0.5, z + (Math.random() - 0.5) * 1.6);
       this.items.push({ obj: m, life: 0.6 + Math.random() * 0.4, vy: -2 - Math.random() * 2, kind: 'drop' });
     }
   }
 
-  /** 발밑 흙먼지 (걷기 착지마다) */
-  dust(x, z) {
+  /**
+   * 손에서 땅으로 던지듯 떨어지는 알갱이 n개 (물뿌리개 물줄기·씨앗·모이·퇴비)
+   * from(월드 Vector3) → (x, y, z) 둘레 spread(m). color 없으면 물방울. 품질 상한은 다른 입자와 함께
+   */
+  toss(from, x, y, z, { n = 4, spread = 0.4, time = 0.32, color = null } = {}) {
+    const kind = color == null ? 'drop' : 'grain';
+    const make = () => new THREE.Mesh(this.dropGeo, this.dropMat);
+    for (let i = 0; i < n; i++) {
+      const m = this._take(kind, make);
+      if (!m) break;
+      if (color != null) { m.material = this._grainMat(color); m.scale.setScalar(0.62); } else m.scale.setScalar(0.75);
+      const T = time * (0.85 + Math.random() * 0.3);
+      m.position.copy(from);
+      this.items.push({
+        obj: m, life: T, kind, g: TOSS_G, vy: (y - from.y) / T + 0.5 * TOSS_G * T,
+        vx: (x + (Math.random() - 0.5) * 2 * spread - from.x) / T, vz: (z + (Math.random() - 0.5) * 2 * spread - from.z) / T,
+      });
+    }
+  }
+
+  /** 알갱이 재질: 색마다 하나를 함께 씀 */
+  _grainMat(color) {
+    const M = (this.grainMats ||= new Map());
+    if (!M.has(color)) M.set(color, new THREE.MeshLambertMaterial({ color }));
+    return M.get(color);
+  }
+
+  /** 발밑 먼지·눈·물방울 (걷기·달리기·착지마다, 바닥과 날씨에 맞춤) */
+  dust(x, z, surface, wet = false) {
+    const st = dustStyle(surface, wet);
+    if (!st) return;
     if (!this.dustGeo) {
       this.dustGeo = new THREE.SphereGeometry(0.09, 6, 4);
       this.dustMat = new THREE.MeshBasicMaterial({ color: 0xe9dcc0, transparent: true, opacity: 0.7, depthWrite: false });
@@ -134,10 +181,11 @@ export class FX {
     for (let i = 0; i < 3; i++) {
       const m = this._take('dust', make);
       if (!m) break;
-      m.material.opacity = 0.7;
-      m.scale.setScalar(1);
+      m.material.color.setHex(st.color);
+      m.material.opacity = st.opacity;
+      m.scale.setScalar(st.scale);
       m.position.set(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5);
-      this.items.push({ obj: m, life: 0.45, vy: 0.5, grow: 2.2, fade: true, kind: 'dust' });
+      this.items.push({ obj: m, life: 0.45, vy: st.vy, grow: st.grow, fade: true, kind: 'dust' });
     }
   }
 
@@ -380,6 +428,7 @@ export class FX {
       const it = this.items[i];
       it.life -= dt;
       it.obj.position.y += it.vy * dt;
+      if (it.g) { it.obj.position.x += it.vx * dt; it.obj.position.z += it.vz * dt; it.vy -= it.g * dt; }
       if (it.star) {
         const v = it.obj.userData.v;
         v.y -= 6 * dt;

@@ -2,7 +2,7 @@ import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { Unico } from '../unico.js';
 import { LAYOUT } from '../world.js';
-import { VILLAGERS } from '../sim/villagers.js';
+import { VILLAGERS, likesText } from '../sim/villagers.js';
 import { CROPS } from '../sim/crops.js';
 import { VILLAGER_SPECIES, villagerName } from '../species.js';
 import { talkShot, speakerShot, cheatYaw, liftFor, hudFrac } from '../cutscene.js';
@@ -42,6 +42,8 @@ const STARTLE = ['깜짝이야!', '으악! 트랙터다!', '조심해~!', '어�
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** 시선: 이만큼(m) 안이면 플레이어 얼굴을 봄, 이만큼 밖으로 2초 지나면 그만 봄. 몸은 고개 한계(1.1rad)를 1.2초 넘게 넘어야 돌림 */
 const LOOK_IN = 6, LOOK_OUT = 7, LOOK_OUT_T = 2, BODY_TURN = 1.1, BODY_TURN_T = 1.2, HERO_LOOK = 3.5;
+/** 감정표현에 주민이 답하는 몸짓과 답하기까지(s) */
+const REPLY = { wave: 'wave', heart: 'heart', cheer: 'cheer', think: 'nod', present: 'glad', megaphone: 'nod' }, REPLY_WAIT = 0.7;
 /** 일과 걷기: 속도(m/s), 카메라에서 이만큼 멀면 걷지 않고 바로 옮김, 밤에 플레이어가 이만큼 멀면 졸기 */
 const WALK_SPD = 1.6, SNAP_FAR = 30;
 /** 밤 졸기: 플레이어가 7m 밖에 3초 넘게 있으면 졸고, 5m 안으로 오면 깸 (경계를 오가도 깜빡이지 않게). 깨며 하는 한마디는 하룻밤 한 번 */
@@ -56,6 +58,9 @@ const FX_NEAR = 15;
 const FIREFLY_N = 5;
 /** 같은 자리인가 (일과 자리는 좌표로 비교 — 밤 12시를 넘을 때 같은 벤치가 다른 칸이어도 움직이지 않게) */
 const sameSpot = (a, b) => a === b || (!!a && !!b && a.x === b.x && a.z === b.z);
+/** 낚시 가게 처마 밑 (가게를 볼 때): 우산을 펴면 간판을 뚫어서 안 폄 */
+export const underAwning = (id, p) => id === 'fisher' && Math.hypot(p.x - LAYOUT.npcs.fisher.x, p.z - LAYOUT.npcs.fisher.z) < 1;
+
 /** 비 올 때 우산 색 (두 색 줄무늬): 여우 주황, 강아지 노랑, 할머니 꽃분홍, 너구리 보라, 토끼 하늘, 고양이 파랑 */
 const UMB_COLORS = { merchant: [0xf28c28, 0xffe2b8], researcher: [0x8e7cc3, 0xe6defa], guide: [0xf6c63c, 0xfff3c4], granny: [0xe86a92, 0xfff0f4], kid: [0x6cc4ec, 0xffffff], fisher: [0x3170c9, 0xd6e6fb] };
 /** 가로 화면 대화 구도: 카메라 높이·시선 높이 상한 — 아래 대화창(선택지 6개면 화면 아래 약 64%)이 얼굴을 가리지 않게
@@ -170,6 +175,15 @@ export class NPCs {
     this.harvestCooldown = 8;
   }
 
+  /** 플레이어가 이 주민에게 감정표현을 함 → 돌아보고 답 (걷거나 자거나 이야기 중이면 그대로) */
+  reply(e, pose) {
+    const act = REPLY[pose], p = e.u.group.position, q = this.game.player.position;
+    if (!act || e.u.moving || e.dozing || this.talking) return;
+    e.replyAct = act;
+    e.replyT = REPLY_WAIT;
+    e.turnTo = Math.atan2(q.x - p.x, q.z - p.z);
+  }
+
   update(dt, playerPos) {
     if (this.harvestCooldown > 0) this.harvestCooldown -= dt;
     let hit = null, hd = TALK_R, hs = Infinity;
@@ -190,7 +204,8 @@ export class NPCs {
       this._routine(e, dt, d, hour, rain, talking, cam, fest && (!festLow || FEST_LOW.includes(e.id)) ? fest : null);
       if (e.foodT > 0 && (e.foodT -= dt) <= 0 && u.holding === 'festfood') u.holding = null; // 건넨 축제 음식은 잠깐 들고 있다 내림
       // 비: 우산 (바뀔 때만)
-      if (!!e.umb !== rain) { e.umb = rain; u.setUmbrella(rain, UMB_COLORS[e.id]); }
+      const umb = rain && !underAwning(e.id, p);
+      if (!!e.umb !== umb) { e.umb = umb; u.setUmbrella(umb, UMB_COLORS[e.id]); }
       if (e.route) this._walkRoute(e, dt);
       // 꼬마는 들판을 돌아다님 (플레이어가 가까우면 멈춰서 바라봄, 비 오면 좁은 곳에서만)
       else if (e.n.wander && !e.cur?.at && d > 3 && !talking) this._wander(e, dt, rain);
@@ -229,6 +244,11 @@ export class NPCs {
             else if (u.species.id === 'fox' && u.hearts >= 3) { u.playAction('wave', 1.5); e.turnTo = Math.atan2(playerPos.x - p.x, playerPos.z - p.z); }
           }
         } else if (d > 6) e.near = false;
+      }
+      // 감정표현을 받으면 잠깐 뒤 몸을 돌려 답함
+      if (e.replyT > 0 && (e.replyT -= dt) <= 0 && !u.moving && !talking && !e.dozing) {
+        u.playAction(e.replyAct, 1.8);
+        e.idle = 0;
       }
       // 밤: 플레이어가 멀면 꾸벅꾸벅 (💤), 가까이 오면 깸 (밤낚시·반딧불이 자리는 깨어 있음)
       if (!e.dozing && night && d > DOZE_FAR && !walking && !talking && (!u.action || u.action === e.cur?.act) && !e.cur?.awake) {
@@ -640,8 +660,8 @@ export class NPCs {
     if (r.gained) g.ui.toast(`💕 ${e.name}${josa(e.name, '와/과')} 오늘 첫 인사! 우정 +${r.gained}`);
     this.applyRewards(e, r);
     const id = e.id, color = NPC_COLOR[id] || '#30b6aa';
-    // 우정 하트: 이름표 옆 작은 글씨(sub)로 ♥/♡ (hearts/heartsMax 도 함께 넘김)
-    const who = () => { const h = g.villagers.hearts(id); return { speaker: e.u, name: `${ROLE_ICON[id] || ''} ${e.name}`, color, sub: `${'♥'.repeat(h)}${'♡'.repeat(5 - h)}`, hearts: h, heartsMax: 5 }; };
+    // 우정 하트: 이름표 옆 그림 하트 (hearts/heartsMax)
+    const who = () => { const h = g.villagers.hearts(id); return { speaker: e.u, name: `${ROLE_ICON[id] || ''} ${e.name}`, color, hearts: h, heartsMax: 5 }; };
     // 오늘 할 말: 계절·날씨·밤·하트·축제·한 일에 맞는 줄 (그날 첫 대화는 지금 상황에 맞는 줄 먼저), 이 대화에서 한 말은 다시 안 함
     const said = [];
     const next = (prefer = false) => {
@@ -672,8 +692,8 @@ export class NPCs {
       const choices = [];
       const have = req.done ? 0 : g.economy.count(req.item);
       // 아직 모자란 부탁: 잠긴 줄(locked)로 보여 주고, 누르면 몇 개 더 필요한지 알려 줌
-      if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req)} · 보유 ${have}/${req.n}`, value: 'req' });
-      choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : '', value: 'gift', disabled: v.lastGift === g.world.day });
+      if (!req.done) choices.push(have < req.n ? { label: '🔒 📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`, value: 'req', locked: true } : { label: '📝 부탁 들어주기', note: `${g.villagers.describeRequest(req, id)} · 보유 ${have}/${req.n}`, value: 'req' });
+      choices.push({ label: '🎁 선물하기', note: v.lastGift === g.world.day ? '오늘은 이미 선물했어요' : `좋아하는 것: ${likesText(id, seasonOf(g.world.day ?? 1).id)}`, value: 'gift', disabled: v.lastGift === g.world.day });
       if (id === 'merchant') choices.push({ label: '🛒 장터 열기', value: 'market' });
       if (fest && g.festival?.open) choices.push({ label: `${fest.icon} 축제 마당 보기`, value: 'festival' });
       if (id === 'guide') {
@@ -689,16 +709,16 @@ export class NPCs {
       choices.push({ label: '👋 안녕!', value: 'bye' });
       const c = await g.dialogue.say({ ...who(), text: line, choices: choices.slice(0, 4).concat(choices.length > 4 ? choices.slice(4) : []) });
       if (c === 'more') { const t = next(); if (t) line = t; else { line = VL.OUT_OF_LINES_BY[id] ?? VL.OUT_OF_LINES; out = true; } continue; }
-      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('cheer', 1.2); g.villagers.addFriend(id, 5); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
+      if (c === 'lakereq') { g.lake.claimRequest(); e.u.playAction('glad', 1.2); this.applyRewards(e, g.villagers.addFriend(id, 5)); line = '역시! 네 솜씨는 알아줘야 해. 내일 의뢰도 기대하렴 🎣'; continue; }
       if (c === 'req') {
-        if (have < req.n) { line = `${g.villagers.describeRequest(req)} 지금 ${have}/${req.n}개 있어!`; continue; }
+        if (have < req.n) { line = `${g.villagers.describeRequest(req, id)} 지금 ${have}/${req.n}개 ${id === 'granny' ? '있구나.' : '있어!'}`; continue; }
         if (g.economy.take(req.item, req.n)) {
-          const rr = g.villagers.fulfill(id);
+          const rr = g.villagers.fulfill(id, (k) => g.economy.sellPrice(k));
           g.onEvent('vreq'); // 부탁 들어주기 경험치
           g.economy.earn(rr.reward);
           const ep = e.u.group.position;
           if (g.reward) g.reward(2, { x: ep.x, z: ep.z, label: '🙏' }); else g.audio.play('coin');
-          e.u.playAction('cheer', 1.2);
+          e.u.playAction('glad', 1.2);
           this.applyRewards(e, rr);
           await g.dialogue.say({ ...who(), text: `${VL.REACT[id]?.thanks ?? '정말 고마워! 덕분에 살았어 🙏'} (+${rr.reward}🪙, 우정 +${rr.gained})`, emote: 'heart' });
         }

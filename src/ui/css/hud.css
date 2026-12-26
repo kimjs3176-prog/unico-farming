@@ -120,3 +120,5 @@ body.cine .hud-right, body.cine .boost-chip, body.cine .p-badge, body.cine .cale
 }
 /* 글자를 키운 세로 폰: 위쪽 줄 간격을 좁힘 */
 @media (max-width: 440px) { body.ui-big .hud-top { gap: 3px; } }
+/* 가로 폰: 가방·설정은 미니맵 왼쪽 위로 (아래에는 카메라 단추가 있음) */
+@media (pointer: coarse) and (max-height: 500px) { .hud-right { top: calc(6px + var(--sat, 0px)); right: calc(98px + var(--sar, 0px)); } }

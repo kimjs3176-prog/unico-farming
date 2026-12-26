@@ -92,7 +92,7 @@ export function festivalAt(day, time = 0.5) {
 /** 장터 값 축제 (economy.festival): { id, name, mult } — name 에 '축제' 를 꼭 넣음 (HUD 띠가 그대로 씀) */
 export function priceFestival(day, mult) {
   const f = festivalOf(day);
-  return f ? { id: f.id, name: `${f.name}! 오늘은 모든 농산물·생산물 ${mult}배`, mult } : null;
+  return f ? { id: f.id, name: `${f.name}! 오늘은 작물·목장 생산물 ${mult}배`, mult } : null;
 }
 
 /** 예전 저장 ({ name, mult } 만 있음): 날짜로 id 를 채움. 축제 날이 아니면 그대로 */

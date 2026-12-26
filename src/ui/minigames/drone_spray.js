@@ -1,6 +1,6 @@
 import { touchUI } from '../../game/input.js';
 import { DroneSim, COLS, ROWS, PAD, TANK, CURE_TIME, SPREAD_AFTER, DRONE_TIME } from '../../game/sim/drone.js';
-import { mgTick } from '../minigame_frame.js';
+import { mgTick, mgHoldKey } from '../minigame_frame.js';
 
 /**
  * 미니게임: 드론 방제 (스마트팜). 규칙은 sim/drone.js, 여기는 그리기·조작만.
@@ -23,6 +23,7 @@ export function playDrone(game) {
     document.getElementById('ui').append(wrap);
     const cv = wrap.querySelector('canvas'), c = cv.getContext('2d');
     game.player.frozen = true;
+    let keyFly = false; // 키보드로 날던 중
     const keys = new Set(), fx = [], mist = [], tickRef = {};
     let raf = 0, last = performance.now(), spin = 0, emptyT = 0, closed = false, over = false;
 
@@ -42,13 +43,15 @@ export function playDrone(game) {
       sb.addEventListener('pointerdown', on(true)); sb.addEventListener('pointerup', on(false)); sb.addEventListener('pointercancel', on(false)); sb.addEventListener('pointerleave', on(false));
     }
     const MOVE = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-    const kd = (e) => {
+    const kd = (e) => { mgHoldKey(e);
       if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); e.stopPropagation(); }
       else if (e.code === 'Space') { keySpray = true; spraySync(); e.preventDefault(); e.stopPropagation(); }
-      else if (e.code === 'Escape') { e.preventDefault(); finish(); }
+      else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }
     };
     const ku = (e) => { keys.delete(e.code); if (e.code === 'Space') { keySpray = false; spraySync(); } };
     window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
+    const off = () => { keys.clear(); keySpray = false; spraySync(); }; // 다른 창으로 가면 뗀 것으로
+    window.addEventListener('blur', off);
     wrap.querySelector('.mg-close').onclick = () => finish();
 
     const X = (x, y) => OX + (P ? y : x) * TS, Y = (x, y) => OY + (P ? x : y) * TS; // 밭 좌표 → 화면
@@ -61,6 +64,10 @@ export function playDrone(game) {
           for (const k of keys) { dx += MOVE[k][P ? 1 : 0]; dy += MOVE[k][P ? 0 : 1]; } // 세로 화면: 화면 위·아래 = 밭 x
           const n = Math.hypot(dx, dy) || 1;
           sim.setTarget(sim.drone.x + (dx / n) * 1.2, sim.drone.y + (dy / n) * 1.2);
+          keyFly = true;
+        } else if (keyFly) { // 손을 뗀 순간: 앞서 밀어 둔 목표를 지금 자리로 당김
+          keyFly = false;
+          sim.setTarget(sim.drone.x + sim.drone.vx * 0.05, sim.drone.y + sim.drone.vy * 0.05);
         }
         if (sim.tick(dt)) { over = true; game.audio.play('win'); setTimeout(finish, 900); }
         mgTick(game, sim.left, tickRef);
@@ -147,14 +154,14 @@ export function playDrone(game) {
       c.fillText(low ? (P ? '충전!' : '충전대로!') : (P ? '💧' : '💧 약통'), b3[0] + kw + 18, HY + 29);
       // 아래 안내
       c.fillStyle = 'rgba(60,40,20,0.75)'; c.font = "15px 'Unico Coin', Jua, sans-serif"; c.textAlign = 'center';
-      c.fillText(P ? '밭을 끌어 이동 · 💧 누르는 동안 뿌리기' : T ? '밭을 끌어 이동 · 아래 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
+      c.fillText(P ? '밭을 끌어 이동 · 💧 누르는 동안 뿌리기' : T ? '밭을 끌어 이동 · 💧 꾹 눌러 뿌리기 · 빈 약통은 H 에서 충전'
         : '마우스로 이동·꾹 눌러 뿌리기 · 방향키+스페이스 · 빈 약통은 H 에서 충전', W / 2, H - 14);
     }
 
     function finish() {
       if (closed) return; closed = true;
       cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true);
+      window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); window.removeEventListener('blur', off);
       wrap.remove();
       game.player.frozen = false;
       resolve({ over, ...sim.result() });

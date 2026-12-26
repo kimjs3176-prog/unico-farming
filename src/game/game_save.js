@@ -5,6 +5,7 @@ import { record, showOverlay, OVERLAY_ICON } from './crash.js';
 import { TOUR_REWARD } from './sim/koat.js';
 import { tipBusy } from '../ui/tip.js';
 import { COOP_REWARD } from '../ui/coop_goal.js';
+import { sendLetter } from '../ui/letters.js';
 
 const KOAT_TITLE = TOUR_REWARD.title;
 
@@ -89,6 +90,11 @@ export const GameSave = {
       if (crashMarked()) this._crashMark = Date.now();
       else if (!takeImportMark()) backupSave(info.raw); // 막 가져온 농장이면 .bak 에 옮기기 전 농장을 남겨 둠
     }
+    if (this.flags.intro && this.flags.petIntro === false) { // 첫 이야기 도중에 새로고침·종료: 아직 아무것도 안 했으면 처음부터, 진행했으면 편지만
+      if (!note && !((this.world.day || 1) > 1) && !Object.keys(this.quests.claimed || {}).length) return this.startNewFarm();
+      this.flags.petIntro = true;
+      sendLetter(this, 'star0');
+    }
     if (!note) { this.ui.toast('💾 저장된 농장을 불러왔어요'); return; }
     this.whenShown(() => setTimeout(() => this.notice(note), 900)); // 로딩 화면이 걷힌 뒤에 보이게
   },
@@ -160,15 +166,16 @@ export const GameSave = {
     step('koat', () => this.koat.load(s.koat));
     step('explore', () => this.explore.load(s.explore));
     step('bees', () => this.bees.load(s.bees));
+    step('smartfarm', () => this.smartfarm?.load?.(s.smart));
     step('angling', () => this.angling.load(s.angling));
     step('farmcraft', () => this.farmcraft.load(s.farmcraft));
     step('town', () => this.town.load(s.town));
     step('home', () => this.home.load(s.home));
-    step('costume', () => this.costume.load(s.costume));
+    step('costume', () => { this.costume.load(s.costume); this.quests.report?.('costume', this.costume.owned?.size ?? 0); }); // 예전에 선물로 받은 옷도 셈
     step('social', () => this.social.load(s.social));
     step('decor', () => this.decor.load(s.decor));
     step('look', () => this.applyLook(false));
-    step('pet', () => { if (this.pet.ok) this.pet.load(s.pet); });
+    step('pet', () => { this._petRaw = s.pet; if (this.pet.ok) this.pet.load(s.pet); }); // 모델을 못 받은 날에도 이름·애정은 그대로 다시 저장
     // 칭호: 가진 것 목록(flags.titles)·지금 칭호(flags.title). KOAT 투어 칭호는 스탬프북에서 다시 채움
     step('title', () => {
       const own = Array.isArray(this.flags.titles) ? this.flags.titles.filter((t) => typeof t === 'string') : [];

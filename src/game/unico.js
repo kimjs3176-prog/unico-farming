@@ -1,9 +1,10 @@
 import { fetchModel } from './fetch_gz.js';
+import { ACTION_BEATS, beatsPassed, beatWave } from './action_beats.js';
 import * as THREE from 'three';
-import { heightAt } from './terrain.js';
+import { groundAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeLabel } from './label.js';
-import { enhanceMaterial } from './surface.js';
+import { SURF, NEAR_HIDE, nearHidden, enhanceMaterial } from './surface.js';
 import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
 import { costumeShape } from './unico_costume.js';
 import { SPECIES, labelHeights } from './species.js';
@@ -110,6 +111,7 @@ function bundle(parts) {
 
 // ------------------------------------------------------------------ 한 덩어리 스킨 메시 (public/models/unico_body.bin)
 const SKINS = {}; // rig -> { geometry, slotWeights, byPalette: Map }
+const FOOT_SHADOW_M = 18; // 발 그림자를 그리는 거리(카메라에서 m)
 const SKIN_MAT = enhanceMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0 }), 'fur', { contact: true, rim: 0.32 });
 const OFFICIAL = { body: 0xffffff, snout: 0xf7e1ec, mane: 0x30b6aa, maneD: 0x249d92, hoof: 0x2aa79b };
 
@@ -1074,11 +1076,13 @@ export function legAngle(u, beta, A) {
   return A - 2 * A * (1 - (1 - w) * (1 - w));
 }
 
+const sstep = THREE.MathUtils.smoothstep;
+
 /** 행복 ^^ 눈이 되는 동작, 입을 벌리는 동작, 강아지가 반가워 꼬리를 세게 흔드는 동작 */
-const HAPPY = new Set(['cheer', 'heart', 'rub', 'groom', 'backpat', 'wag', 'glad', 'fistpump']);
+const HAPPY = new Set(['cheer', 'heart', 'pet', 'rub', 'groom', 'backpat', 'wag', 'glad', 'fistpump']);
 const OPEN_MOUTH = new Set(['cheer', 'heart', 'wag', 'glad']);
 // 유니콘(주인공·KOAT 담당·접속자): ^^ 눈이 되는 동작, 입을 벌리는 동작
-const HERO_HAPPY = new Set(['cheer', 'heart', 'wave', 'lift', 'glad', 'fistpump']);
+const HERO_HAPPY = new Set(['cheer', 'heart', 'pet', 'wave', 'lift', 'glad', 'fistpump']);
 const HERO_OPEN = new Set(['cheer', 'heart', 'wave', 'lift', 'megaphone', 'glad', 'fistpump']);
 const WAG_GLAD = new Set(['talk', 'heart', 'cheer', 'wave']);
 
@@ -1133,7 +1137,7 @@ function applyPalette(root, id) {
 
 // 감정표현 → 머리 위 아이콘
 // 행동별 손에 드는 도구 (두 발 캐릭터 오른손)
-const PROP_OF = { hoe: 'hoe', water: 'can', net: 'net', cast: 'rod', fishwait: 'rod', reel: 'rod', brush: 'brush', count: 'coins' };
+const PROP_OF = { hoe: 'hoe', water: 'can', net: 'net', cast: 'rod', fishwait: 'rod', reel: 'rod', brush: 'brush', shear: 'shears', count: 'coins' };
 const HAND_R = armOut([0.16, -0.34, 0.045], 1); // 오른팔 뼈 기준 손 위치 (주민 동물) — 몸 모양과 같이 바깥으로 ARM_OUT 만큼 벌림
 /** 주민이 플레이어를 알아보는 순간: 웃는 눈 시간(초), 고개 갸웃(rad), 다시 하기까지(초) */
 const NOTICE_T = 0.6, NOTICE_TILT = 0.04, NOTICE_GAP = 8;
@@ -1206,6 +1210,13 @@ function makeProp(kind) {
     const bristle = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.07), new THREE.MeshStandardMaterial({ color: 0xf1e6c8, roughness: 1 }));
     bristle.position.set(0, -0.2, 0.02);
     g.add(handle, head, bristle);
+  } else if (kind === 'shears') { // 털 가위: 두 날이 V 로 벌어진 쇠 가위 + 빨강 손잡이
+    const blades = [-1, 1].map((s) => new THREE.ConeGeometry(0.03, 0.24, 4).rotateX(Math.PI).translate(0, -0.1, 0).rotateZ(s * 0.16).translate(0, -0.12, 0.02));
+    const cut = new THREE.Mesh(mergeGeometries(blades), metal);
+    const grips = [-1, 1].map((s) => new THREE.TorusGeometry(0.036, 0.013, 6, 12).translate(s * 0.036, -0.06, 0.02));
+    const grip = new THREE.Mesh(mergeGeometries(grips), new THREE.MeshStandardMaterial({ color: 0xe35d5d, roughness: 0.6 }));
+    for (const q of [...blades, ...grips]) q.dispose();
+    g.add(cut, grip);
   } else if (kind === 'rod') { // 낚싯대 (끝 위치: userData.tip)
     const dir = new THREE.Vector3(0, -0.25, 0.97).normalize();
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.022, 1.8, 6).translate(0, 0.9, 0), new THREE.MeshStandardMaterial({ color: 0xc9a35a, roughness: 0.5 }));
@@ -1235,7 +1246,15 @@ function makeProp(kind) {
   return g;
 }
 
+/** 이름표가 보일 때 감정 그림을 더 올리는 높이(m): 내려다보는 카메라에서 그림이 이름을 덮지 않게 */
+const EMOTE_OVER = 0.34;
 const EMOTE_ICON = { startle: '❗', cheer: '🎉', fistpump: '✨', heart: '❤️', wave: '👋', think: '❓', water: '💧', tablet: '📱', present: '📊', megaphone: '📣', lab: '🧪' };
+
+/** 이름표가 카메라 코앞이면 흐리게 (0~1): 발이 아니라 머리 위 이름표까지의 거리로 — 높은 카메라 바로 아래 주민의 이름표가 화면 절반을 덮던 것 */
+export function nearFade(cam, feet, labelY = 0) {
+  const dx = cam.x - feet.x, dz = cam.z - feet.z, dy = cam.y - feet.y - labelY;
+  return Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dy * dy + dz * dz) - 1.8) / 1.6));
+}
 
 export class Unico {
   /** 그래픽 품질 단계 알려 주기 ('low' | 'medium' | 'high') — 낮음이면 NPC·다른 접속자를 가볍게 그림. 비우면 게임 품질을 따라감 */
@@ -1380,6 +1399,8 @@ export class Unico {
     this.swimming = false; // 물속 (수영 자세, 몸이 물에 잠김)
     this.sink = 0;
     this.reelTension = 0; // 감기 자세: 팽팽할수록 뒤로 버팀
+    this._beat = null; // 동작이 닿는 순간마다 부를 것 (playAction 의 onBeat)
+    this._beatN = 0;
     this.onHit = null; // 호미 내리찍기·채 휘두르기 순간 (흙·물보라 효과)
 
     this.facing = 0;
@@ -1465,8 +1486,12 @@ export class Unico {
     this.bubbleUntil = this.t + seconds;
   }
 
-  /** 감정표현/행동 (seconds 동안, 0 이면 해제할 때까지). safety = 안전모 쓰고 탑승 자세 */
-  playAction(name, seconds = 1.5) {
+  /**
+   * 감정표현/행동 (seconds 동안, 0 이면 해제할 때까지). safety = 안전모 쓰고 탑승 자세
+   * onBeat(n): 동작이 닿는 순간마다 (action_beats.js 표, n = 0부터). 첫 박자 전에 동작이 끊겨도 0번은 꼭 한 번 부름
+   */
+  playAction(name, seconds = 1.5, onBeat = null) {
+    this._endBeats();
     if (name === 'safety') {
       this.riding = true;
       this._savedHat = this.outfit.hat ?? null;
@@ -1476,6 +1501,7 @@ export class Unico {
     }
     this.action = name;
     this.actionT = 0;
+    this._beat = onBeat; this._beatN = 0;
     this._hitCyc = undefined;
     this.actionUntil = seconds > 0 ? this.t + seconds : Infinity;
     if (name === 'talk' && seconds > 0) this.speak(seconds); // 대화창 말하기 (입 움직임)
@@ -1492,7 +1518,25 @@ export class Unico {
     }
   }
 
+  /** 박자 끝내기: 아직 한 번도 못 불렀으면 첫 박자만 지금 (효과·소리가 통째로 사라지지 않게) */
+  _endBeats() {
+    const cb = this._beat;
+    this._beat = null;
+    if (cb && !this._beatN) { this._beatN = 1; cb(0); }
+  }
+
+  /** 손에 든 도구 끝(물뿌리개 꼭지) 또는 오른손의 월드 위치. 네 발이면 가슴 앞 */
+  handPoint(out) {
+    const arm = this.arms[1];
+    if (!arm) return out.set(this.position.x + Math.sin(this.yaw) * 0.4, this.position.y + 0.6, this.position.z + Math.cos(this.yaw) * 0.4);
+    const can = this._propShown === 'can' ? this.props.can : null;
+    arm.updateWorldMatrix(true, false);
+    if (can) { can.updateMatrix(); return out.set(0, -0.38, 0.19).applyMatrix4(can.matrix).applyMatrix4(arm.matrixWorld); }
+    return out.fromArray(this.species ? HAND_R : HAND_R_HERO).applyMatrix4(arm.matrixWorld);
+  }
+
   clearAction() {
+    this._endBeats();
     if (this.riding) { this.riding = false; this.setOutfit({ hat: this._savedHat ?? null }); }
     this.action = null;
   }
@@ -1902,7 +1946,7 @@ export class Unico {
     const sinkT = this.swimming ? (this.action === 'dive' ? -0.68 - Math.sin(Math.min(1, this.actionT / 1.3) * Math.PI) * 1.3 : -0.68) : 0;
     this.sink += (sinkT - this.sink) * (1 - Math.exp(-dt * (this.swimming ? 5 : 8)));
     // floorY: 실내 등 지형 대신 정해진 바닥 높이
-    if (this.group.parent?.isScene) this.group.position.y = (this.floorY ?? heightAt(this.group.position.x, this.group.position.z)) + this.sink;
+    if (this.group.parent?.isScene) this.group.position.y = (this.floorY ?? groundAt(this.group.position.x, this.group.position.z)) + this.sink;
     // 이름표: 가까울 때만 또렷하게 (멀면 흐려져 화면이 복잡하지 않게). 내 캐릭터는 항상 표시
     let d = Infinity;
     const low = charQ() === 'low';
@@ -1915,6 +1959,11 @@ export class Unico {
         this._waveL = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw) < 0; // 몸 기준 왼쪽(−x)에 카메라
       }
       const hero = !!this.labelAlways;
+      if (!hero) { // 카메라 코앞에 선 주민·다른 접속자가 화면을 통째로 가리지 않게 (대화 구도에서는 그대로)
+        const w = this.group.matrixWorld.elements, c = camera.position;
+        const hide = SURF.nearOn.value > 0.5 && nearHidden(Math.hypot(w[12] - c.x, w[13] + NEAR_HIDE.head - c.y, w[14] - c.z), this._nearHid);
+        if (hide !== !!this._nearHid) { this._nearHid = hide; this.group.visible = !hide; }
+      }
       // 거리별 표현: 15m 넘으면 저해상도 몸, 24m 넘으면 그림자 끔, 40m 넘으면 얼굴 부품 생략 (경계에서 깜빡이지 않게 여유)
       // 낮음: 내 캐릭터가 아니면 9m 넘으면 저해상도 몸 (대화 구도 7m 안팎은 원본), 실제 그림자 대신 바닥 그림자만
       if (this.skinLod) {
@@ -1931,7 +1980,7 @@ export class Unico {
         else for (const c of this.headG.children) if (c.isMesh) c.visible = faceOn;
       }
       // 카메라 바로 앞(3m 안)에서는 이름표·감정 아이콘이 화면을 가리지 않게 흐리게
-      const near = THREE.MathUtils.clamp((d - 1.8) / 1.6, 0, 1);
+      const near = nearFade(camera.position, this.group.position, this.labelY || 0);
       if (this.emote) this.emote.visible = near > 0.3 && !this.showingProduce;
       if (this.bubble && this.bubbleFar) this.bubble.visible = d < this.bubbleFar;
       if (this.label && !this.labelAlways) {
@@ -1969,10 +2018,11 @@ export class Unico {
     const prev = (this._prevPose ||= bones.map(() => [0, 0, 0, 1]));
     for (let i = 0; i < bones.length; i++) { const b = bones[i], q = prev[i]; q[0] = b.rotation.x; q[1] = b.rotation.y; q[2] = b.rotation.z; q[3] = b.scale.y; }
     const prevBodyY = this.bodyG.position.y;
-    if (this.action && this.t > this.actionUntil) this.action = null;
+    if (this.action && this.t > this.actionUntil) { this.action = null; this._endBeats(); }
     if (this.bubble && this.t > this.bubbleUntil) { this.group.remove(this.bubble); this.bubble.userData.dispose(); this.bubble = null; }
     if (this.emote) {
-      this.emote.position.y = this.emoteY + Math.min(0.4, (this.t - (this.emoteUntil - 2)) * 0.3);
+      this.emote.position.y = this.emoteY + (this.label?.visible ? EMOTE_OVER : 0) + THREE.MathUtils.clamp((this.t - (this.emoteUntil - 2)) * 0.3, 0, 0.4);
+      if (this.bubble) this.emote.visible = false; // 말풍선과 겹치지 않게 (말이 우선)
       if (this.t > this.emoteUntil) { this.group.remove(this.emote); this.emote.userData.dispose(); this.emote = null; }
     }
 
@@ -2247,10 +2297,28 @@ export class Unico {
           headRoll = 0.3; headYaw = 0.25; headPitch = -0.15;
           if (bp) AR.rotation.set(-1.9, 0, -0.5);
           break;
-        case 'water': case 'tablet': case 'lab': // 두 손을 앞으로 (물뿌리개·태블릿)
+        case 'water': { // 물뿌리개: 들어 올림 → 앞으로 기울여 좌우로 골고루 → 끝나기 전에 다시 세움
+          const up = sstep(a, 0, 0.2), tip = sstep(a, 0.16, ACTION_BEATS.water.first) * sstep(this.actionUntil - this.t, 0.02, 0.24);
+          const sway = Math.sin((a - ACTION_BEATS.water.first) * 5.5) * tip;
+          bodyPitch = 0.04 + 0.13 * tip; bodyRoll = sway * 0.04; headPitch = 0.15 + 0.3 * tip; headYaw = -sway * 0.12;
+          if (bp) {
+            const ax = -1.45 * up + 0.6 * tip;
+            AR.rotation.set(ax, 0, -0.2 + sway * 0.16); AL.rotation.set(ax, 0, 0.26 + sway * 0.16);
+            legs[0].rotation.x = 0.16; legs[1].rotation.x = -0.14;
+          }
+          break;
+        }
+        case 'tablet': case 'lab': // 두 손을 앞으로 (태블릿)
           headPitch = 0.45 + Math.sin(a * 8) * 0.08;
           if (bp) { AL.rotation.set(-1.0, 0, 0.25); AR.rotation.set(-1.0 + Math.sin(a * 8) * 0.1, 0, -0.25); }
           break;
+        case 'pet': { // 쓰다듬기: 몸을 숙여 오른손을 내밀고 천천히 쓱쓱
+          const reach = sstep(a, 0, 0.24), st = beatWave('pet', a);
+          bodyPitch = 0.26 * reach + st * 0.015; bodyY -= 0.045 * reach; headPitch = 0.16 * reach; headRoll = 0.13 * reach + st * 0.035;
+          if (bp) { AR.rotation.set((-1.05 + st * 0.2) * reach, 0, 0.1 - st * 0.12); AL.rotation.set(0.12 * reach, 0, -0.3 * reach); legs[0].rotation.x = 0.26 * reach; legs[1].rotation.x = -0.24 * reach; }
+          else headPitch = 0.35 * reach + st * 0.06;
+          break;
+        }
         case 'present': case 'megaphone': // 한 손을 들어 가리키기
           headPitch = -0.2 + Math.sin(a * 6) * 0.1; headYaw = Math.sin(a * 3) * 0.3;
           if (bp) AR.rotation.set(-1.5 + Math.sin(a * 6) * 0.15, 0, 0.2);
@@ -2266,11 +2334,13 @@ export class Unico {
           if (u >= 0.66 && this._hitCyc !== cyc) { this._hitCyc = cyc; this.onHit?.('hoe'); }
           break;
         }
-        case 'plant': { // 쪼그려 앉아 씨앗 넣고 토닥토닥
-          const pat = Math.max(0, Math.sin(a * 11)) * 0.18;
-          bodyY -= 0.12; bodyPitch = 0.42; headPitch = 0.42;
-          if (bp) { AR.rotation.set(-0.55 + pat, 0, -0.08); AL.rotation.set(-0.5 - pat * 0.5, 0, 0.08); legs[0].rotation.x = 0.4; legs[1].rotation.x = -0.4; }
-          else headPitch = 0.6 + pat;
+        case 'plant': { // 쪼그려 앉아 씨앗을 놓고(0.3초) 두 손으로 토닥토닥 (박자마다 손이 땅에 닿음)
+          const c = sstep(a, 0, 0.2), [drop, pat0, pat1] = ACTION_BEATS.plant.at, T = pat1 - pat0;
+          const give = sstep(a, drop - 0.14, drop) * (1 - sstep(a, drop + 0.02, drop + 0.14)); // 손을 앞으로 내밀어 씨앗을 놓음
+          const up = a > pat0 - T ? 0.5 - 0.5 * Math.cos(((a - pat0) / T) * Math.PI * 2) : 0; // 0 = 땅에 닿음
+          bodyY -= 0.12 * c + (a > pat0 - T ? (1 - up) * 0.012 : 0); bodyPitch = 0.42 * c + give * 0.06; headPitch = 0.42 * c - up * 0.05;
+          if (bp) { AR.rotation.set(-0.55 * c - give * 0.35 - up * 0.42, 0, -0.08); AL.rotation.set(-0.5 * c - up * 0.36, 0, 0.08); legs[0].rotation.x = 0.4 * c; legs[1].rotation.x = -0.4 * c; }
+          else headPitch = 0.6 * c - up * 0.14;
           break;
         }
         case 'pull': { // 수확: 허리 숙여 잡고 → 쑥 뽑아 들어 올리기
@@ -2293,26 +2363,28 @@ export class Unico {
           if (a >= 0.42 && this._hitCyc !== -4) { this._hitCyc = -4; this.onHit?.('pull'); }
           break;
         }
-        case 'push': { // 나무 흔들기: 두 손으로 줄기를 밀었다 당겼다
-          const sh = Math.sin(a * 15);
-          bodyPitch = 0.16 + sh * 0.09; headPitch = -0.08 + sh * 0.05; bodyRoll = sh * 0.04;
-          if (bp) { AR.rotation.set(-1.4 + sh * 0.18, 0, -0.12); AL.rotation.set(-1.4 + sh * 0.18, 0, 0.12); legs[0].rotation.x = 0.38; legs[1].rotation.x = -0.32; }
+        case 'push': { // 나무 흔들기: 뒤로 젖혔다가 두 손으로 줄기를 힘껏 밀기 (박자 순간에 가장 앞)
+          const sh = beatWave('push', a);
+          bodyPitch = 0.13 + sh * 0.13; headPitch = -0.1 + sh * 0.09; bodyY -= Math.max(0, sh) * 0.02;
+          if (bp) { const ax = -1.38 - sh * 0.16; AR.rotation.set(ax, 0, -0.12); AL.rotation.set(ax, 0, 0.12); legs[0].rotation.x = 0.36 + sh * 0.06; legs[1].rotation.x = -0.3 - sh * 0.06; }
           else { legs[0].rotation.x = legs[1].rotation.x = -0.9 + sh * 0.2; bodyPitch = -0.3; }
           break;
         }
         case 'net': { // 곤충채 휘두르기: 뒤에서 앞으로 크게 한 번
-          const k = Math.min(1, a / 0.42), e = k < 0.45 ? k / 0.45 : 1;
+          const k = Math.min(1, a / 0.42), e = k < 0.45 ? Math.sqrt(k / 0.45) : 1; // 처음에 얼른 들어 올림 (채가 땅에 묻힌 채 나타나지 않게)
           const sw = k < 0.45 ? 0 : (k - 0.45) / 0.55;
-          const ax = -2.5 * e + 2.2 * sw;
-          headYaw = 0.35 - sw * 0.6; bodyPitch = sw * 0.2; headPitch = sw * 0.25;
+          const scoop = sstep(a, 0.46, 0.66); // 휘두른 뒤 채를 들어 올려 안을 들여다봄
+          const ax = -2.5 * e + 1.3 * sw - 0.3 * scoop; // 팔이 앞으로 뻗은 데서 멈춤 (더 내리면 채가 땅속으로 들어감)
+          headYaw = 0.35 - sw * 0.6; bodyPitch = sw * 0.2 - scoop * 0.12; headPitch = sw * 0.25 - scoop * 0.05;
           if (bp) { AR.rotation.set(ax, 0, 0.5 - sw * 0.4); AL.rotation.set(-0.4, 0, -0.3); legs[0].rotation.x = 0.3 * sw; }
           if (k >= 0.8 && this._hitCyc !== -2) { this._hitCyc = -2; this.onHit?.('net'); }
           break;
         }
-        case 'scatter': { // 모이·사료 뿌리기: 왼손 그릇, 오른손으로 휙휙
-          const fl = Math.sin(a * 7);
-          headPitch = 0.3; bodyPitch = 0.08 + Math.max(0, fl) * 0.05;
-          if (bp) { AL.rotation.set(-1.05, 0, 0.35); AR.rotation.set(-0.7 - Math.max(0, fl) * 0.9, 0, 0.25 - fl * 0.2); }
+        case 'scatter': { // 모이·사료·퇴비 뿌리기: 왼손 그릇에서 한 줌 집어 → 앞으로 휙 (박자 순간에 손이 앞)
+          const SB = ACTION_BEATS.scatter, u = (((a - SB.first) / SB.every) % 1 + 1) % 1; // 0 = 뿌리는 순간
+          const fling = u < 0.5 ? 1 - sstep(u, 0.12, 0.5) : sstep(u, 0.78, 1);
+          headPitch = 0.2 + fling * 0.08; headYaw = -0.08 + fling * 0.12; bodyPitch = 0.05 + fling * 0.12; bodyRoll = -0.02 + fling * 0.04;
+          if (bp) { AL.rotation.set(-1.05, 0, 0.35); AR.rotation.set(-0.8 - fling * 0.75, 0, -0.38 + fling * 0.85); legs[0].rotation.x = 0.14; legs[1].rotation.x = -0.14; }
           break;
         }
         case 'cast': { // 낚싯대 던지기: 머리 뒤로 젖혔다가 앞으로 휙
@@ -2335,11 +2407,23 @@ export class Unico {
           if (bp) { AR.rotation.set(-0.85 - ten * 0.25 + Math.sin(a * 21) * 0.03 * ten, 0, 0.1); AL.rotation.set(-1.05 + Math.sin(cr) * 0.18, 0, -0.3 + Math.cos(cr) * 0.12); legs[0].rotation.x = 0.35; legs[1].rotation.x = -0.32; }
           break;
         }
-        case 'brush': { // 빗질: 앞으로 숙여 쓱쓱 (팔을 앞뒤로 길게)
-          const st = Math.sin(a * 9);
-          bodyPitch = 0.28 + st * 0.04; headPitch = 0.3; bodyY -= 0.03; headRoll = st * 0.04;
-          if (bp) { AR.rotation.set(-1.05 + st * 0.32, 0, 0.12 - st * 0.08); AL.rotation.set(-0.75, 0, -0.35); legs[0].rotation.x = 0.3; legs[1].rotation.x = -0.25; }
+        case 'brush': { // 빗질: 앞으로 숙여 쓱쓱 (소리·털 날림과 같은 박자, 몸도 함께 실림)
+          const st = beatWave('brush', a);
+          bodyPitch = 0.28 + st * 0.05; headPitch = 0.3; bodyY -= 0.03; bodyRoll = st * 0.025; headRoll = st * 0.04;
+          if (bp) { AR.rotation.set(-1.32 + st * 0.3, 0, 0.12 - st * 0.1); AL.rotation.set(-0.75, 0, -0.35); legs[0].rotation.x = 0.3; legs[1].rotation.x = -0.25; }
           else headPitch = 0.5 + st * 0.1;
+          break;
+        }
+        case 'milk': { // 젖 짜기: 쪼그려 앉아 두 손을 번갈아 아래로 당김
+          const st = beatWave('milk', a * 0.5 + ACTION_BEATS.milk.first * 0.5), k = THREE.MathUtils.smoothstep(a, 0, 0.22); // 두 박자에 한 바퀴 (왼손 한 번, 오른손 한 번)
+          bodyPitch = 0.3 * k; headPitch = 0.22 * k; bodyY -= 0.09 * k; bodyRoll = st * 0.02; headRoll = st * 0.035;
+          if (bp) { AR.rotation.set(-1.15 * k + st * 0.2, 0, -0.12); AL.rotation.set(-1.15 * k - st * 0.2, 0, 0.12); legs[0].rotation.x = -0.45 * k; legs[1].rotation.x = -0.45 * k; }
+          break;
+        }
+        case 'shear': { // 양털 깎기: 왼손으로 짚고 오른손 가위를 싹둑싹둑 앞으로 밀어 감
+          const st = beatWave('shear', a), go = Math.min(1, a / 1.2);
+          bodyPitch = 0.24 + st * 0.03; headPitch = 0.28; bodyY -= 0.03; headRoll = 0.05 - go * 0.1;
+          if (bp) { AR.rotation.set(-1.2 + st * 0.12, 0, 0.35 - go * 0.5); AL.rotation.set(-1.05, 0, -0.2); legs[0].rotation.x = 0.28; legs[1].rotation.x = -0.24; }
           break;
         }
         case 'lift': { // 낚은 물고기를 머리 위로 번쩍
@@ -2407,6 +2491,10 @@ export class Unico {
           break;
         default: break;
       }
+      if (this._beat) {
+        const cb = this._beat, n = beatsPassed(this.action, a, this.actionUntil - this.t);
+        while (this._beat === cb && this._beatN < n) cb(this._beatN++);
+      }
     }
     // ---- 주민 동물 쉬는 팔: 너구리 'T-rex 앞발', 곰 할머니 왼팔 허리 뒤 ----
     if (sp && !this.action && !this.riding && !this.swimming) {
@@ -2459,7 +2547,7 @@ export class Unico {
             const c = rest ? (i ? -0.5 : 0.5) : Math.sin(pp + i * Math.PI); // 크랭크 위치 (+ = 앞·위)
             l.rotation.x = -0.72 - c * 0.42; l.scale.y = 1 - Math.max(0, c) * 0.12; // 위로 올라온 발은 무릎을 굽힌 만큼 짧게
           });
-          arms[0].rotation.set(-1.25, 0, 0.22); arms[1].rotation.set(-1.25, 0, -0.22);
+          arms[0].rotation.set(-1.02, 0, 0.22); arms[1].rotation.set(-1.02, 0, -0.22);
         }
         tailBase = 0.4;
       } else {
@@ -2564,6 +2652,8 @@ export class Unico {
     else this.shadow.scale.set(0.95 * shs, 1.45 * shs, 1);
     this.shadow.material.opacity = 0.42 * shs;
     this.shadow.visible = !this.riding && !this.swimming;
+    // 멀리(FOOT_SHADOW_M 넘게) 있으면 발 그림자는 안 그림: 화면에서 점보다 작은데 캐릭터마다 그리기 2번이 듦
+    const wp = this.group.position, far = !!camera?.position && (camera.position.x - wp.x) ** 2 + (camera.position.z - wp.z) ** 2 > FOOT_SHADOW_M ** 2;
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i], f = this.footShadows[i];
       const a = leg.rotation.x;
@@ -2572,7 +2662,7 @@ export class Unico {
       const k = Math.max(0, 1 - Math.max(0, footY) * 6);
       f.material.opacity = 0.55 * k;
       f.scale.setScalar(0.2 * (0.7 + 0.3 * k));
-      f.visible = !this.riding && !this.swimming;
+      f.visible = !far && !this.riding && !this.swimming;
     }
   }
 

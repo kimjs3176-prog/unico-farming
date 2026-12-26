@@ -189,6 +189,9 @@ function segDist(px, pz, ax, az, bx, bz) {
 /** 두 사람 구도에서 듣는 쪽이 화면 가로에서 차지해도 되는 최대 비율 (어깨·등 가장자리만) */
 export const LISTENER_MAX = 0.22;
 
+/** 얼굴 구도가 1m 물러날 때마다의 감점: 작은 소품 하나(0.5) 피하자고 두 사람을 멀리서 찍지 않게 */
+const FAR_COST = 0.6;
+
 /**
  * 말하는 쪽 얼굴 구도 { face } 스텝 → { pos, look, lift, yaw, key, share } (그 순간 위치로)
  *  - with: 함께 담을 상대 (보통 나) → 두 사람 구도, 말하는 쪽 얼굴이 3/4 앞. 상대는 화면 가장자리에 어깨만 (LISTENER_MAX 이하, 1.6m 이상 떨어짐)
@@ -240,6 +243,9 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
       for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, L0 - 0.8); if (soft(cx + ux * t, cz + uz * t)) n += 0.5; } // 카메라→얼굴 선 (얼굴 앞 0.8m 까지)
       for (const t of [0.8, 1.6, 2.6]) if (soft(S.x + ux * t, S.z + uz * t)) n += 0.4; // 얼굴 바로 뒤 배경 (가로등 기둥이 머리에서 솟지 않게)
     }
+    if (soft && faceL != null) { // 듣는 쪽 앞의 가로등 기둥도 비킴 (기둥이 두 사람 사이 화면을 가르지 않게)
+      for (let k = 1; k <= 6; k++) { const t = (k / 6) * Math.max(0, 1 - 0.5 / (Math.hypot(W.x - cx, W.z - cz) || 1)); if (soft(cx + (W.x - cx) * t, cz + (W.z - cz) * t)) n += 0.5; }
+    }
     if (A && Math.abs(ndcX(sh.pos, sh.look, A, faceY(step.avoid), fov, aspect)) < 1.1) n += 5;
     if (Math.abs(ndcX(sh.pos, sh.look, S, fS, fov, aspect)) > (opts.fit ?? 0.8) + 0.05) n += 8; // 말하는 얼굴이 화면 끝에 걸림
     if (faceL != null) {
@@ -268,7 +274,7 @@ export function faceShot(step, camPos, fov = 45, aspect = 1.6, blocked = null, c
   search: for (const LL of Ls) for (const sd of [side, -side]) for (const D of Ds) for (const dt of dts) {
     const th = opts.theta + dt * DEG;
     if (th < 5 * DEG) continue;
-    const c = speakerShot(LL, S, sd, { ...opts, D, maxD: Math.max(opts.maxD, D), theta: th, fov, aspect, dodge: null }), n = score(c); // 컷신 얼굴 구도는 선택지 기둥 비킴 없음
+    const c = speakerShot(LL, S, sd, { ...opts, D, maxD: Math.max(opts.maxD, D), theta: th, fov, aspect, dodge: null }), n = score(c) + (D - opts.D) * FAR_COST; // 컷신 얼굴 구도는 선택지 기둥 비킴 없음
     if (n < best - 1e-6) { best = n; sh = c; sh.L = LL; }
     if (n === 0) break search;
   }
@@ -288,6 +294,9 @@ export function liftFor(boxTop, hud = HUD_PX / 800) {
 export const HUD_PX = 80;
 export const hudFrac = (h = typeof innerHeight === 'number' ? innerHeight : 800) => HUD_PX / Math.max(1, h);
 export const guessBoxTop = (aspect) => (aspect < 1 ? 0.4 : 0.45);
+
+/** 연출이 끝나고 섞임이 이만큼 남으면(카메라가 거의 돌아옴) 이름표를 다시 켬 */
+const LABEL_BACK = 0.12;
 
 /**
  * 연출 카메라 + 컷신
@@ -346,7 +355,14 @@ export class Cinematics {
   }
 
   /** 대화 중 이름표·표시 숨길 캐릭터 (머리 위 이름표가 대화 구도를 가리지 않게) */
-  hideLabelsOf(...unicos) { this.hidden = unicos.filter(Boolean); }
+  hideLabelsOf(...unicos) { this._showLabels(); this.hidden = unicos.filter(Boolean); this.labelsBack = false; }
+
+  /** 숨겼던 이름표를 다시 켬 */
+  _showLabels() {
+    for (const u of this.hidden || []) if (u.labelAlways && u.label) u.label.visible = true;
+    this.hidden = null;
+    this.labelsBack = false;
+  }
 
   /** 대화 동안 몸 방향 고정: u.faceLock 을 npcs.update 가 지킴 (플레이어 쪽으로 다시 돌리지 않음). release() 가 모두 풂 */
   faceLock(u, yaw) {
@@ -362,8 +378,8 @@ export class Cinematics {
     this.pivot = null;
     this.liftAuto = false;
     this.liftWant = 0;
-    for (const u of this.hidden || []) if (u.labelAlways && u.label) u.label.visible = true;
-    this.hidden = null;
+    // 카메라가 얼굴 앞에서 물러난 뒤에 켬 (크게 확대된 이름표가 화면을 스치지 않게)
+    if (this.blend > LABEL_BACK) this.labelsBack = true; else this._showLabels();
     for (const u of this.locks || []) u.faceLock = null;
     this.locks?.clear();
   }
@@ -394,6 +410,8 @@ export class Cinematics {
       this.lift = 0;
       this._liftFast = false;
     }
+    SURF.nearOn.value = this.blend > 0.5 ? 0 : 1;
+    SURF.talkFill.value = this.blend > 0.001 ? easeInOut(Math.min(1, this.blend)) * (this.game.world?.nightK || 0) : 0;
     // 시야 구멍(카메라→내 캐릭터 선 위를 점묘로 지움)은 따라가기 카메라용: 내 어깨 너머로 찍는 대화 구도에선 내 머리까지 지우므로 끔
     const seeOff = !!this.lensOn && this.blend > 0.5; // 처음엔 lensOn 이 없음 → 꼭 참/거짓으로 (아니면 아래에서 없는 값을 되돌리려다 멈춤)
     if (seeOff !== !!this._seeOff) {
@@ -405,6 +423,7 @@ export class Cinematics {
     const k = 1 - Math.exp(-dt * 5);
     this.blend += (this.want - this.blend) * k;
     if (this.want === 0 && this.blend < 0.002) this.blend = 0;
+    if (this.labelsBack && this.blend <= LABEL_BACK) this._showLabels();
     if (this.hidden) for (const u of this.hidden) { if (u.label) u.label.visible = false; }
     this._lens(dt);
     if (this.blend <= 0) return;

@@ -39,7 +39,7 @@ export class PromptPick {
  */
 export function arrivalStep(cand, arrivedAt) {
   const p = cand.arrival();
-  if (p?.onInteract && p.key !== 'decor') return { run: p };
+  if (p?.onInteract && p.key !== 'decor' && p.key !== 'decorpick') return { run: p };
   // 비가 오거나 다 익어 표식이 바뀌면 자동 작업 취소 (물 대신 퇴비를 쓰지 않게).
   if (typeof arrivedAt?.key === 'string' && arrivedAt.key.startsWith('plot:')) return {};
   if (!p && arrivedAt?.key && !arrivedAt.closer) return { closer: true };
@@ -234,6 +234,7 @@ export class PointerNav {
     }
     for (const s of g.town?.sites || []) out.push({ objs: [s.root], pos: at(s.p.x, s.p.z), stop: 2.7, key: ['build', 'rush', 'building'], fixed: true });
     if (g.world.herdSign && L.herd?.sign && !g.herding?.active) out.push({ objs: [g.world.herdSign], pos: at(L.herd.sign.x, L.herd.sign.z), stop: 1.2, key: 'herd', fixed: true });
+    for (const c of g.explore?.chests || []) if (g.explore.available(c)) out.push({ objs: [c.m], pos: at(c.x, c.z), stop: 1.2, key: 'chest', big: true });
     const rv = g.ranch, WS = L.ranchWork;
     if (rv.booth && WS) out.push({ objs: [rv.booth], pos: at(WS.x - 1.9, WS.z), stop: 1.2, key: 'workshop', fixed: true });
     if (rv.hay && L.trough) out.push({ objs: [rv.hay], pos: at(L.trough.x, L.trough.z), stop: 1.0, key: 'trough', fixed: true });
@@ -352,7 +353,7 @@ export class PointerNav {
 
   click(sx, sy, touch = false) {
     const g = this.game;
-    if (g.nature.fishing || g.rice.threshing) { g.input.interactTap = true; return; } // 낚시 중 클릭 = 당기기, 탈곡 중 = 연타
+    if (g.nature.fishing || g.rice.threshing) return; // 당기기·연타는 main 의 stepLogic 이 먼저 처리
     if (g.dialogue?.active) { g.dialogue.advance(); return; } // 대화 중 화면을 누르면 다음 줄 (E 키와 같게)
     if (g.cinema?.locked || g.dialogue?.justClosed?.()) return;
     if (g.ui.panel || g.ride.driving || g.smartfarm.active) return;

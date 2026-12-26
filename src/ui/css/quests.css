@@ -154,3 +154,13 @@ details.qdone > .rows { margin-top: 2px; }
   .postcard-grid { gap: 7px; }
   .postcard-copy { padding: 7px; }
 }
+/* 가로로 눕힌 폰: 장 완료 카드가 낮은 화면에 들어가게 (도장 작게, 단추는 늘 아래에 보임) */
+@media (max-height: 500px) {
+  .chcard .ch-badge { width: 64px; height: 64px; margin: 2px auto 6px; }
+  .chcard .ch-badge .ch-n { font-size: 20px; }
+  .chcard .ch-badge b { font-size: 11px; margin-top: 0; }
+  .chcard .ch-title { font-size: 17px; margin-bottom: 6px; }
+  .chcard .ch-tile { padding: 4px 4px 3px; }
+  .chcard .ch-next { margin-top: 6px; }
+  .chcard button.ch-go { position: sticky; bottom: 0; z-index: 1; margin-top: 8px; }
+}

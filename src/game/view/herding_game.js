@@ -1,4 +1,5 @@
 // 미니게임: 양 몰이 — 놀이 코드 (시작 안내를 누를 때 받음, herding.js 의 Herding 에 붙음)
+import { touchUI } from '../input.js';
 import * as THREE from 'three';
 import { LAYOUT } from '../world.js';
 import { heightAt } from '../terrain.js';
@@ -13,7 +14,7 @@ export const HerdingGame = {
     mgIntro(this.game, {
       id: 'herd', icon: '🐑', title: '양 몰이', unit: '마리', th: [3, 5, 6], countdown: false,
       rules: [['🐑', `흩어진 양 ${N}마리를 ${DUR}초 안에 오른쪽 우리로 몰아요 (입구는 서쪽)`], ['🏃', '양은 나와 콩이를 피해 달아나요. 뒤에서 살살 밀어 주세요'], ['⏱️', '모두 넣으면 남은 시간만큼 보너스']],
-      controls: ['WASD·방향키', '조이스틱', '화면 클릭 이동'],
+      controls: touchUI() ? ['조이스틱', '화면을 눌러 이동'] : ['WASD·방향키', '화면 클릭 이동'],
       onStart: () => this.start(),
     });
   },
@@ -42,12 +43,19 @@ export const HerdingGame = {
     fc.pitch = 0.82; fc.distance = 17;
     g.player.position.set(H.sign.x + 1.5, 0, H.sign.z + 1.2);
     g.audio.play('win', 0.5);
+    const x = document.createElement('button');
+    x.className = 'herd-quit'; x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', '양 몰이 그만하기');
+    x.onclick = () => this.quit();
+    this._txt = document.createElement('span'); this._hudHtml = null;
+    this.hud.replaceChildren(this._txt, x);
     this.hud.classList.remove('hidden');
   },
 
   _run(dt, pp) {
     const g = this.game, H = LAYOUT.herd, P = H.pen;
     if (this.counting) { for (const s of this.sheep) s.mixer.update(dt); return { d: -1, label: '🐑 준비…', key: 'herd' }; }
+    if (!g.ui.panel && g.input?.justPressed?.('Escape')) { this.quit(); return null; }
+    if (g.ui.panel && !this.done) return { d: -1, label: '⏸️ 창을 닫으면 이어서 해요', key: 'herd' }; // 창을 연 동안은 멈춤 (스마트팜과 같게)
     if (!this.done) this.t += dt;
     const chasers = [{ x: pp.x, z: pp.z, r: 3.4, k: 1 }];
     const pet = g.pet?.e?.m.position;
@@ -106,7 +114,7 @@ export const HerdingGame = {
     const left = Math.max(0, DUR - this.t);
     const warn = !this.done && mgTick(g, left, this.tickRef);
     const html = `🐑 우리에 넣은 양 <b>${penned}/${N}</b> <span class="pips">${'●'.repeat(penned)}${'○'.repeat(N - penned)}</span> · ⏱ <b class="${left < 15 ? 'warn' : ''}">${Math.ceil(left)}초</b>`;
-    if (html !== this._hudHtml) { this._hudHtml = html; this.hud.innerHTML = html; }
+    if (html !== this._hudHtml) { this._hudHtml = html; this._txt.innerHTML = html; }
     this.hud.classList.toggle('pulse', warn);
     if (!this.done && (penned === N || left <= 0)) this.finish();
     return null;
@@ -130,6 +138,13 @@ export const HerdingGame = {
       lines: [`🧶 양털 +${n} · 🪙 +${n * 25}`, bonus ? `⏱️ 남은 시간 보너스 +${bonus}🪙` : `모두 넣으면 남은 시간만큼 보너스`, `총 보상 <b>+${coins}🪙</b>`],
       onRetry: () => { clearTimeout(this._cl); this.cleanup(); this.begin(); },
     }), 900);
+  },
+
+  /** 그만하기 (Esc · ✕): 보상 없이 바로 끝냄. 준비 중이거나 이미 끝났으면 무시 */
+  quit() {
+    if (!this.active || this.counting || this.done) return;
+    this.cleanup();
+    this.game.ui.toast('🐑 양 몰이를 그만뒀어요');
   },
 
   cleanup() {

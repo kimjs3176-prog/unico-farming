@@ -25,3 +25,30 @@ test('smart farm events: off by default, scheduled and announced when enabled', 
   assert.ok(seen.size >= 2, `돌발 상황 ${[...seen]}`);
   for (const k of seen) assert.ok(SMART_EVENTS.some((e) => e.key === k));
 });
+
+const { mgHoldKey, mgCountdown } = await import('../src/ui/minigame_frame.js');
+const keyEvent = (code, o = {}) => ({ code, target: { tagName: o.tag || 'BODY' }, ctrlKey: !!o.ctrl, stopped: false, stopPropagation() { this.stopped = true; } });
+
+test('미니게임 중에 누른 Q·I·P·E 는 뒤의 농장으로 새지 않고, 글 쓰는 칸·Tab·Ctrl 조합은 그대로', () => {
+  for (const c of ['KeyQ', 'KeyI', 'KeyP', 'KeyE']) { const e = keyEvent(c); mgHoldKey(e); assert.equal(e.stopped, true, c); }
+  for (const e of [keyEvent('KeyQ', { tag: 'INPUT' }), keyEvent('Tab'), keyEvent('KeyR', { ctrl: true })]) { mgHoldKey(e); assert.equal(e.stopped, false, e.code); }
+});
+
+test('3·2·1 세는 동안 연 창은 시작할 때 접고, 처음부터 떠 있던 창은 그대로 둠', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const old = globalThis.document;
+  const el = () => ({ append() {}, remove() {} });
+  globalThis.document = { createElement: el, getElementById: el };
+  t.after(() => { globalThis.document = old; });
+  const play = async (first) => {
+    let closed = 0;
+    const g = { audio: { play() {} }, ui: { panel: first, closePanel() { closed++; this.panel = null; } } };
+    const done = mgCountdown(g);
+    g.ui.panel ||= {};
+    t.mock.timers.tick(650); t.mock.timers.tick(650); t.mock.timers.tick(650); t.mock.timers.tick(650);
+    await done;
+    return closed;
+  };
+  assert.equal(await play(null), 1);
+  assert.equal(await play({}), 0);
+});

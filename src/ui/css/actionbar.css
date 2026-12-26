@@ -1,7 +1,7 @@
 /* 아래 행동 막대·☰ 버튼·행동 메뉴·자동 진행 칩 (actionbar.js) */
 /* 하단 액션바 */
 .actionbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 4px; background: rgba(35,25,22,0.82); padding: 6px; border-radius: 20px; box-shadow: var(--shadow); backdrop-filter: blur(6px); }
-.actionbar button { background: transparent; box-shadow: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; font-size: 11px; font-weight: 600; border-radius: 14px; min-width: 56px; }
+.actionbar button { background: transparent; box-shadow: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 14px; min-width: 56px; }
 .actionbar button span { font-size: 20px; line-height: 1; }
 /* 자체 아이콘: 나무 칸(34×30) 안에 24px, 폰은 20px */
 .actionbar button span .ico { width: 24px; height: 24px; vertical-align: 0; display: block; }
@@ -13,7 +13,7 @@
 .actionbar .sep { width: 1px; background: rgba(255,255,255,0.2); margin: 4px 2px; }
 .emote-menu { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; gap: 6px; background: var(--panel); padding: 8px; border-radius: 16px; box-shadow: var(--shadow); }
 .emote-menu button { background: #fff; color: var(--ink); box-shadow: none; border: 2px solid #eee; font-size: 20px; padding: 6px 10px; }
-.emote-menu button small { display: block; font-size: 10px; }
+.emote-menu button small { display: block; font-size: 12px; }
 @media (max-width: 600px) { .actionbar { bottom: 130px; left: 8px; transform: none; } .actionbar button { min-width: 44px; padding: 4px 6px; } }
 
 /* 오토플레이 */
@@ -85,10 +85,10 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .actionbar button.is-new::after { top: 1px; right: 2px; padding: 0 4px; font-size: 9px; line-height: 1.3; box-shadow: 0 0 0 1.5px #fff8ea; }
 }
 /* ☰ 빨간 점: 접힌 채 새 버튼이 열렸거나 받을 보상이 있음. ⋯ 더보기 점: 더보기 쪽에 새 버튼이 있음 */
-.bar-toggle.dot::after, .actionbar button.ab-more.dot::after { content: ''; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #ff5a5a; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+.bar-toggle.dot::after, .actionbar button:is(.ab-more, .mob-only).dot::after { content: ''; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #ff5a5a; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   .actionbar button.bounce span { animation: abBounce 0.6s cubic-bezier(.3,1.6,.5,1); }
-  .bar-toggle.dot::after, .actionbar button.ab-more.dot::after { animation: abDot 1.6s ease-in-out infinite; }
+  .bar-toggle.dot::after, .actionbar button:is(.ab-more, .mob-only).dot::after { animation: abDot 1.6s ease-in-out infinite; }
 }
 @keyframes abBounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-8px) scale(1.15); } 60% { transform: translateY(0) scale(0.95); } 100% { transform: translateY(0) scale(1); } }
 @keyframes abDot { 50% { transform: scale(1.25); } }
@@ -108,6 +108,8 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
     background: rgba(35,25,22,0.62); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.3); text-shadow: none; }
   .cam-pad button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 }
+/* 가로 폰: 미니맵 바로 아래부터 E 버튼 위까지만 (위 단추·미니맵을 덮지 않게) */
+@media (pointer: coarse) and (max-height: 500px) { .cam-pad { gap: 2px; } }
 /* 태블릿: E 버튼이 행동 막대 위(110px)라 그 위로 */
 @media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .cam-pad { bottom: 200px; } }
 /* 점프 버튼: 마우스(데스크톱)는 오른쪽 아래에 Space 표시와 함께, 터치는 E 버튼 왼쪽 아래 */
@@ -116,7 +118,7 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .jump-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; position: absolute; right: calc(18px + var(--sar)); bottom: calc(18px + var(--sab));
     width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 22px; line-height: 1; background: rgba(35,25,22,0.62); color: #fff;
     box-shadow: 0 3px 0 rgba(0,0,0,0.3); text-shadow: none; cursor: pointer; }
-  .jump-btn::after { content: 'Space'; font-size: 10px; font-weight: 800; letter-spacing: .02em; background: var(--gold); color: var(--ink); border-radius: 6px; padding: 1px 5px; }
+  .jump-btn::after { content: 'Space'; font-size: 11px; font-weight: 800; letter-spacing: .02em; background: var(--gold); color: var(--ink); border-radius: 6px; padding: 1px 5px; }
   .jump-btn:hover { background: rgba(35,25,22,0.78); }
   .jump-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
   .jump-btn.hop { animation: jump-hop .3s ease-out; }
@@ -128,7 +130,7 @@ body.cine .auto-chip { opacity: 0; pointer-events: none; }
   .jump-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.3); }
 }
 /* 태블릿: E 버튼이 행동 막대 위(110px)라 그 옆으로 */
-@media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .jump-btn { bottom: 116px; } }
+@media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) { .jump-btn { bottom: 116px; right: calc(118px + var(--sar)); } }
 
 
 /* 자체 아이콘: 카메라 처음 거리 단추 · 행동 메뉴(감정·모자) */

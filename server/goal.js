@@ -50,8 +50,22 @@ export function rateOk(times, now) {
 /** 저장해 둔 상태 → 오늘 목표 (날짜가 바뀌었으면 새 목표·새 몫) */
 export function rollGoal(state, now = Date.now()) {
   const date = kstDate(now);
-  if (state?.goal?.date === date && state.goal.key && Number.isFinite(state.goal.target)) return { goal: state.goal, tally: state.tally || {} };
-  return { goal: goalFor(date, 1), tally: {} };
+  if (state?.goal?.date === date && state.goal.key && Number.isFinite(state.goal.target)) return { goal: state.goal, tally: state.tally || {}, past: Array.isArray(state.past) ? state.past : [] };
+  return { goal: goalFor(date, 1), tally: {}, past: [] };
+}
+
+/** 다 채운 목표를 오늘 기록(past)에 남기고 다음 목표로 (마지막이면 그 목표 그대로) → 새 상태 */
+export function finishGoal(state) {
+  const past = [...(state.past || []), { goal: { ...state.goal }, tally: { ...state.tally } }];
+  const next = nextGoal(state.goal);
+  return next ? { goal: next, tally: {}, past } : { ...state, past };
+}
+
+/** 새로 들어온 사람이 오늘 보탰는데 나가 있는 동안 다 채워진 목표 알림들 (보탠 것만. 이미 받은 목표는 클라이언트가 걸러 냄) */
+export function missedGoals(state, p) {
+  if (!p?.clientId) return []; // 접속 번호로는 같은 사람인지 알 수 없음
+  const who = contribKey(p);
+  return (state?.past || []).filter((d) => d.tally[who] > 0).map((d) => ({ t: 'goal_done', key: d.goal.key, seq: d.goal.seq, target: d.goal.target, mine: d.tally[who] }));
 }
 
 /** 이 사람(who)이 채울 수 있는 몫: 보탠 사람 수(이 사람 포함)로 나눈 만큼, 1/4 보다 작아지지 않음 */

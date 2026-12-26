@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { QUESTS, Quests } from '../src/game/sim/quests.js';
 import { FarmSim } from '../src/game/sim/farm.js';
 import { CHAPTERS } from '../src/game/sim/chapters.js';
-import { AUTO_CLAIM, Guide } from '../src/game/guide.js';
+import { AUTO_CLAIM, Guide, supplyObjective, farmTarget } from '../src/game/guide.js';
 import { GameProgress } from '../src/game/game_progress.js';
 
 function fakeGame() {
@@ -182,4 +182,35 @@ test('뒷장 핵심 퀘스트를 먼저 끝내도 그 장 선물은 앞 장을 �
   assert.ok(g.flags.chapterDone[1] && g.flags.chapterDone[2]);
   assert.equal(g.economy.money - m0, CHAPTERS[0].reward.money + c2.reward.money);
   assert.deepEqual(g.flags.chapterCard, [1, 2]);
+});
+
+test('길 안내: 오늘 흔든 나무는 빼고 가장 가까운 나무, 안 가 본 전망대·안 연 상자를 가리킴', () => {
+  const g = fakeGame(), to = (id) => { for (const q of QUESTS) if (q.id !== id) g.quests.claimed[q.id] = true; g.quests.progress = {}; g.guide._auto = null; tick(g, 0.3); return g.guide.target && [g.guide.target.x, g.guide.target.z]; };
+  g.world.day = 3;
+  for (const q of QUESTS) g.quests.claimed[q.id] = q.id !== 'shake3';
+  g.nature = { bugs: [], trees: [{ x: 1, z: -5, shakenDay: 3 }, { x: 4, z: -5, shakenDay: 2 }, { x: 20, z: 0, shakenDay: 0 }] };
+  assert.deepEqual(to('shake3'), [4, -5]);
+  g.quests.claimed.shake3 = true; g.quests.claimed.explore4 = false;
+  g.explore = { seen: { a: true }, lookouts: [{ H: { id: 'a' }, x: 2, z: -5 }, { H: { id: 'b' }, x: 9, z: 9 }], chests: [{ x: 1, z: 1, open: true }, { x: 7, z: 7 }], available: (c) => !c.open };
+  assert.deepEqual(to('explore4'), [9, 9]);
+  g.quests.claimed.explore4 = true; g.quests.claimed.chest3 = false;
+  assert.deepEqual(to('chest3'), [7, 7]);
+});
+
+test('먹이가 떨어지면 목표가 장터에서 사기로 바뀌고, 있으면 그대로', () => {
+  const g = fakeGame(), cur = (id) => ({ ...QUESTS.find((q) => q.id === id), complete: false });
+  g.economy.inventory = { seeds: {}, crops: {}, feed: 0 };
+  assert.match(supplyObjective(cur('feed3'), g).q.desc, /사료 사기/);
+  assert.match(supplyObjective(cur('petfeed3'), g).q.desc, /간식 사기/);
+  g.economy.inventory.feed = 1; g.economy.inventory.crops.carrot = 1;
+  assert.equal(supplyObjective(cur('feed3'), g), null);
+  assert.equal(supplyObjective(cur('petfeed3'), g), null);
+});
+
+test('김매기 목표: 잡초가 없으면 자라는 밭을 고리로, 밭이 비었으면 심을 칸을 가리킴', () => {
+  const g = fakeGame();
+  assert.ok(farmTarget('weed2', g).pos, '빈 밭: 심기부터');
+  g.farm.sim.till(2); g.farm.sim.plant(2, 'carrot');
+  const t = farmTarget('weed2', g);
+  assert.deepEqual([t.i, t.ringOnly], [2, true]);
 });

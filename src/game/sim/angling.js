@@ -81,7 +81,9 @@ export function dailyRequest(day) {
   const next = () => { h = (h ^ (h >>> 13)) * 1274126177 >>> 0; return (h >>> 8) / 16777216; };
   const fish = pool[Math.floor(next() * pool.length)];
   const [a, b] = ITEMS[fish].size;
-  const min = Math.round(a + (b - a) * (0.35 + next() * 0.25));
+  // 드문 물고기나 제철이 아닌 겨울 사철 물고기는 하루에 몇 번 못 만남 → 크기 조건을 낮춤
+  const hard = ITEMS[fish].rarity >= 2 || (season === 'winter' && !ITEMS[fish].seasons);
+  const min = Math.round(a + (b - a) * ((hard ? 0.05 : 0.35) + next() * (hard ? 0.15 : 0.25)));
   return { day, fish, min, reward: ITEMS[fish].price * 3 + 100, bait: 3 };
 }
 
@@ -100,6 +102,8 @@ export class Angling {
 
   /** 오늘 의뢰 + 진행 상태 */
   today(day) {
+    // 낚아 놓고 보고 못 한 의뢰는 날이 바뀌어도 보고할 때까지 남김 (약속한 보상이 사라지지 않게)
+    if (this.req?.done && !this.req.claimed) return { ...dailyRequest(this.req.day), done: true, claimed: false };
     const r = dailyRequest(day);
     if (!this.req || this.req.day !== day) this.req = { day, done: false, claimed: false };
     return { ...r, done: this.req.done, claimed: this.req.claimed };
@@ -135,5 +139,5 @@ export class Angling {
   upgrade() { if (this.nextRod) this.rod++; return this.rodInfo; }
 
   toJSON() { return { rod: this.rod, useBait: this.useBait, req: this.req, fights: this.fights, biggest: this.biggest }; }
-  load(d) { if (!d) return; Object.assign(this, { rod: Math.min(RODS.length - 1, d.rod | 0), useBait: d.useBait !== false, req: d.req || null, fights: d.fights | 0, biggest: d.biggest || null }); }
+  load(d) { if (!d) return; Object.assign(this, { rod: Math.min(RODS.length - 1, d.rod | 0), useBait: d.useBait !== false, req: d.req || null, fights: d.fights | 0, biggest: ITEMS[d.biggest?.fish] ? d.biggest : null }); }
 }

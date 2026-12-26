@@ -23,7 +23,8 @@ test('테마(theme.css)가 모바일 압축 값을 다시 덮지 않음: 배지�
     assert.equal(value(env, '.hud-right', 'width'), '86px', '두 단추가 미니맵 폭 안에');
     assert.ok(2 * px(value(env, '.hud-right .hud-btn', 'width')) <= 86);
     assert.equal(value(env, '.calendar .cal-temp', 'display'), 'none', '폰 달력은 시각·날씨 그림만 (잘리지 않게)');
-    assert.match(value(env, '.hud-right', 'top'), /var\(--map-b/);
+    // 세로 폰은 미니맵 아래, 가로 폰은 미니맵 왼쪽 위 (아래에는 카메라 단추가 있어 겹쳤음)
+    if (env === LAND) assert.match(value(env, '.hud-right', 'right'), /98px/); else assert.match(value(env, '.hud-right', 'top'), /var\(--map-b/);
   }
   for (const env of [DESK, WIDE]) {
     assert.equal(value(env, '.p-badge .pb-face', 'width'), '44px', '넓은 화면 얼굴 44px');
@@ -157,4 +158,21 @@ test('setOnline: 붙어 있다가 끊기면 2.5초 뒤 알림 한 번, 바로 �
     ui.setOnline(1, '1번 농장');
     assert.match(toasts[1][0], /다시 연결됐어요/);
   } finally { t.mock.timers.reset(); }
+});
+
+test('미니게임 안내: 키보드 글(숫자 키·←→·WASD)은 터치 화면에 나오지 않음', () => {
+  for (const line of read('src/ui/koat_ui.js').split('\n').filter((l) => /^\s*how: /.test(l))) {
+    assert.doesNotMatch(line.replace(/<span class="hint-kbd">.*?<\/span>/g, ''), /숫자 키|←|→/, line.trim());
+  }
+  for (const f of ['smartfarm_view', 'herding_game']) assert.match(read(`src/game/view/${f}.js`), /controls: touchUI\(\) \? /, f);
+});
+
+test('운전 중 넓은 화면: 채팅은 회전 단추(높이 74 + 아래 18px) 위에 놓임', () => {
+  const PAD_TOP = 74 + 18;
+  for (const env of [DESK, DESK2, WIDE, TABLET]) assert.ok(parseFloat(value(env, '#ui.driving > .chat', 'bottom')) > PAD_TOP, `${env.w}`);
+});
+
+test('낮은 PC 창 + 글자 "크게": 운전 알림은 왼쪽, 논 안내판은 게이지만', () => {
+  assert.equal(value(DESK2, '.ui-big #ui.driving > .toasts', 'right'), 'auto');
+  assert.equal(value(DESK2, '.ui-big .rice-panel', 'width'), '220px');
 });

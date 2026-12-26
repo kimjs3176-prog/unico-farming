@@ -12,6 +12,7 @@ import { World } from './game/world.js';
 import { Input, lookHold, touchUI } from './game/input.js';
 import { FollowCamera, BASE_FOV, releaseInput } from './game/camera.js';
 const CAM_KEY = 'unico.cam'; // 터치 기기에서 맞춘 카메라 거리·높이각
+const AWAY = new THREE.Vector3(9999, 0, 9999); // 어느 밭 칸에서도 먼 자리
 import { Player, RUN_SPEED } from './game/player.js';
 import { surfaceAt } from './game/footsteps.js';
 import { FarmView } from './game/view/farm_view.js';
@@ -62,6 +63,8 @@ import { DIVISIONS } from './game/sim/koat.js';
 import { pushBackGuard } from './boot.js';
 import { patchShadowChunk } from './game/shadow_soft.js';
 import { GameGfx } from './game/game_gfx.js';
+import { seasonOf, snowGrowth } from './game/sim/season.js';
+import { earnedSince, markMorning, overnightText } from './game/sim/morning.js';
 import { GameSave } from './game/game_save.js';
 import { GameStory } from './game/game_story.js';
 import { loadScenes } from './game/game_story.js'; // 컷신 내용은 쉬는 동안 미리
@@ -124,12 +127,18 @@ class Game {
       this.audio.step(surfaceAt(this, x, z), sp, this.autoplay?.on ? 0.6 : 1, { left, wet: this._wetGround() });
     };
     this.player.unico.onStep = (x, z, r) => {
-      if (r === undefined || r > 0.5) this.fx.dust(x, z);
+      if (r === undefined || r > 0.5) this.fx.dust(x, z, surfaceAt(this, x, z), this._wetGround());
       if (!this._hasFoot) myStep(x, z);
     };
     this.player.unico.onFoot = (x, z, r, left) => { this._hasFoot = true; myStep(x, z, left); };
-    // 점프 착지: 먼지 두 줌 + 부드러운 툭 + 그 바닥 발소리
-    this.player.onLand = () => { const p = this.player.position; this.fx.dust(p.x, p.z); this.fx.dust(p.x + 0.3, p.z - 0.2); this.audio.play('land'); this.audio.step(surfaceAt(this, p.x, p.z), 0.8); };
+    // 점프 착지: 바닥에 맞는 먼지/눈/물방울 두 줌 + 부드러운 툭 + 그 바닥 발소리
+    this.player.onLand = () => {
+      const p = this.player.position, surf = surfaceAt(this, p.x, p.z), wet = this._wetGround();
+      this.fx.dust(p.x, p.z, surf, wet);
+      this.fx.dust(p.x + 0.3, p.z - 0.2, surf, wet);
+      this.audio.play('land');
+      this.audio.step(surf, 0.8, 1, { wet });
+    };
     this.farm = new FarmView(this);
     this.ranch = new RanchView(this);
     this.ride = new RideView(this); // 마을 탈것 (트랙터·자전거·농장 카트)
@@ -164,17 +173,20 @@ class Game {
     this.guide = new Guide(this);
     this.fx.onPop = (t, p) => this.ui.flyToBag(t, p); // 가방행은 pop 의 { to: 'bag' } 로만 (HUD 가 첫 프레임에 onCoin 도 연결)
     this.world.onNewDay = (day) => {
+      const made = earnedSince(this.economy.stats, this.flags); // 어제 번 돈 (아침 선물을 받기 전에)
       const ev = this.economy.newDay(day);
       this.ranch.sim.newDay(day);
-      this.town.newDay();
-      this.home.newDay();
+      const gifts = overnightText([...this.home.newDay(), ...this.town.newDay()]);
       this.social.newDay(day);
+      markMorning(this.economy.stats, this.flags);
       // 아침 알림은 한 장으로 (시세·사건·내일 축제), 오늘 축제는 따로
       const morning = [`🌅 ${day}일차 아침! 장터 시세가 바뀌었어요`];
+      if (made > 0) morning.push(`어제 번 돈 +${made.toLocaleString()}🪙`);
       if (ev) morning.push('📈 ' + ev.name);
       const eve = !this.economy.festival && festivalTomorrow(day);
-      if (eve) morning.push(`🎪 내일은 ${eve.name}! 수확물을 모아 두면 더 비싸게 팔고, 장터 앞 축제 마당에서 놀 수 있어요`);
+      if (eve) morning.push(`🎪 내일은 ${eve.name}! 작물과 목장 생산물을 모아 두면 더 비싸게 팔고, 장터 앞 축제 마당에서 놀 수 있어요`);
       this.ui.toast(morning.join(' · '), { type: 'info', key: 'day' });
+      if (gifts) this.ui.toast(gifts, { type: 'reward', key: 'morning' });
       if (this.economy.festival) { this.ui.toast(this.economy.festival.name + ' (장터에서 팔면 이득!)'); this.audio.play('fest'); this.onEvent('festival'); }
     };
     this.saveTimer = 0;
@@ -192,11 +204,11 @@ class Game {
     this.weather = new WeatherService((w, svc) => {
       const prev = this.world.weatherKind;
       this.world.setWeather(w);
-      this.farm.sim.weatherMult = w.kind === 'snow' ? 0.6 : 1;
+      this.farm.sim.weatherMult = snowGrowth(w.kind, seasonOf(this.world.day).id);
       this.ui.setWeather(w, svc);
       if (prev !== w.kind) {
         const where = svc.loc?.name ? `${svc.loc.name} ` : '';
-        const effect = w.autoWater ? ' 밭에 저절로 물이 뿌려져요 💧' : w.kind === 'snow' ? ' 작물이 조금 천천히 자라요 (스마트팜은 영향 없음)' : '';
+        const effect = w.autoWater ? ' 밭에 저절로 물이 뿌려져요 💧' : w.kind === 'snow' ? ' 작물이 조금 천천히 자라요' : '';
         this.ui.toast(`${w.emoji} ${where}지금 ${w.label}${w.temperature != null ? ` ${Math.round(w.temperature)}°C` : ''}.${effect}`);
       }
     });
@@ -241,6 +253,7 @@ class Game {
         this.save();
         releaseInput(this.input); // 손을 뗀 이벤트를 못 받아 눌린 채 남은 조이스틱·시점 터치·키
         if (this.nature) this.nature.holdBtn = false;
+        this.audio.engineStop?.(true); this.audio.reelStop?.(); // 화면이 멈추면 끄는 사람이 없어 계속 울림 (돌아오면 다시 켜짐)
         if (isMobileDevice()) { this.audio.sleep(); this.music.pause(); } // 데스크톱은 지금처럼 배경에서도 재생
       } else if (this.audio.hold && !this._stale && !this._crashed) { // 멈춘 창(다른 창·오류)은 소리를 다시 켜지 않음
         this.audio.wake();
@@ -261,13 +274,23 @@ class Game {
     window.addEventListener('popstate', () => {
       if (history.state?.unicoBack) return;
       let closed = false;
-      if (this.ui.panel) { this.ui.dismiss ? this.ui.dismiss() : this.ui.closePanel(); closed = true; } else if (this.decor.mode) { this.decor.stop(); closed = true; }
+      if (this.ui.panel) { this.ui.dismiss ? this.ui.dismiss() : this.ui.closePanel(); closed = true; } else if (this.decor.mode) { this.decor.stop(); closed = true; } else closed = this.backFromGame();
       if (closed || this.cinema.locked || this.dialogue.active) { pushBackGuard(); return; }
       this.save();
       this.ui.toast('↩️ 한 번 더 누르면 게임에서 나가요');
       this._exitArmed = true;
     });
     window.addEventListener('pointerup', () => { if (this._exitArmed) { this._exitArmed = false; pushBackGuard(); } }, { capture: true, passive: true });
+  }
+
+  /** 뒤로 가기: 하던 미니게임을 먼저 끝냄 → 처리했으면 true (화면을 덮는 게임은 ✕ 를 누른 것과 같음) */
+  backFromGame() {
+    if (document.querySelector('.mg-count')) return true; // 3·2·1 세는 중
+    const x = document.querySelector('.mg-wrap .mg-close');
+    if (x) { x.click(); return true; }
+    if (this.herding?.active) { this.herding.quit(); return true; }
+    if (this.smartfarm?.active) { this.ui.toast('📱 스마트팜 제어가 끝난 뒤에 나갈 수 있어요', { type: 'info' }); return true; }
+    return false;
   }
 
   /** WebGL 컨텍스트 손실: 복구되면 환경맵·그림자를 다시 만들고, 5초 안에 안 되면 다시 불러오기 안내 */
@@ -311,7 +334,7 @@ class Game {
     this.assets.loadDeferred?.().then(() => this.warmDeferred()).catch(() => {});
     this.camHintOnce();
     prefetchPanels(); // 창 코드(장터·가방·설정·체험관…)를 쉬는 동안 미리 받아 둠
-    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.home?.ensureRoom?.().catch(() => {}); loadLines().catch(() => {}); prefetchSocial().catch(() => {}); prefetchHerding().catch(() => {}); loadScenes().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사·상호작용·양 몰이도
+    setTimeout(() => { prefetchHomePanels().catch(() => {}); import('./ui/panels/festival.js').catch(() => {}); this.autoplay.prefetch?.(); this.music.prefetch?.(); this.uploadTextures?.(); this.home?.ensureRoom?.().then(() => this.warmHome?.()).catch(() => {}); loadLines().catch(() => {}); prefetchSocial().catch(() => {}); prefetchHerding().catch(() => {}); loadScenes().catch(() => {}); }, 3000); // 집·옷장·축제 창·오토플레이·음악(꺼 둔 경우)·집 안 방·주민 대사·상호작용·양 몰이도
     // 출석 도장: 화면이 뜨고 잠시 뒤 (첫 접속은 인트로가 끝난 뒤 창이 비면), 켜 둔 채 자정을 넘기면 1분 안에 다음 날 도장
     setTimeout(() => this.checkAttendance?.(), 2500);
     setInterval(() => { if (!document.hidden) this.checkAttendance?.(); }, 60000);
@@ -334,11 +357,17 @@ class Game {
     if (!touchUI()) return;
     try { if (localStorage.getItem(CAM_KEY + '.hint')) return; } catch { return; }
     const tick = () => {
-      if (this.cinema?.locked || this.dialogue?.active || this.ui?.panel) return setTimeout(tick, 1500);
-      this.ui.toast('🎥 오른쪽 화면을 밀면 시점이 돌아가요 · ＋/－ 버튼으로 가까이/멀리 · ⤴ 버튼으로 점프');
+      if (this._introPending || !this.flags.intro || this.cinema?.locked || this.dialogue?.active || this.ui?.panel || document.querySelector('.coach')) return setTimeout(tick, 1500); // 손가락 그림 안내(끌어서 둘러보기)가 끝난 뒤, 거기 없는 것만
+      this.ui.toast('🎥 ＋/－ 버튼으로 가까이/멀리 · ⤴ 버튼으로 점프');
       try { localStorage.setItem(CAM_KEY + '.hint', '1'); } catch { /* 무시 */ }
     };
     setTimeout(tick, 2500);
+  }
+
+  /** 화면을 덮는 미니게임(달걀 받기·드론)·카운트다운 중인가: 단축키·행동 키가 뒤의 농장을 움직이지 않게 */
+  gameOverlay() {
+    const L = (this._mgEls ||= ['mg-wrap', 'mg-count'].map((c) => document.getElementsByClassName(c))); // 살아 있는 목록: 한 프레임에 여러 번 물어도 문서를 다시 훑지 않음
+    return L[0].length > 0 || L[1].length > 0;
   }
 
   /** 대화·컷신 중인가: 단축키·지도 이동·체험관 이동을 막음 (Esc 로 창 닫기는 그대로) */
@@ -350,7 +379,7 @@ class Game {
     return { hat: o.hat ?? null, scarf: o.scarf ?? null, goggles: !!o.goggles, sprout: o.sprout === undefined ? true : !!o.sprout, costume: this.costume.wearing };
   }
   /** 다른 접속자에게 보내는 모습 문자열 (칭호는 정해진 것만 실림 — encodeLook 이 고름) */
-  look() { const t = this.flags?.title ?? this.player?.title ?? null; return encodeLook({ ...this.outfitNow(), title: isTitleId(t) ? t : titleIdOf(t) }); } // 칭호는 이름이 아니라 정해진 id 로만 보냄
+  look() { const t = this.flags?.title ?? this.player?.title ?? null; return encodeLook({ ...this.outfitNow(), title: isTitleId(t) ? t : titleIdOf(t), ride: this.ride?.current?.id }); } // 칭호는 이름이 아니라 정해진 id 로만 보냄
   /** 옷차림을 내 유니코에 입히고 (send 면) 접속자에게 알림 */
   applyLook(send = true) {
     const o = this.outfitNow();
@@ -414,10 +443,13 @@ class Game {
       }
     } else if (this.governor.frames === 0) this.ui.updateFps?.(this.governor.fps);
     const input = this.input;
-    if (input.justPressed('Escape') && this.ui.panel) { if (this.ui.dismiss) this.ui.dismiss(); else this.ui.closePanel(); } // 창마다 닫을 때 할 일(onDismiss)까지
-    if (!this.busy()) { // 대화·컷신 중에는 단축키로 창을 열지 않음
-      if (input.justPressed('KeyI')) this.ui.panel ? this.ui.closePanel() : this.ui.openInventory();
-      if (input.justPressed('KeyQ')) this.ui.panel ? this.ui.closePanel() : this.ui.openQuests();
+    // 창이 열린 동안은 입력이 꺼져 justPressed 가 늘 false → take 로 직접 봄 (Esc 가 듣지 않던 까닭)
+    const shut = (code) => !!this.ui.panel && input.take(code) && (this.ui.dismiss(), true); // 창마다 닫을 때 할 일(onDismiss)까지
+    shut('Escape');
+    const covered = this.gameOverlay();
+    if (!this.busy() && !covered) { // 대화·컷신·미니게임 중에는 단축키로 창을 열지 않음
+      if (!shut('KeyI') && input.justPressed('KeyI')) this.ui.openInventory();
+      if (!shut('KeyQ') && input.justPressed('KeyQ')) this.ui.openQuests();
       if (input.justPressed('KeyT')) this.ui.chatInput.focus();
       if (input.justPressed('KeyP') && !this.ui.panel) this.autoplay.toggle(); // 오토플레이
       if (input.justPressed('Space')) this.tryJump(); // 점프 (탈곡·낚시·탈것처럼 Space 를 쓰는 동안은 tryJump 가 막음)
@@ -434,6 +466,8 @@ class Game {
     const pick = (p) => cand.add(p);
     let prompt = null;
     const pw = this.home.inside ? this.home.outVec : pp; // 집 안이면 바깥 것들은 문 앞 기준
+    // 낚시·탈곡 중 화면 누르기 = 당기기·연타: 낚시·논이 이번 프레임에 볼 수 있게 먼저 바꿈 (걸어가기로 쓰지 않음)
+    if (input.clicks.length && !this.ui.panel && (this.nature.fishing || this.rice.threshing)) { input.interactTap = true; input.clicks.length = 0; }
     pick(this.ride.update(dt, input, pw));
     if (!this.ride.driving) {
       pick(this.smartfarm.update(dt, input, pw));
@@ -461,7 +495,7 @@ class Game {
       const arrived = this.player.arrivedInteract, arrivedAt = this.player.arrivedTarget;
       this.player.arrivedInteract = false;
       this.player.arrivedKey = this.player.arrivedTarget = null;
-      const talking = this.dialogue.active || this.cinema.locked || this.dialogue.justClosed();
+      const talking = this.dialogue.active || this.cinema.locked || this.dialogue.justClosed() || covered;
       if (!talking) prompt = cand.prompt;
       // 탭해 걸어가 도착하면 자동 상호작용: 종류가 있는 대상은 그 대상만, 없으면(밭·동물) 가장 가까운 안내
       const step = arrived && !talking ? arrivalStep(cand, arrivedAt) : {};
@@ -475,7 +509,7 @@ class Game {
     } else {
       prompt = cand.prompt; // 운전 중 안내 (쟁기 상태)
       this.smartfarm.update(dt, input, pp);
-      this.farm.update(dt, pp);
+      this.farm.update(dt, AWAY); // 운전 중엔 내 좌표가 탈것 기준(0,0)이라 엉뚱한 밭 칸이 빛나던 것
       this.ranch.update(dt, pp);
       this.npcs.update(dt, pp);
       this.rice.update(dt, pp);
@@ -540,8 +574,16 @@ class Game {
     // 비 오는 날 자동 물주기 (3초마다 점검)
     if (this.world.weatherKind === 'rain' || this.world.weatherKind === 'storm') {
       this.rainAcc += dt;
-      if (this.rainAcc > 3) { this.rainAcc = 0; this.farm.sim.rain(); }
+      if (this.rainAcc > 3) { this.rainAcc = 0; this.rainWater(); }
     }
+  }
+
+  /** 비가 마른 밭에 물을 줌. 첫 '물 주기' 를 배우는 중이면 비가 준 물도 셈 (비 오는 날엔 마른 밭이 없어 진행이 멈추므로) */
+  rainWater() {
+    const n = this.farm.sim.rain();
+    if (!n || (this.quests.progress.water3 || 0) >= 3) return;
+    if (!this.flags.rainTip) { this.flags.rainTip = true; this.ui.toast('🌧️ 비가 밭에 대신 물을 줬어요! 비 오는 날엔 물을 안 줘도 돼요'); }
+    this.onEvent('water', n);
   }
 
   /** 그리기: 그림자 갱신 주기·시간대 색·후처리 */

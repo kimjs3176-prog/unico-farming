@@ -289,3 +289,10 @@ test('상세창이 떠 있으면 겹치지 않은 이름표도 흐려지고(LABE
     delete globalThis.document;
   }
 });
+
+test('높은 카메라 바로 앞 아래에 주민이 서도 이름표가 화면을 덮지 않고, 대화 거리에서는 또렷함', async () => {
+  const { nearFade } = await import('../src/game/unico.js');
+  const LABEL = 2.1, HIDDEN = 0.02;
+  assert.ok(nearFade({ x: 0, y: 2.6, z: 1.6 }, { x: 0, y: 0, z: 0 }, LABEL) <= HIDDEN, '이름표가 카메라에서 1.7m');
+  assert.equal(nearFade({ x: 0, y: 2.6, z: 5 }, { x: 0, y: 0, z: 0 }, LABEL), 1);
+});

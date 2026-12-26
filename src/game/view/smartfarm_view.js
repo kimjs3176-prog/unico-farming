@@ -1,8 +1,11 @@
 import { SmartFarmSim, SMART_TIME } from '../sim/smartfarm.js';
 import { LAYOUT } from '../world.js';
-import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
+import { mgIntro, mgLoadFail, mgResult, mgTick } from '../../ui/minigame_frame.js';
+import { touchUI } from '../input.js';
 import { DRONE_STARS, DRONE_TIME, SPREAD_AFTER } from '../sim/drone.js';
 import { h } from '../../ui/dom.js';
+
+const BOOST_MAX = 2, BOOST_SEC_MAX = 120; // 저장된 부스트를 읽을 때의 한도 (게임이 주는 가장 큰 값)
 
 /** 스마트팜: 센서 폴 근처에서 환경제어 미니게임 */
 export class SmartFarmView {
@@ -14,16 +17,25 @@ export class SmartFarmView {
     this.active = false;
   }
 
+  /** 남은 성장 부스트 (저장): 새로고침해도 이어짐. 없으면 저장하지 않음 */
+  toJSON() { return this.boostLeft > 0 ? { left: +this.boostLeft.toFixed(1), mult: this.boostMult } : undefined; }
+  load(s) {
+    if (!Number.isFinite(s?.left) || !Number.isFinite(s?.mult)) return;
+    this.boostMult = Math.min(BOOST_MAX, Math.max(1, s.mult));
+    this.boostUntil = this.t + Math.min(BOOST_SEC_MAX, Math.max(0, s.left));
+  }
+
   update(dt, input, playerPos) {
     this.t += dt;
     const g = this.game;
     g.farm.sim.boost = this.t < this.boostUntil ? this.boostMult : 1;
     if (this.active) {
+      if (g.ui.panel) return { d: -1, label: '⏸️ 창을 닫으면 이어서 해요', key: 'smart' }; // 창을 연 동안은 멈춤
       const done = this.sim.tick(dt);
       if (this.sim.newEvent) { g.ui.smartEvent?.(this.sim.newEvent.name); g.audio.play('alert', 0.8); this.sim.newEvent = null; }
       g.ui.updateSmartfarm(this.sim, mgTick(g, this.sim.time, this.tickRef));
       if (done) this.finish();
-      return { d: -1, label: '스마트팜 제어 중… 패널의 버튼으로 환경을 맞추세요', key: 'smart' };
+      return { d: -1, label: '버튼으로 초록 범위에 맞추세요', key: 'smart' };
     }
     const S = LAYOUT.sensor;
     const ds = Math.hypot(S.x - playerPos.x, S.z - playerPos.z);
@@ -53,16 +65,18 @@ export class SmartFarmView {
       rules: [['🐛', `${DRONE_TIME}초 동안 밭에 생기는 병해충 칸으로 날아가 약을 뿌려 고쳐요 (빨리 고치면 보너스)`],
         ['⏱️', `그대로 두면 ${SPREAD_AFTER}초 뒤 옆 칸으로 번져요 — 고리가 빨개지면 급해요!`],
         ['💧', '깨끗한 칸에 뿌리면 약 낭비로 감점 · 약통이 비면 충전대(H)에 내려앉아 채워요']],
-      controls: ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스', '터치: 끌어서 이동 + 💧 단추'],
+      controls: touchUI() ? ['끌어서 이동', '💧 버튼을 꾹 눌러 뿌리기'] : ['마우스 이동 + 꾹 눌러 뿌리기', '방향키·WASD + 스페이스'],
       onStart: () => this.drone(),
     });
   }
 
   async drone() {
     const g = this.game;
-    const { playDrone } = await import('../../ui/minigames/drone_spray.js');
-    const r = await playDrone(g);
-    if (!r.over) return;
+    if (this._droneBusy) return; // 두 번 눌려도 한 판만
+    this._droneBusy = true;
+    let r;
+    try { r = await (await import('../../ui/minigames/drone_spray.js')).playDrone(g); } catch (e) { mgLoadFail(g, e); } finally { this._droneBusy = false; }
+    if (!r?.over) return;
     g.economy.earn(r.coins);
     g.audio.play('coin');
     g.onEvent?.('drone', r.score);
@@ -91,7 +105,7 @@ export class SmartFarmView {
     g.player.frozen = true;
     g.player.unico.playAction('tablet', 0);
     g.ui.showSmartfarm(this.sim, (key) => { this.sim.act(key); g.audio.play('click'); });
-    if (!opts.events) g.ui.toast(`📱 ${SMART_TIME}초 동안 온도·습도·CO₂ 를 녹색 범위에 유지하세요!`);
+    if (!opts.events) g.ui.toast(`📱 ${SMART_TIME}초 동안 온도·습도·CO₂ 를 초록 범위에 유지하세요!`);
   }
 
   finish() {
@@ -102,7 +116,7 @@ export class SmartFarmView {
     const r = this.sim.result();
     g.economy.earn(r.money);
     g.onEvent('smartfarm');
-    if (r.boostSeconds) { this.boostUntil = this.t + r.boostSeconds; this.boostMult = r.boost; }
+    if (r.boostSeconds) { this.boostMult = this.boostLeft > 0 ? Math.max(this.boostMult, r.boost) : r.boost; this.boostUntil = Math.max(this.boostUntil, this.t + r.boostSeconds); g.saveTimer = Math.max(g.saveTimer || 0, 9); }
     g.ui.hideSmartfarm();
     g.audio.play(r.score >= 50 ? 'win' : 'deny');
     g.player.unico.playAction(r.score >= 50 ? 'cheer' : 'think', 2);

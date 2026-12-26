@@ -41,10 +41,12 @@ export function saveGame(game, opt = {}) {
       farm: game.farm.sim.toJSON(), economy: game.economy.toJSON(), quests: game.quests.toJSON(), ranch: game.ranch.toJSON(),
       rice: game.rice.toJSON(), nature: game.nature.toJSON(), villagers: game.villagers.toJSON(), collection: game.collection.toJSON(), koat: game.koat.toJSON(),
       world: { time: game.world.time, day: game.world.day },
-      player: game.home?.inside ? { ...game.home.outPos } : { x: game.player.position.x, z: game.player.position.z }, // 집 안이면 문 앞으로 저장
+      player: game.ride?.driving ? game.ride.parkSpot() // 타는 중 위치는 탈것 안 자리(0,0)라, 지금 내리면 설 자리로
+        : game.home?.inside ? { ...game.home.outPos } : { x: game.player.position.x, z: game.player.position.z }, // 집 안이면 문 앞으로 저장
       flags: game.flags || {},
       explore: game.explore?.toJSON(),
       bees: game.bees?.toJSON(),
+      smart: game.smartfarm?.toJSON?.(),
       angling: game.angling?.toJSON(),
       farmcraft: game.farmcraft?.toJSON(),
       town: game.town?.toJSON(),
@@ -54,7 +56,7 @@ export function saveGame(game, opt = {}) {
       decor: game.decor?.toJSON(),
       weekly: game.weekly?.toJSON(),
       attend: game.attend?.toJSON(),
-      pet: game.pet?.ok ? game.pet.toJSON() : undefined,
+      pet: game.pet?.ok ? game.pet.toJSON() : game._petRaw,
     };
     if (!sane(data)) { lastError = 'state'; warnOnce('위치·코인 값이 숫자가 아니어서 건너뜀'); return false; }
     const json = JSON.stringify(data);
@@ -89,7 +91,7 @@ const MIGRATIONS = {
 export function migrate(data) {
   if (!data) return null;
   let d = data;
-  for (let v = d.v || 1; v < SAVE_VERSION; v++) d = MIGRATIONS[v + 1] ? MIGRATIONS[v + 1](d) : { ...d, v: v + 1 };
+  for (let v = Math.max(1, Math.floor(Number(d.v)) || 1); v < SAVE_VERSION; v++) d = MIGRATIONS[v + 1] ? MIGRATIONS[v + 1](d) : { ...d, v: v + 1 };
   return d;
 }
 

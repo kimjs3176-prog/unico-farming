@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { LAYOUT } from '../world.js';
+import { LAYOUT, radialTexture } from '../world.js';
 import { TownSim, BUILDINGS, TIERS, MAX_TIER, tierPrice, tierLevel } from '../sim/town.js';
 import { reward, BUY_SOUND } from '../reward.js';
 import { ITEMS } from '../sim/items.js';
 import { confetti } from '../../ui/minigame_frame.js';
+import { touchUI } from '../input.js';
+import { enhanceMaterial } from '../surface.js';
 
 /**
  * 새 마을 부지 (서쪽): 코인을 내고 건물 짓기
@@ -19,9 +21,41 @@ const MAT = {
   leaf: M(0x6dbb4f), leafD: M(0x4f9a3a), metal: M(0x9aa3ab, { roughness: 0.4, metalness: 0.5 }), water: M(0x6fc3e8, { roughness: 0.2 }),
   dirt: M(0x9c7550, { roughness: 1 }), rope: M(0xe9d7a8), red: M(0xe35d5d), yellow: M(0xfac03e), orange: M(0xf28c28), green: M(0x7ac943),
 };
+/** 밤 불빛 (낮 0): 등·방앗간 창 / 온실 유리 / 바닥 빛 고임의 가장 밝을 때 세기 */
+const GLOW_MAX = 2, GLASS_GLOW = 0.45, POOL_MAX = 0.7;
+MAT.glow = M(0xfff0d0, { emissive: 0xff9a3c, emissiveIntensity: 0 });
+MAT.glassLit = MAT.glass.clone(); MAT.glassLit.emissive.setHex(0xffb060); MAT.glassLit.emissiveIntensity = 0;
+MAT.pool = new THREE.MeshBasicMaterial({ color: 0xff8f3c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+/** 불빛 고임을 두는 건물과 지름 (물탱크는 불이 없음) */
+export const TOWN_LIGHTS = { pavilion: 6, stand: 6, glasshouse: 6.5, mill: 5 };
+/** 건물 앞바닥의 불빛 고임 (정자는 한 단 높은 돌바닥에도). 불이 없는 건물이면 null */
+export function townPool(type) {
+  const d = TOWN_LIGHTS[type];
+  if (!d) return null;
+  const g = new THREE.Group(), add = (size, y, z) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), MAT.pool);
+    p.rotation.x = -Math.PI / 2; p.position.set(0, y, z); p.renderOrder = 1; g.add(p);
+  };
+  add(d, 0.03, 1);
+  if (type === 'pavilion') add(3.2, 0.315, 0);
+  return g;
+}
+let glowK = -1;
+/** 밤 정도(0~1)에 맞춰 지은 건물의 불을 켬. 재질을 함께 쓰므로 건물 수와 상관없이 한 번만 */
+export function townGlow(k) {
+  if (k === glowK) return;
+  glowK = k;
+  MAT.glow.emissiveIntensity = k * GLOW_MAX; MAT.glassLit.emissiveIntensity = k * GLASS_GLOW; MAT.pool.opacity = k * POOL_MAX;
+}
+export const townGlowNow = () => ({ lamp: MAT.glow.emissiveIntensity, glass: MAT.glassLit.emissiveIntensity, pool: MAT.pool.opacity });
+const KIND = { wood: 'wood', woodD: 'wood', roofR: 'roof', stone: 'stone', metal: 'metal', dirt: 'soil' };
+for (const [k, m] of Object.entries(MAT)) enhanceMaterial(m, KIND[k] || 'base'); // 눈·비·시야 구멍 (유리는 투명이라 저절로 빠짐)
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const cyl = (rt, rb, h, m, seg = 10, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); return o; };
 const ball = (r, m, x, y, z, sy = 1) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m); o.position.set(x, y, z); o.scale.y = sy; return o; };
+
+/** 매달린 등: 줄 + 갓 + 전구 */
+const lantern = (g, x, y, z) => g.add(cyl(0.015, 0.015, 0.22, MAT.woodD, 5, x, y + 0.24, z), cyl(0.05, 0.15, 0.09, MAT.woodD, 8, x, y + 0.12, z), ball(0.11, MAT.glow, x, y, z, 1.15));
 
 /** 건물 모양 (원점 = 바닥 가운데, 앞 = +z) */
 const SHAPES = {
@@ -32,6 +66,7 @@ const SHAPES = {
     const roof = cyl(0.05, 2.45, 1.1, MAT.roofR, 6, 0, 2.95, 0); g.add(roof);
     g.add(cyl(2.5, 2.5, 0.12, MAT.woodD, 6, 0, 2.38, 0));
     g.add(ball(0.16, MAT.yellow, 0, 3.58, 0));
+    lantern(g, 0, 1.98, 0);
     g.add(box(1.8, 0.1, 0.45, MAT.wood, 0, 0.75, -0.6), box(0.12, 0.45, 0.4, MAT.woodD, -0.75, 0.5, -0.6), box(0.12, 0.45, 0.4, MAT.woodD, 0.75, 0.5, -0.6));
     return g;
   },
@@ -56,6 +91,7 @@ const SHAPES = {
     const veg = [[MAT.orange, -1.1], [MAT.red, -0.35], [MAT.green, 0.4], [MAT.yellow, 1.15]];
     for (const [m, x] of veg) { g.add(box(0.62, 0.22, 0.5, MAT.woodD, x, 1.07, 0.45)); for (let k = 0; k < 4; k++) g.add(ball(0.11, m, x - 0.15 + (k % 2) * 0.3, 1.24, 0.35 + Math.floor(k / 2) * 0.2)); }
     const sign = box(1.6, 0.42, 0.06, MAT.yellow, 0, 2.15, 1.0); g.add(sign);
+    lantern(g, -1.15, 2.0, 0.75); lantern(g, 1.15, 2.0, 0.75);
     return g;
   },
   glasshouse() { // 유리 온실: 흰 뼈대 + 유리 + 박공 지붕 + 안쪽 화분 줄
@@ -64,9 +100,10 @@ const SHAPES = {
     g.add(box(W + 0.2, 0.18, D + 0.2, MAT.stone, 0, 0.09, 0));
     for (const x of [-W / 2, -W / 6, W / 6, W / 2]) for (const z of [-D / 2, D / 2]) g.add(box(0.07, H, 0.07, MAT.white, x, 0.18 + H / 2, z));
     for (const z of [-D / 2, D / 2]) g.add(box(W, 0.07, 0.07, MAT.white, 0, 0.18 + H, z));
-    g.add(box(W, H, 0.04, MAT.glass, 0, 0.18 + H / 2, D / 2), box(W, H, 0.04, MAT.glass, 0, 0.18 + H / 2, -D / 2), box(0.04, H, D, MAT.glass, W / 2, 0.18 + H / 2, 0), box(0.04, H, D, MAT.glass, -W / 2, 0.18 + H / 2, 0));
-    for (const s of [-1, 1]) { const r = box(W + 0.1, 0.04, D * 0.58, MAT.glass, 0, 0.18 + H + 0.42, s * D * 0.25); r.rotation.x = s * 0.62; g.add(r); const e = box(W + 0.1, 0.06, 0.06, MAT.white, 0, 0.18 + H + 0.84, 0); g.add(e); }
+    g.add(box(W, H, 0.04, MAT.glassLit, 0, 0.18 + H / 2, D / 2), box(W, H, 0.04, MAT.glassLit, 0, 0.18 + H / 2, -D / 2), box(0.04, H, D, MAT.glassLit, W / 2, 0.18 + H / 2, 0), box(0.04, H, D, MAT.glassLit, -W / 2, 0.18 + H / 2, 0));
+    for (const s of [-1, 1]) { const r = box(W + 0.1, 0.04, D * 0.58, MAT.glassLit, 0, 0.18 + H + 0.42, s * D * 0.25); r.rotation.x = s * 0.62; g.add(r); const e = box(W + 0.1, 0.06, 0.06, MAT.white, 0, 0.18 + H + 0.84, 0); g.add(e); }
     for (const z of [-0.6, 0.6]) { g.add(box(W - 0.5, 0.4, 0.5, MAT.woodD, 0, 0.4, z)); for (let k = 0; k < 5; k++) g.add(ball(0.22, k % 2 ? MAT.leaf : MAT.leafD, -1.2 + k * 0.6, 0.78, z, 1.3)); }
+    lantern(g, -0.85, 1.75, 0); lantern(g, 0.85, 1.75, 0);
     return g;
   },
   mill() { // 풍차 방앗간: 돌 탑 + 원뿔 지붕 + 도는 날개 4장
@@ -74,10 +111,10 @@ const SHAPES = {
     g.add(cyl(1.0, 1.45, 3.6, MAT.stone, 12, 0, 1.8, 0));
     g.add(cyl(0.05, 1.3, 1.3, MAT.roofR, 12, 0, 4.25, 0));
     g.add(box(0.7, 1.1, 0.12, MAT.woodD, 0, 0.55, 1.36));
-    g.add(box(0.45, 0.45, 0.08, MAT.white, 0, 2.6, 1.18));
+    g.add(box(0.45, 0.45, 0.08, MAT.glow, 0, 2.0, 1.3), box(0.55, 0.07, 0.1, MAT.woodD, 0, 1.75, 1.33));
     const hub = new THREE.Group(); hub.position.set(0, 3.3, 1.35); hub.name = 'blades';
     const axle = cyl(0.16, 0.16, 0.3, MAT.woodD, 8, 0, 0, 0); axle.rotation.x = Math.PI / 2; hub.add(axle);
-    for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; a.add(box(0.1, 2.0, 0.06, MAT.woodD, 0, 1.05, 0.05), box(0.5, 1.6, 0.03, MAT.white, 0.3, 1.2, 0.08)); hub.add(a); }
+    for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; a.add(box(0.1, 2.0, 0.06, MAT.woodD, 0, 1.05, 0.05), box(0.5, 1.6, 0.03, MAT.white, 0.3, 1.2, 0.08)); a.children[1].name = 'panel'; hub.add(a); }
     g.add(hub);
     g.userData.spin = hub;
     return g;
@@ -95,6 +132,27 @@ function tierFlag(tier) {
   g.add(ball(0.12, m, 0, 3.48, 0));
   g.position.set(2.3, 0, -1.6);
   return g;
+}
+
+/** 등급마다 달라지는 겉모습 (sim/town.js TIERS 의 설명대로): 방앗간 날개 색 · 온실 꽃 화단과 금빛 풍향계 */
+export function tierLook(type, mesh, tier) {
+  const old = mesh.getObjectByName('deco');
+  if (old) { mesh.remove(old); old.traverse((o) => o.geometry?.dispose()); }
+  if (type === 'mill') { let k = 0; mesh.traverse((o) => { if (o.name === 'panel') o.material = tier >= 3 ? MAT.yellow : tier === 2 && k++ % 2 ? MAT.roofB : MAT.white; }); }
+  if (type !== 'glasshouse' || tier < 2) return;
+  const g = new THREE.Group(); g.name = 'deco';
+  for (const x of [-1.15, 1.15]) {
+    g.add(box(1.1, 0.28, 0.4, MAT.woodD, x, 0.14, 1.72));
+    for (let k = 0; k < 4; k++) g.add(ball(0.15, MAT.leaf, x - 0.4 + k * 0.27, 0.34, 1.72), ball(0.09, [MAT.red, MAT.yellow, MAT.orange, MAT.white][k], x - 0.4 + k * 0.27, 0.5, 1.76));
+  }
+  if (tier >= 3) {
+    const v = new THREE.Group(), tip = cyl(0, 0.13, 0.26, MAT.yellow, 4, 0.5, 0, 0); tip.rotation.z = -Math.PI / 2;
+    v.add(box(0.9, 0.06, 0.05, MAT.yellow), tip, box(0.24, 0.26, 0.04, MAT.yellow, -0.42, 0, 0), ball(0.14, MAT.yellow, 0, 0.17, 0));
+    v.position.set(0, 3.55, 0); v.rotation.y = 0.5;
+    g.add(cyl(0.035, 0.035, 0.85, MAT.metal, 6, 0, 3.15, 0), v);
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  mesh.add(g);
 }
 
 /** 빈 부지: 흙 + 말뚝 4개 + 줄 */
@@ -126,6 +184,7 @@ function scaffold() {
 export class TownView {
   constructor(game) {
     this.game = game;
+    MAT.pool.map = radialTexture();
     const L = LAYOUT.town;
     this.sim = new TownSim(L.sites.length);
     const A = game.assets, kk = A.has('k_building_scaffolding');
@@ -158,6 +217,9 @@ export class TownView {
       if (s.mesh) s.root.remove(s.mesh);
       s.mesh = st.type ? SHAPES[st.type]() : null;
       if (s.mesh) { s.mesh.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); s.root.add(s.mesh); }
+      if (s.pool) { s.root.remove(s.pool); s.pool.traverse((o) => o.geometry?.dispose()); }
+      s.pool = townPool(st.type);
+      if (s.pool) s.root.add(s.pool);
       s.type = st.type;
     }
     const building = st.state === 'building';
@@ -177,9 +239,11 @@ export class TownView {
     if (tier !== (s.tier || 1)) {
       if (s.flag) { s.root.remove(s.flag); s.flag = null; }
       if (tier > 1) { s.flag = tierFlag(tier); s.flag.traverse((o) => { if (o.isMesh) o.castShadow = true; }); s.root.add(s.flag); }
+      if (s.mesh) tierLook(s.type, s.mesh, tier);
       s.tier = tier;
     }
     s.marker.visible = st.state !== 'done';
+    s.lit = st.state === 'done';
     s.obstacle.r = st.state === 'empty' ? 0 : 2.1;
   }
 
@@ -194,11 +258,14 @@ export class TownView {
   update(dt, pp) {
     const g = this.game;
     this.t += dt;
+    const night = g.world.nightK || 0;
+    townGlow(night);
     for (const i of this.sim.tick(dt)) this._finish(i);
     let best = null, bd = 3.2;
     for (const s of this.sites) {
       const st = this.sim.sites[s.i];
       if (s.type !== st.type || (st.state === 'building') !== !!s.scaf || (st.state === 'done' ? st.tier || 1 : 1) !== (s.tier || 1)) this.sync(s.i);
+      if (s.pool) s.pool.visible = s.lit && night > 0.02; // 낮에는 그리지 않음
       if (s.mesh) {
         // 공사 중: 아래부터 차오름 · 완공 직후: 통 튀어나옴
         const k = st.state === 'building' ? 0.08 + 0.92 * this.sim.progress(s.i) : 1;
@@ -264,22 +331,36 @@ export class TownView {
     g.player.unico.playAction('cheer', 1.4);
     g.juice.shake(0.15);
     g.fx.burst(this.sites[i].p.x, 0.5, this.sites[i].p.z, 0xb89a74, 24);
-    g.ui.toast(`🔨 ${B.emoji} ${B.name} 공사를 시작했어요! (${B.time}초 · 가까이에서 E: 바로 완성)`);
+    g.ui.toast(`🔨 ${B.emoji} ${B.name} 공사를 시작했어요! (${B.time}초 · 가까이에서 ${touchUI() ? '🔨 완성 버튼' : 'E'}: 바로 완성)`);
     g.onEvent('build');
   }
 
   openRush(i) {
     const g = this.game, eco = g.economy, st = this.sim.sites[i], B = BUILDINGS[st.type];
-    const cost = this.sim.rushCost(i);
     const p = g.ui.openPanel(`🔨 ${B.name} 공사 중`);
-    p.append(Object.assign(document.createElement('p'), { innerHTML: `진행 <b>${Math.floor(this.sim.progress(i) * 100)}%</b> · 남은 시간 약 ${Math.ceil(st.left)}초<br>일꾼을 더 불러 바로 완성할 수 있어요.` }));
+    const tx = document.createElement('p');
+    p.append(tx);
+    const show = () => {
+      const cost = this.sim.rushCost(i);
+      tx.innerHTML = `진행 <b>${Math.floor(this.sim.progress(i) * 100)}%</b> · 남은 시간 약 ${Math.ceil(st.left)}초<br>일꾼을 더 불러 바로 완성할 수 있어요.`;
+      b.textContent = `⚡ 바로 완성 (${cost}🪙)`; b.disabled = eco.money < cost;
+    };
     const b = document.createElement('button');
-    b.className = 'gold'; b.textContent = `⚡ 바로 완성 (${cost}🪙)`;
-    b.disabled = eco.money < cost;
-    b.onclick = () => { if (eco.money < cost || !this.sim.rush(i)) return; eco.spend(cost); g.ui.closePanel(); this._finish(i); };
+    b.className = 'gold';
+    b.onclick = () => {
+      const cost = this.sim.rushCost(i); // 누른 때의 값
+      if (eco.money < cost || !this.sim.rush(i)) return;
+      eco.spend(cost); g.ui.closePanel(); this._finish(i);
+    };
     const c = document.createElement('button'); c.className = 'ghost'; c.textContent = '기다릴게요'; c.onclick = () => g.ui.closePanel();
     const row = document.createElement('div'); row.className = 'mg-btns'; row.append(c, b);
     p.append(row);
+    show();
+    // 공사는 창을 켜 둔 동안에도 이어짐 → 1초마다 값을 고치고, 완공되면 닫음
+    const timer = setInterval(() => {
+      if (g.ui.panel !== p) return clearInterval(timer);
+      if (st.state !== 'building') { clearInterval(timer); g.ui.closePanel(); } else show();
+    }, 1000);
   }
 
   /** 완성된 건물: 등급(★) 올리기 창 — 대부분 꾸밈이고 효과는 조금만 */
@@ -303,7 +384,7 @@ export class TownView {
       const why = isNext ? this.sim.whyNotUpgrade(i, eco.money, g.quests.level) : `★${t - 1} 다음에`;
       b.className = 'tier-buy ' + (why ? (/Lv|다음/.test(why) ? 'locked' : '') : 'gold');
       // 단추에 값과 레벨 조건을 함께: '2,000🪙 · Lv.4'
-      b.innerHTML = `${isNext ? '' : '🔒 '}${price.toLocaleString()}🪙 · Lv.${lv}`;
+      b.innerHTML = `${isNext ? (why ? '' : '⬆️ 올리기 ') : '🔒 '}${price.toLocaleString()}🪙 · Lv.${lv}`;
       b.disabled = !!why;
       if (why) { b.title = why; r.querySelector('small').insertAdjacentHTML('afterend', `<small class="tier-why">${/Lv/.test(why) ? '🔒 ' : ''}${why}</small>`); }
       b.onclick = () => this.upgradeTier(i);
@@ -344,10 +425,12 @@ export class TownView {
   }
 
   /** 새 날: 방앗간 임대 수입·정자 선물 */
+  /** 새 날: 받은 것은 글 목록으로 돌려줌 (아침 알림 한 장에 모음) */
   newDay() {
-    const g = this.game, r = this.sim.newDay();
-    if (r.coins) { g.economy.earn(r.coins); g.ui.toast(`🌬️ 풍차 방앗간 임대 수입 +${r.coins}🪙`); }
-    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.ui.toast(`⛩️ 쉼터 정자에 주민 선물: ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ×${n}`); }
+    const g = this.game, r = this.sim.newDay(), out = [];
+    if (r.coins) { g.economy.earn(r.coins); out.push(`🌬️ 풍차 임대 ${r.coins}🪙`); }
+    for (const [id, n] of r.gifts) { g.economy.addItem(id, n); g.discover?.(id); out.push(`⛩️ 정자 ${ITEMS[id]?.emoji || '🎁'} ${ITEMS[id]?.name || id} ${n}개`); }
+    return out;
   }
 
   toJSON() { return this.sim.toJSON(); }

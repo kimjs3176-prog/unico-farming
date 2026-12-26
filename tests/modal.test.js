@@ -166,11 +166,11 @@ test('체험관 첫 방문: 도착 팡파르 없음, 표시는 컷신이 정함 
 
 test('대화·컷신 중에는 I·Q·M·P·T 단축키로 창을 열지 않음 (Esc 로 닫기는 그대로)', () => {
   const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  const i = src.indexOf('if (!this.busy()) {'), j = src.indexOf('\n    }\n', i);
+  const i = src.indexOf('if (!this.busy() && !covered) {'), j = src.indexOf('\n    }\n', i);
   assert.ok(i > 0 && j > i);
   const block = src.slice(i, j);
   for (const k of ['KeyI', 'KeyQ', 'KeyM', 'KeyP', 'KeyT']) assert.ok(block.includes(`'${k}'`), k);
-  assert.ok(src.indexOf("justPressed('Escape')") < i, 'Esc 는 막지 않음');
+  assert.ok(src.indexOf("shut('Escape')") > 0 && src.indexOf("shut('Escape')") < i, 'Esc 는 막지 않음');
   assert.match(src, /busy\(\) \{ return !!\(this\.cinema\?\.locked \|\| this\.dialogue\?\.active\); \}/);
 });
 

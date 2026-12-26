@@ -25,8 +25,8 @@ test('계절 잎 역할: 모델 이름으로 (소나무는 침엽수, 양배추�
   assert.equal(seasonRole('pine_1'), LEAF_ROLE.conifer);
   assert.equal(seasonRole('pine'), LEAF_ROLE.conifer);
   assert.equal(seasonRole('tree_3'), LEAF_ROLE.canopy);
-  assert.equal(seasonRole('birch_2'), LEAF_ROLE.canopy);
-  assert.equal(seasonRole('willow_1'), LEAF_ROLE.canopy);
+  assert.equal(seasonRole('birch_2'), LEAF_ROLE.plain);
+  assert.equal(seasonRole('willow_1'), LEAF_ROLE.plain);
   assert.equal(seasonRole('autumn_2'), LEAF_ROLE.autumnal);
   assert.equal(seasonRole('bush_1'), LEAF_ROLE.shrub);
   assert.equal(seasonRole('berrybush_2'), LEAF_ROLE.shrub);

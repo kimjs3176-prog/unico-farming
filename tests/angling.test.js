@@ -91,3 +91,15 @@ test('weeds slow growth until hoed, weeding loosens soil', () => {
   for (let i = 0; i < 100; i++) g.tick(1);
   assert.ok(!g.plots[0].weeds, '기본값(weedChance 0)에서는 잡초가 나지 않음');
 });
+
+test('낚시 의뢰: 낚아 놓고 보고 못 한 채 날이 바뀌어도 보상은 남고, 보고하면 그날 의뢰가 새로 열림', () => {
+  const a = new Angling(), r = a.today(5);
+  a.record(r.fish, r.min, 5);
+  const b = new Angling();
+  b.load(JSON.parse(JSON.stringify(a.toJSON())));
+  assert.equal(b.today(6).done, true);
+  assert.equal(b.today(6).fish, r.fish, '낚은 그 의뢰');
+  assert.equal(b.claim(6).money, r.reward);
+  assert.deepEqual([b.today(6).done, b.today(6).fish], [false, dailyRequest(6).fish]);
+  assert.equal(b.claim(6), null, '두 번 받지 않음');
+});

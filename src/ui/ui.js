@@ -30,6 +30,18 @@ export class UI {
     this.buildChat();
     this.smart = null;
     this.buildActionbar();
+    // 창이 열려 있으면 Tab 은 창 안에서만 돎 (꾸미기는 아래 도구도 써야 해서 빼고)
+    window.addEventListener('keydown', (e) => {
+      const p = this.panel;
+      if (e.key !== 'Tab' || e.defaultPrevented || !p?.isConnected || p.matches('.decor')) return;
+      const all = [...p.querySelectorAll('button, input, select, textarea, summary, a[href]')].filter((n) => !n.disabled && n.getClientRects().length);
+      if (!all.length) return;
+      const at = document.activeElement, first = all[0], last = all.at(-1), out = !p.contains(at);
+      if (out && at?.closest?.('.dialogue')) return; // 창 위에 뜬 대화
+      if (!(out || (e.shiftKey ? at === first || at === p : at === last))) return;
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    });
   }
 
   // ---------------------------------------------------------------- 패널
@@ -42,6 +54,13 @@ export class UI {
     const p = this.panel, scrim = keepScrim ? null : this._scrim;
     this.panel = null; this._scrim = null;
     this.game.input.enabled = true;
+    this.game.input.consume?.(); // 창의 단추를 누른 Enter 가 앞 물건까지 쓰지 않게
+    // 초점: 창 안에 남기지 않고, 키보드로 연 사람은 열던 단추로 되돌림
+    if (p?.contains?.(document.activeElement)) {
+      document.activeElement.blur?.();
+      if (animate && this.game.input.byTab && this._opener?.isConnected) this._opener.focus?.({ preventScroll: true });
+    }
+    if (animate) this._opener = null;
     this.game.player.unhold?.('panel');
     document.body.classList.remove('panel-open', 'panel-see');
     setLabelDim(false);
@@ -66,11 +85,13 @@ export class UI {
 
   openPanel(title) {
     const had = !!this.panel;
+    if (!had) { const a = document.activeElement; this._opener = a && a !== document.body ? a : null; }
     clearTimeout(this._closeSnd);
     const keep = had && this._scrim?.isConnected ? this._scrim : null; // 바꿔 열 때는 배경막을 그대로 (깜빡이지 않게)
     this.closePanel(false, !!keep);
     for (const n of this.root.querySelectorAll(':scope > .closing')) n.remove(); // 닫히는 중인 창과 겹쳐 보이지 않게
     this.game.input.enabled = false;
+    this.game.input.take?.('Escape'); // 앞 화면을 끝낸 Esc 가 방금 연 창까지 닫지 않게
     this.game.player.hold?.('panel');
     // 배경막: 창 밖을 누르면 닫힘. 옷장·꾸미기처럼 뒤를 봐야 하는 창은 body.panel-see 로 숨김
     // 누름이 배경막에서 시작했을 때만 닫음 (말풍선·대화창을 누른 손가락의 뒤늦은 click 무시)
@@ -84,6 +105,9 @@ export class UI {
     if (cut >= 0) p.append(h('p', 'panel-sub', title.slice(cut + 3)));
     if (keep) this.root.append(p); else this.root.append(scrim, p);
     this.panel = p; this._scrim = scrim;
+    p.setAttribute?.('role', 'dialog'); p.setAttribute?.('aria-label', String(cut < 0 ? title : title.slice(0, cut)).replace(/<[^>]*>/g, '').trim());
+    p.tabIndex = -1;
+    p.focus?.({ preventScroll: true }); // Tab 이 창 안에서 시작하게
     document.body.classList.add('panel-open');
     // 부르는 쪽이 돌려받은 뒤 클래스를 붙이므로(옷장·꾸미기) 그림 그리기 전에 한 번 더 봄
     queueMicrotask(() => {
@@ -119,7 +143,7 @@ export const LAZY_PANELS = {
   market: { load: () => import('./panels/market.js').then((m) => m.MarketPanel), names: ['openMarket'] },
   quests: { load: () => import('./panels/quests.js').then((m) => m.QuestsPanel), names: ['openQuests', 'openAttendance'] },
   bag: { load: () => import('./panels/bag.js').then((m) => m.BagPanel), names: ['openBook', 'refreshBook', 'bookRewardCard', 'openInventory', 'openSeedPicker'] },
-  villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openVillager', 'openGiftPicker'] },
+  villager: { load: () => import('./panels/villager.js').then((m) => m.VillagerPanel), names: ['openRooms', 'openGiftPicker'] },
   settings: { load: () => import('./panels/settings.js').then((m) => m.SettingsPanel), names: ['openSettings', 'farmMoveSection', 'openKeepTip', 'openHelp'] },
   koat: { load: () => import('./koat_ui.js').then((m) => { const F = function () {}; m.installKoatUI(F); return F.prototype; }), names: ['openKoatBooth', 'startKoatGame', 'koatResult', 'koatRun', 'koatMatch', 'koatStages', 'koatSort', 'koatSmart', 'koatInspect', 'koatCarbon', 'openKoatDesk', 'openTechBook'] },
 };

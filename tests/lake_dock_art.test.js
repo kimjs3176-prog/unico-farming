@@ -48,6 +48,10 @@ test('real lake scene registers artwork in its static batch without changing obs
   };
   World.prototype._lake.call(world, false, () => .5);
   assert.ok(world.staticObjs.includes(world.scene.getObjectByName('LakeDock')));
-  assert.deepEqual(world.obstacles, [{ x: 2, z: 4, r: .5 }]);
+  // 매어 둔 나룻배(헤엄쳐 뚫고 지나가지 않게)만 막고, 물가 장식은 아무것도 막지 않음
+  const BOAT_LEN = 1.5, [first, ...boat] = world.obstacles;
+  assert.deepEqual(first, { x: 2, z: 4, r: .5 });
+  assert.equal(boat.length, 3);
+  for (const o of boat) assert.ok(Math.hypot(o.x - boat[1].x, o.z - boat[1].z) <= BOAT_LEN && o.r < 0.62);
   assert.deepEqual(world.boxes, []);
 });

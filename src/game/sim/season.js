@@ -29,7 +29,7 @@ export const SEASONS = [
   },
   {
     id: 'winter', name: '겨울', icon: '❄️', crops: [], growth: 0.6,
-    desc: '눈이 소복이 쌓여요. 바깥 밭은 천천히 자라니 스마트팜을 써 보세요',
+    desc: '눈이 소복이 쌓여요. 바깥 밭은 천천히 자라니 스마트팜 환경 제어로 성장 부스트를 받아 보세요',
     look: { grass: [0.2, 0.1, 0.78], grassJitter: 0.03, leaves: { a: 0xe6ebec, b: 0xd9dfe0, red: 0xe6ebec, red2: 0xd9dfe0, amt: [0.85, 0.75, 0.1, 0.45], blossom: 0 }, ground: [0.92, 0.95, 1.02], flowers: 0, snow: 0.7, wither: 0.9, fall: 'flake' },
   },
 ];
@@ -46,4 +46,6 @@ export const isInSeason = (season, crop) => !!season && season.crops.includes(cr
 /** 밭 성장 배율: 제철 ×1.25, 겨울 ×0.6 */
 export const growthMult = (season, crop) => (isInSeason(season, crop) ? 1.25 : 1) * (season?.growth ?? 1);
 /** 판매가 배율: 제철 작물 ×1.1 */
+/** 눈 오는 날 성장 배수: 겨울은 계절에서 이미 느리므로 덜 깎음 (겹치면 0.36배가 되던 것) */
+export const snowGrowth = (kind, seasonId) => (kind !== 'snow' ? 1 : seasonId === 'winter' ? 0.8 : 0.6);
 export const priceMult = (season, crop) => (isInSeason(season, crop) ? 1.1 : 1);

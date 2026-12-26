@@ -2,6 +2,7 @@ import { CROPS, harvestYield } from './crops.js';
 
 export const WATER_DURATION = 45; // 물 효과 지속(초)
 /** 밭농사 숙련도: 레벨별 누적 경험치 */
+export const NIGHT_CAP = 0.999; // 밤잠으로는 익기 직전까지만
 export const FARM_LEVELS = [0, 40, 120, 260, 480, 800, 1250, 1850];
 export const GIANT_CHANCE = 0.04; // 다 익을 때 대왕 작물이 될 확률 (퇴비 주면 +0.04)
 export const FERT_SPEED = 1.3;    // 퇴비 준 밭 성장 배수
@@ -201,10 +202,33 @@ export class FarmSim {
     });
   }
 
+  /** 밤잠: sec 초만큼 한꺼번에 자람 (물·호미질·스마트팜 효과는 남은 시간만큼만, 익기 직전까지). boostSec = 스마트팜 효과 남은 초 → 자란 칸 수 */
+  night(sec, boostSec = Infinity) {
+    let n = 0;
+    this.plots.forEach((p, i) => {
+      if (p.state !== 'growing' || p.progress >= NIGHT_CAP || !(sec > 0)) return;
+      let left = sec, water = Math.floor(i / this.cols) < this.sprinklerRows ? Infinity : Math.max(0, p.water), loose = Math.max(0, p.loose || 0), boost = boostSec, grow = 0;
+      while (left > 1e-6) { // 효과가 하나씩 끝나는 때마다 끊어서 셈
+        const span = Math.min(left, water > 0 ? water : Infinity, loose > 0 ? loose : Infinity, boost > 0 ? boost : Infinity);
+        grow += this.rateOf(p, water > 0, loose > 0) * span / (boost > 0 ? 1 : this.boost);
+        left -= span; water -= span; loose -= span; boost -= span;
+      }
+      p.progress = Math.min(NIGHT_CAP, p.progress + grow / CROPS[p.crop].growTime);
+      if (water !== Infinity) p.water = Math.max(0, water);
+      p.loose = Math.max(0, loose);
+      n++;
+    });
+    return n;
+  }
+
   toJSON() { return { plots: this.plots, xp: this.xp, sprinklerRows: this.sprinklerRows }; }
   load(data) {
     if (!data?.plots) return;
-    data.plots.forEach((p, i) => { if (this.plots[i]) Object.assign(this.plots[i], p); });
+    data.plots.forEach((p, i) => {
+      if (!p || !this.plots[i]) return;
+      Object.assign(this.plots[i], p);
+      if ((p.state === 'growing' || p.state === 'ready') && !CROPS[p.crop]) Object.assign(this.plots[i], { state: 'tilled', crop: null, progress: 0, giant: false }); // 없어진 작물: 빈 밭으로
+    });
     this.xp = data.xp || 0;
     this.sprinklerRows = data.sprinklerRows || 0;
   }

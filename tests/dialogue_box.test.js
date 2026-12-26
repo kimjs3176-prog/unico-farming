@@ -18,7 +18,7 @@ globalThis.document = { createElement: (t) => new El(t), body: new El('body') };
 globalThis.window = { addEventListener() {} };
 globalThis.Image ??= class {};
 
-const { Dialogue, choiceView, heartsHTML, parseHeartsSub, choicesMode, voiceOf, lastRowSpan } = await import('../src/ui/dialogue.js');
+const { Dialogue, choiceView, heartsHTML, parseHeartsSub, choicesMode, voiceOf, lastRowSpan, gridCols } = await import('../src/ui/dialogue.js');
 const { choiceColumn } = await import('../src/game/cutscene.js');
 const { SPECIES, VOICE_UNICO } = await import('../src/game/species.js');
 const { contrast } = await import('../src/ui/contrast.js');
@@ -175,4 +175,13 @@ test('말소리 고르기: 줄의 voice → 주민 종 → 유니코 종소리, 
   assert.equal(voiceOf({ speaker: { species: SPECIES.cat }, voice: own }), own);
   assert.deepEqual(voiceOf({ voice: 500 }), { f0: 500 });
   assert.equal(voiceOf({ speaker: { species: null } }).greet, 'chime', '유니코·KOAT 주민의 첫인사는 종소리 (dialogue.js 가 voiceOf().greet 로 고름)');
+});
+
+test('가로 폰 + 글자 "크게": 격자가 두 칸이므로 선택지 두 개는 나란히, 세 개면 마지막이 한 줄 전체', () => {
+  const cols = gridCols('inbox', true);
+  assert.equal(cols, 2);
+  assert.equal(lastRowSpan([1, 1], cols), 1);
+  assert.equal(lastRowSpan([1, 1, 1], cols), 2);
+  assert.equal(gridCols('inbox', false), 3);
+  assert.equal(gridCols('stack', true), 2);
 });

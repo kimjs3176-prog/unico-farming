@@ -1,6 +1,6 @@
 import { starsHtml, starsFor, mgCountdown, confetti } from './minigame_frame.js';
 import {
-  DIVISIONS, PASS_SCORE, TOUR_REWARD, makeMatchRound, scoreMatch, makeStagesRound, SEED_KINDS,
+  DIVISIONS, PASS_SCORE, KOAT_STARS, TOUR_REWARD, makeMatchRound, scoreMatch, makeStagesRound, SEED_KINDS,
   makeInspectRound, makeCarbonRound, scoreRun, scoreConveyor, makeConveyor,
 } from '../game/sim/koat.js';
 import { touchUI } from '../game/input.js';
@@ -43,8 +43,10 @@ export function installKoatUI(UI) {
       a.href = d.game.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.onclick = () => {
         g.audio.play('click');
-        if (!book.stamps[d.id]) { g.koat.record(d.id, 100); this.toast(`🏷️ ${d.name} 스탬프 획득! (${book.count}/${DIVISIONS.length}) · 새 창에서 특허 체험을 즐겨 보세요`); }
+        const r = g.koat.visitLink(d.id);
+        if (r.newStamp) this.toast(`🏷️ ${d.name} 스탬프 획득! (${book.count}/${DIVISIONS.length}) · 새 창에서 특허 체험을 즐겨 보세요`);
         else this.toast('🔗 새 창에서 특허 체험 페이지를 열었어요');
+        if (r.card) this.toast(`🔬 기술 카드 「${r.card.icon} ${r.card.name}」 획득! 안내데스크의 농업기술 도감에서 볼 수 있어요`, { type: 'reward' });
         setTimeout(() => { if (this.panel === p) this.openKoatBooth(d); }, 50); // 스탬프 표시 갱신
       };
       p.append(a);
@@ -72,7 +74,7 @@ export function installKoatUI(UI) {
     if (prev !== undefined && score > prev) p.append(h('div', 'mg-ribbon', '🏆 새 최고 점수!'));
     const sc = h('div', `koat-score ${r.passed ? 'pass' : 'fail'}`, `<b>0</b><small>점</small>`);
     p.append(sc);
-    const stars = starsFor(score, [PASS_SCORE, 85, 100]);
+    const stars = starsFor(score, KOAT_STARS);
     if (stars > 0) g.onEvent?.('mgstars', stars, 'koat'); // 별 경험치 (체험관은 한 게임으로 하루 3판)
     const st = h('div', 'mg-starrow koat-stars', starsHtml(stars, false));
     p.append(st);
@@ -129,7 +131,7 @@ export function installKoatUI(UI) {
    */
   UI.prototype.koatRun = function (d, o) {
     const g = this.game, results = [];
-    let i = 0, combo = 0, timer = 0, locked = false;
+    let i = 0, combo = 0, timer = 0, locked = true; // 첫 문제가 보일 때까지(카운트다운) 답을 받지 않음
     const p = koatPanel(this, d, o.title, o.how);
     const head = h('div', 'koat-runhead', `<div class="koat-progress"></div><span class="combo"></span>`);
     const bar = h('div', 'koat-timer', '');
@@ -177,6 +179,7 @@ export function installKoatUI(UI) {
         acts.append(b);
       }
       left = o.timePer;
+      clearInterval(timer);
       timer = setInterval(() => {
         if (!p.isConnected) return clearInterval(timer);
         left -= 0.1;
@@ -254,7 +257,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatStages = function (d) {
     const round = makeStagesRound();
     this.koatRun(d, {
-      how: '스타트업에 지금 가장 필요한 지원을 골라 단계를 올려 주세요! (숫자 키 1·2·3)',
+      how: '스타트업에 지금 가장 필요한 지원을 골라 단계를 올려 주세요!<span class="hint-kbd"> (숫자 키 1·2·3)</span>',
       items: round, timePer: 10,
       render: (s, el) => {
         const k = round.indexOf(s);
@@ -344,7 +347,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatSmart = function (d) {
     this.closePanel();
     const sf = this.game.smartfarm;
-    sf.onFinish = (r) => this.koatResult(d, r.score, [`적정 환경 유지율 ${r.score}%`, '김제·상주 스마트팜 혁신밸리 실증단지에서 기업의 스마트팜 기자재와 기술을 실제 온실에서 시험해요.']);
+    sf.onFinish = (r) => this.koatResult(d, r.score, [`적정 환경 유지율 ${r.score}%`, ...(sf.boostLeft > 0 ? [`🌱 내 밭 성장 ×${sf.boostMult} · ${Math.ceil(sf.boostLeft)}초`] : []), '김제·상주 스마트팜 혁신밸리 실증단지에서 기업의 스마트팜 기자재와 기술을 실제 온실에서 시험해요.']);
     mgCountdown(this.game).then(() => sf.start({ events: true }));
   };
 
@@ -358,7 +361,7 @@ export function installKoatUI(UI) {
       return `<div class="koat-meter"><div class="scale"><i class="ok" style="${le ? `left:0;width:${pos(lim)}%` : `left:${pos(lim)}%;right:0`}"></i><i class="lim" style="left:${pos(lim)}%"></i><i class="needle" style="--to:${pos(it.value)}%"></i></div><div class="read"><b>${it.value.toLocaleString()}</b> ${it.unit}</div></div>`;
     };
     this.koatRun(d, {
-      how: '검정 라인에 올라온 트랙터의 측정값을 기준과 비교해 판정하세요. (← 적합 · → 부적합)',
+      how: '검정 라인에 올라온 트랙터의 측정값을 기준과 비교해 판정하세요.<span class="hint-kbd"> (← 적합 · → 부적합)</span>',
       items: round, timePer: 8,
       render: (it, el) => { el.innerHTML = `<div class="koat-insp1"><div class="nm">🚜 ${it.name}</div><div class="std">기준 ${it.std}${it.unit ? ' ' + it.unit : ''}</div>${gauge(it)}</div>`; },
       choices: () => [{ label: '✅ 적합', value: true, key: '←', code: ['ArrowLeft', 'KeyA'], cls: 'okc' }, { label: '⛔ 부적합', value: false, key: '→', code: ['ArrowRight', 'KeyD'], cls: 'ngc' }],
@@ -373,7 +376,7 @@ export function installKoatUI(UI) {
   UI.prototype.koatCarbon = function (d) {
     const round = makeCarbonRound();
     this.koatRun(d, {
-      how: '영농 방법 카드가 한 장씩 나와요. 온실가스를 줄이면 <b>🌿 감축</b>, 늘리면 <b>💨 배출</b>! (← · →)',
+      how: '영농 방법 카드가 한 장씩 나와요. 온실가스를 줄이면 <b>🌿 감축</b>, 늘리면 <b>💨 배출</b>!<span class="hint-kbd"> (← · →)</span>',
       items: round, timePer: 7,
       render: (c, el) => { el.innerHTML = `<div class="koat-bigcard">${c.text}</div>`; },
       choices: () => [{ label: '🌿 감축', value: true, key: '←', code: ['ArrowLeft', 'KeyA'], cls: 'okc' }, { label: '💨 배출 증가', value: false, key: '→', code: ['ArrowRight', 'KeyD'], cls: 'ngc' }],

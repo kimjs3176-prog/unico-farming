@@ -27,3 +27,19 @@ test('음악: 타이머가 늦게 불려도 지난 박자를 한꺼번에 몰아
   assert.ok(Math.abs(ats[0] - 0.2) < 1e-9, '다음 박자는 원래 시각');
 });
 
+
+test('환경음: 맑은 밤에는 귀뚜라미가 울고, 비·눈 오는 밤에는 조용함', () => {
+  const heard = (kind) => {
+    const ctx = { state: 'running', currentTime: 10 };
+    const m = new Music({ ctx, enabled: true, musicOn: false });
+    m.rainGain = m.windGain = { gain: { setTargetAtTime() {} } };
+    let n = 0;
+    m.bird = () => {}; m.crickets = () => n++;
+    m.setScene({ daylight: 0, kind, precip: 0.6, wind: 0.2 });
+    m.nextTime = 11;
+    m.schedule();
+    return n;
+  };
+  assert.equal(heard('clear'), 1);
+  for (const k of ['rain', 'storm', 'snow']) assert.equal(heard(k), 0, k);
+});

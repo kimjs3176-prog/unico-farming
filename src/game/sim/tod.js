@@ -53,3 +53,32 @@ export function nightFactor(daylight) {
 export function nightKeep(tod) {
   return Math.max(0, Math.min(1, (1 - tod.sat) / 0.2));
 }
+
+/** 먼 산 밝기·안개: { lit: 낮 1 ~ 밤 0.14, wx: 안개색에 묻히는 양 0~0.95 } (같은 객체를 다시 채움) */
+const RIDGE = { lit: 1, wx: 0 };
+export function ridgeLook(daylight, weather, out = RIDGE) {
+  const k = Math.min(1, Math.max(0, daylight / 0.6));
+  out.lit = 0.14 + 0.86 * smooth(k);
+  const f = 1 - Math.min(1, Math.max(0, weather?.fog || 0));
+  out.wx = Math.min(0.95, 1 - f * f * f); // 비(0.4)에도 가까운 언덕(안개 끝 거리)만큼은 묻히게
+  return out;
+}
+
+/** 지평선(하늘 돔·안개)의 색 섞기: 밤 → 노을(dusk 0~1) → 낮(day 0~1). 하늘과 안개가 같은 값을 써야 땅 끝이 드러나지 않음 */
+const HORIZON = { dusk: 0, day: 0 }, DUSK_AT = 0.6;
+export function horizonMix(daylight, out = HORIZON) {
+  out.dusk = Math.min(1, Math.max(0, daylight / DUSK_AT));
+  out.day = Math.min(1, Math.max(0, (daylight - DUSK_AT) / (1 - DUSK_AT)));
+  return out;
+}
+
+/** 하늘·먼 산 색을 출력 색으로 바꾸는 양: 밤·노을·흐린 날 1, 맑은 한낮 0 (맑은 낮 하늘빛은 지금 그대로) */
+const band = (v, from, to) => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
+export const skyConvert = (daylight, cloud = 0) => Math.max(1 - band(daylight, 0.5, 0.9), band(cloud, 0.4, 0.75));
+
+/** 후처리로 그리는 품질에서 맑은 낮 하늘·먼 산을 파랗게 살리는 양 (0~1) */
+export const CLEAR_BLUE = 0.6;
+
+/** 별·달이 뜬 정도: 해가 막 졌을 때 0 → 캄캄할 때 1 */
+const STARS_FROM = 0.2;
+export const starRise = (daylight) => { const k = Math.min(1, Math.max(0, 1 - daylight / STARS_FROM)); return k * k; };

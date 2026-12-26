@@ -1,3 +1,5 @@
+import { enhanceMaterial } from '../surface.js';
+import { ACTION_BEATS } from '../action_beats.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,6 +13,7 @@ import { ReelFight, needsFight, BAIT_RARE } from '../sim/angling.js';
 let FM = null;
 let fishLoading = null;
 const loadFish = () => (fishLoading ||= import('../fishmesh.js').then((m) => (FM = m), (e) => { fishLoading = null; throw e; })); // 실패하면 다음에 다시
+import { bugModel, FLAP } from './bug_models.js';
 import { makeLabel } from '../label.js';
 import { touchUI } from '../input.js';
 
@@ -31,7 +34,9 @@ const FRUIT_GLOW = 0.15, BLOSSOM_GLOW = 0.12;
 const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 /** '여름에 열려요' 의 계절 이름 */
 const seasonsText = (fruit) => (ITEMS[fruit]?.seasons || []).map((k) => SEASON[k]?.name).filter(Boolean).join('·');
-const BUG_COLOR = { bug_butterfly: 0xffffff, bug_swallowtail: 0xf6d64a, bug_dragonfly: 0xe0413a, bug_ladybug: 0xd93025, bug_beetle: 0x5a3a22, bug_firefly: 0xd8ff6a };
+
+const PAUSED = { d: -1, label: '⏸️ 창을 닫으면 이어서 낚시해요', key: 'fish' };
+const CATCH_WAIT = 0.6; // 채를 휘두르는 동안 곤충이 남아 있는 한도(초)
 
 /**
  * 자연 요소
@@ -39,6 +44,9 @@ const BUG_COLOR = { bug_butterfly: 0xffffff, bug_swallowtail: 0xf6d64a, bug_drag
  * - 나비/잠자리(낮), 반딧불이(밤): 가까이 가서 잡기
  * - 연못 낚시: 찌, 물고기 그림자, 입질 타이밍
  */
+/** 잡은 물고기를 들어 보이는 높이 (뿔 끝보다 위: 뿔에 꿰이지 않게) */
+const CATCH_RISE = 0.98;
+
 export class NatureView {
   constructor(game) {
     this.game = game;
@@ -55,7 +63,9 @@ export class NatureView {
     const glowMat = (glow, key) => {
       const mt = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
       mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * ${glow.toFixed(2)};`); };
-      mt.customProgramCacheKey = () => key;
+      enhanceMaterial(mt, 'base'); // 나무와 함께 시야 구멍에 잘리게 (안 그러면 열매만 공중에 남음)
+      const base = mt.customProgramCacheKey;
+      mt.customProgramCacheKey = () => `${base()}-${key}`;
       return mt;
     };
     this.fruitIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 12, 10), glowMat(FRUIT_GLOW, 'fruit-glow'), nF);
@@ -70,19 +80,19 @@ export class NatureView {
     }
     this._fruitDirty = true;
     // ---- 곤충 ----
-    const wing = new THREE.PlaneGeometry(0.16, 0.12).translate(0.08, 0, 0);
+    this.bugMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
     this.bugs = [];
     const n = game.quality?.level === 'low' ? 5 : 8;
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.6 });
-      const l = new THREE.Mesh(wing, mat), r = new THREE.Mesh(wing, mat);
-      r.scale.x = -1;
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.08, 3, 6), new THREE.MeshStandardMaterial({ color: 0x2b2b2b }));
-      body.rotation.z = Math.PI / 2;
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 });
+      const shape = bugModel(null); // 종류가 정해지면 spawnBug 가 바꿔 끼움
+      const l = new THREE.Mesh(shape.wing, mat), r = new THREE.Mesh(shape.wing, mat);
+      l.scale.x = -1;
+      const body = new THREE.Mesh(shape.body, this.bugMat);
       g.add(l, r, body);
       scene.add(g);
-      const bug = { g, l, r, mat, home: null, phase: Math.random() * 6, respawn: 0 };
+      const bug = { g, l, r, body, mat, home: null, phase: Math.random() * 6, respawn: 0 };
       this.spawnBug(bug);
       this.bugs.push(bug);
     }
@@ -163,6 +173,7 @@ export class NatureView {
   spawnBug(b) {
     const night = this.night;
     b.kind = rollBug(Math.random, { night, raining: ['rain', 'storm'].includes(this.game.world.weatherKind), season: this.season });
+    b.night = night;
     if (!b.kind) { b.g.visible = false; b.respawn = 20; return; } // 이 계절·시간엔 나올 곤충이 없음
     // 꽃·풀밭 위 아무 곳 (길·논·연못 제외)
     for (let k = 0; k < 30; k++) {
@@ -173,8 +184,13 @@ export class NatureView {
     }
     b.home = b.home || new THREE.Vector3(-6, 0, 4);
     const glow = b.kind === 'bug_firefly';
-    b.mat.color.setHex(BUG_COLOR[b.kind] ?? ITEMS[b.kind]?.color ?? 0xffffff);
-    b.mat.emissive = new THREE.Color(glow ? 0xd8ff6a : 0x000000);
+    const m = bugModel(b.kind);
+    b.shape = m.shape;
+    b.body.geometry = m.body;
+    b.l.visible = b.r.visible = !!m.wing;
+    if (m.wing) b.l.geometry = b.r.geometry = m.wing;
+    b.g.scale.setScalar(m.scale);
+    b.mat.emissive.setHex(glow ? 0xd8ff6a : 0x000000);
     b.mat.emissiveIntensity = glow ? 3 : 0;
     b.g.visible = true;
     b.respawn = 0;
@@ -197,6 +213,7 @@ export class NatureView {
       }
       for (const f of tr.fruits) {
         if (!f.falling) continue;
+        if (f.wait > 0) { f.wait -= dt; continue; }
         f.v -= 9.8 * dt;
         f.y += f.v * dt;
         if (f.y < f.floor) { f.y = f.home.y; f.falling = false; }
@@ -213,15 +230,18 @@ export class NatureView {
     const night = this.night;
     for (const b of this.bugs) {
       if (!b.g.visible) { b.respawn -= dt; if (b.respawn <= 0) this.spawnBug(b); continue; }
-      if ((b.kind === 'bug_firefly' || !!ITEMS[b.kind]?.night) !== night && Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
+      if (b.caught > 0) { b.caught -= dt; if (b.caught <= 0) b.g.visible = false; continue; }
+      if (b.night !== night && // 밤낮이 바뀐 뒤에만 (밤에도 나오는 장수풍뎅이가 다가가는 사이 사라지지 않게)
+        Math.random() < dt * 0.2) { this.spawnBug(b); continue; }
       b.phase += dt;
-      const fly = b.kind !== 'bug_ladybug' && b.kind !== 'bug_beetle' && !ITEMS[b.kind]?.ground;
+      const fly = !!bugModel(b.kind).wing && !ITEMS[b.kind]?.ground; // 날개 있는 모양만 떠다님
       const r = fly ? 1.6 : 0.3;
       const bx = b.home.x + Math.sin(b.phase * 0.7) * r + Math.sin(b.phase * 1.9) * 0.4, bz = b.home.z + Math.cos(b.phase * 0.5) * r;
-      b.g.position.set(bx, heightAt(bx, bz) + (fly ? 0.7 + Math.sin(b.phase * 2.3) * 0.35 : 0.08), bz);
-      b.g.rotation.y = b.phase * 0.7 + Math.PI / 2;
-      const flap = fly ? Math.sin(b.phase * (b.kind === 'bug_dragonfly' ? 50 : 18)) * 0.9 : 0;
-      b.l.rotation.y = flap; b.r.rotation.y = -flap;
+      b.g.position.set(bx, heightAt(bx, bz) + (fly ? 0.7 + Math.sin(b.phase * 2.3) * 0.35 : 0.04), bz);
+      // 가는 쪽을 봄 (위 자리 식을 미분한 방향)
+      b.g.rotation.y = Math.atan2(Math.cos(b.phase * 0.7) * 0.7 * r + Math.cos(b.phase * 1.9) * 0.76, -Math.sin(b.phase * 0.5) * 0.5 * r);
+      const [sp, wide, rest] = FLAP[b.shape], flap = rest + Math.sin(b.phase * sp) * wide;
+      b.r.rotation.z = flap; b.l.rotation.z = -flap;
       const d = Math.hypot(b.g.position.x - playerPos.x, b.g.position.z - playerPos.z);
       if (d < 1.9) consider(d, { label: `곤충 잡기 (${ITEMS[b.kind].emoji} ${ITEMS[b.kind].name})`, key: 'bug', onInteract: () => this.catchBug(b) });
     }
@@ -232,7 +252,7 @@ export class NatureView {
     if (!g.player.swimming) {
       const sd = shoreDist(LAYOUT.pond, playerPos.x, playerPos.z); // 물가 굴곡을 따라 (물 안 +)
       if (sd > -2.2 && sd < 0.6) consider(Math.max(0.1, -sd), { label: '🎣 낚시하기', key: 'fish', onInteract: () => this.startFishing(playerPos) });
-      const lk = g.lake?.castFrom(playerPos, g.player.unico.facing);
+      const lk = g.lake?.castFrom(playerPos, this._waterFacing());
       if (lk) {
         const bait = g.angling.useBait ? g.economy.count('bait') : 0;
         consider(lk.pier ? 0.05 : 0.15, { label: `🎣 낚시터에서 낚시하기${bait ? ` · 🪱떡밥 ${bait}` : ''}`, key: 'fish', onInteract: () => this.startFishing(playerPos, lk) });
@@ -244,15 +264,15 @@ export class NatureView {
   shakeTree(tr) {
     const g = this.game;
     tr.shakenDay = g.world.day;
-    tr.shake = 0.8;
-    g.audio.play('rustle');
     g.player.unico.facing = Math.atan2(tr.x - g.player.position.x, tr.z - g.player.position.z);
-    g.player.unico.playAction('push', 0.9);
+    // 줄기를 미는 순간마다 나무가 휘청 (소리는 처음 한 번)
+    g.player.unico.playAction('push', 0.95, (n) => { tr.shake = 0.8; if (n === 0) g.audio.play('rustle'); });
     if (tr.stage && tr.stage !== 'ripe') return this._shakeBare(tr);
     tr.fruits.forEach((f, i) => {
       if (i > 2 || !f.on) return; // 3개만 떨어짐 (겨울 감나무 까치밥은 남김)
       f.falling = true;
       f.v = 0;
+      f.wait = ACTION_BEATS.push.first + i * 0.13; // 밀린 뒤 하나씩 톡톡
       f.y = f.home.y;
       f.floor = heightAt(f.home.x, f.home.z) + 0.1;
     });
@@ -288,21 +308,29 @@ export class NatureView {
 
   catchBug(b) {
     const g = this.game;
-    b.g.visible = false;
     b.respawn = 15 + Math.random() * 15;
+    b.caught = CATCH_WAIT; // 채가 닿을 때까지 그 자리에 (신호가 안 와도 이 뒤엔 사라짐)
+    const at = b.g.position;
     g.economy.addItem(b.kind, 1);
     const rec = g.collection.add(b.kind, { day: g.world.day });
     g.onEvent('bug', 1, b.kind);
-    g.audio.play('swish'); // 잠자리채 휙 + 잡은 뽁
-    setTimeout(() => g.audio.play('pop'), 160);
+    g.audio.play('swish'); // 잠자리채 휙, 잡은 뽁은 채가 닿는 순간
     g.player.unico.facing = Math.atan2(b.g.position.x - g.player.position.x, b.g.position.z - g.player.position.z);
-    g.player.unico.playAction('net', 0.7);
-    g.fx.pop(b.g.position.x, b.g.position.z, ITEMS[b.kind].emoji, { to: 'bag' });
+    g.player.unico.playAction('net', 0.8, () => {
+      b.caught = 0; b.g.visible = false;
+      g.audio.play('pop'); g.fx.pop(at.x, at.z, ITEMS[b.kind].emoji, { to: 'bag' });
+    });
     g.ui.toast(`${ITEMS[b.kind].emoji} ${ITEMS[b.kind].name}${josa(ITEMS[b.kind].name, '을/를')} 잡았다!${rec.isNew ? ' 📖 도감 등록!' : ''}`);
     g.afterCollect?.();
   }
 
   // ---- 낚시 (연못·낚시터 공통) ----
+  /** 던질 방향: 물고기를 자랑하느라 카메라를 보는 동안에는 그 전에 보던 물 쪽 */
+  _waterFacing() {
+    const c = this.catchShow, f = this.game.player.unico.facing;
+    return c && f === c.face ? c.back : f;
+  }
+
   /** @param lake 낚시터면 LakeView.castFrom 결과 { dir, spot } */
   startFishing(pos, lake = null) {
     loadFish().catch(() => {}); // 낚을 때 바로 들어 보이게 미리 받음
@@ -324,8 +352,9 @@ export class NatureView {
     let bait = false;
     if (lake && A.useBait && g.economy.useItem('bait', 1)) bait = true;
     const rod = A.rodInfo;
+    const req = lake ? A.today(g.world.day) : null; // 낚시꾼의 오늘 의뢰: 아직 못 잡았으면 그 물고기가 더 잘 나옴
     const W = g.world, cold = W.weatherKind === 'snow' || (W.weatherCur?.temperature ?? 20) < 8;
-    this.fsim.cast({ night: this.night, raining: ['rain', 'storm'].includes(W.weatherKind), lake: !!lake, cold, rare: lake ? rod.rare * (bait ? BAIT_RARE : 1) : 1, bait, season: this.season });
+    this.fsim.cast({ night: this.night, raining: ['rain', 'storm'].includes(W.weatherKind), lake: !!lake, cold, rare: lake ? rod.rare * (bait ? BAIT_RARE : 1) : 1, bait, season: this.season, want: req && !req.done ? req.fish : null });
     this.fishing = { phase: 'cast', t: 0, dir, lake: !!lake, bait, rod };
     // 낚싯대 들고 던지기 동작 → 찌가 포물선으로 날아가 착수
     u.holding = 'rod';
@@ -377,6 +406,7 @@ export class NatureView {
 
   updateFishing(dt) {
     const g = this.game, f = this.fishing, u = g.player.unico, input = g.input;
+    if (g.ui.panel) { g.audio.reel?.(0); return PAUSED; } // 창을 연 동안은 멈춤 (입력이 꺼져 있어 입질·힘겨루기를 놓치지 않게)
     f.t += dt;
     const tip = this._tip();
     // 던지기: 손을 앞으로 휘두르는 순간(0.42초)부터 찌가 포물선으로 날아감
@@ -432,7 +462,7 @@ export class NatureView {
     this.splash(2);
     g.audio.play('bite');
     g.juice.shake(0.2);
-    g.ui.toast('🎣 큰 녀석이 물었다! 꾹 눌러 감고, 빨개지거나 몸부림치면 잠깐 놓아 주세요');
+    if ((g.angling?.fights | 0) < 3) g.ui.toast('🎣 큰 녀석이 물었다! 꾹 눌러 감고, 빨개지거나 몸부림치면 잠깐 놓아 주세요');
     return { d: -1, label: '🎣 힘겨루기!', key: 'fishing', onInteract: () => {} };
   }
 
@@ -487,7 +517,10 @@ export class NatureView {
     if (this.catchShow) { g.world.scene.remove(this.catchShow.m); this.catchShow.m.userData.dispose(); }
     const m = FM.makeFish(fish, FM.showLength(fish, size));
     g.world.scene.add(m);
-    this.catchShow = { m, t: 0 };
+    // 카메라 쪽으로 돌아서서 자랑 (뒷모습만 보이지 않게). 끝나면 보던 물 쪽으로 — 그 사이 움직였으면 그대로 둠
+    const u = g.player.unico, back = this._catchBack ?? u.facing, face = g.followCam?.yaw;
+    this.catchShow = { m, t: 0, back, face };
+    if (Number.isFinite(face)) { this._catchBack = back; u.facing = face; }
     // 이름표·화살표가 물고기를 가리지 않게 잠깐 숨김
     const P = g.player;
     if (P.unico.label) P.unico.label.visible = false;
@@ -500,10 +533,12 @@ export class NatureView {
     c.t += dt;
     const p = this.game.player.position, u = this.game.player.unico;
     const rise = Math.min(1, c.t / 0.25);
-    c.m.position.set(p.x, p.y + 1.55 + rise * 0.6 + Math.sin(c.t * 6) * 0.03, p.z);
-    c.m.rotation.set(0, u.yaw + Math.PI / 2, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
+    c.m.position.set(p.x, p.y + 1.55 + rise * CATCH_RISE + Math.sin(c.t * 6) * 0.03, p.z);
+    c.m.rotation.set(0, u.yaw, Math.sin(c.t * 9) * 0.25 * Math.max(0, 1 - c.t / 1.6));
     c.m.userData.tail.rotation.y = Math.sin(c.t * 22) * 0.6 * Math.max(0.2, 1 - c.t);
     if (c.t > 1.9) {
+      if (u.facing === c.face && !this.fishing) u.facing = c.back;
+      this._catchBack = null;
       this.game.world.scene.remove(c.m); c.m.userData.dispose(); this.catchShow = null;
       this.game.fx.burst(p.x, p.y + 2.2, p.z, 0xfff3a0, 8);
       if (u.label) u.label.visible = true;
@@ -514,6 +549,7 @@ export class NatureView {
   endFishing(r) {
     const g = this.game, f = this.fishing, u = g.player.unico;
     this.fishing = null;
+    g.input?.consume?.();
     g.audio.reelStop?.();
     this.bobber.visible = this.line.visible = this.fishShadow.visible = false;
     this.fishShadow.scale.set(0.6, 1.4, 1);
@@ -527,7 +563,7 @@ export class NatureView {
     if (u.props.rod) u.props.rod.rotation.x = 0;
     u.clearAction();
     if (!r.ok) {
-      if (r.snapped) { g.audio.play('bump'); g.juice.shake(0.2); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
+      if (r.snapped) { g.audio.play('bump'); g.juice.shake(0.2); g.juice?.haptic?.([20, 30, 15]); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
       else if (r.ran) g.ui.toast('🌊 줄이 다 풀려 물고기가 도망갔어요. 텐션이 낮을 때는 계속 감아 주세요!');
       else g.ui.toast(r.early ? '💨 너무 빨랐어요! 물고기가 도망갔어요' : '💨 놓쳤어요… 찌가 쑥 들어갈 때 당기세요');
       u.playAction('think', 1);
@@ -538,6 +574,7 @@ export class NatureView {
     const rec = g.collection.add(r.fish, { size: r.size, day: g.world.day });
     g.onEvent('fish', 1, r.fish);
     g.audio.play(r.fought ? 'levelup' : 'win');
+    g.juice?.haptic?.(r.fought ? [15, 30, 25] : 15);
     u.playAction('lift', 1.8);
     this._showCatch(r.fish, r.size);
     g.juice.pop(g.player.group, 0.2);
