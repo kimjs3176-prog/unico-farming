@@ -401,22 +401,62 @@ function extractSurface(step, P, sdf, bounds, boneNames, sigma, PAINT, blend) {
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /**
+ * 메시 1-링 이웃 평균과의 내적으로 오목한 주름·관절 틈(턱 밑·목·겨드랑이·귀 뿌리·갈기 골)을 자동 음영 처리.
+ * 볼록·평면은 1.0, 깊은 오목 틈은 최대 0.78 (정점 수 O(V+T), 로드 시 리그당 1회만 계산)
+ */
+export function creaseAO(geometry) {
+  const pos = geometry?.attributes?.position, nor = geometry?.attributes?.normal, idx = geometry?.index;
+  if (!pos || !nor) return null;
+  const n = pos.count;
+  const sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), cnt = new Uint16Array(n);
+  const addEdge = (a, b) => {
+    sx[a] += pos.getX(b); sy[a] += pos.getY(b); sz[a] += pos.getZ(b); cnt[a]++;
+    sx[b] += pos.getX(a); sy[b] += pos.getY(a); sz[b] += pos.getZ(a); cnt[b]++;
+  };
+  if (idx) {
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+      addEdge(a, b); addEdge(b, c); addEdge(c, a);
+    }
+  } else {
+    for (let t = 0; t + 2 < n; t += 3) { addEdge(t, t + 1); addEdge(t + 1, t + 2); addEdge(t + 2, t); }
+  }
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const c = cnt[i];
+    if (!c) { out[i] = 1; continue; }
+    const dx = sx[i] / c - pos.getX(i), dy = sy[i] / c - pos.getY(i), dz = sz[i] / c - pos.getZ(i);
+    const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    const conc = (dx * nx + dy * ny + dz * nz) / nl; // > 0 이면 오목한 주름 안쪽
+    out[i] = 1 - clamp01(conc / 0.012) * 0.22;
+  }
+  return out;
+}
+
+/**
  * 팔레트 색으로 꼭짓점 색 속성 생성 (위치·인덱스는 공유) → Uint16 정규화 ×3
  * @param slotWeights Uint8Array(n*5, 합 ≈255) 또는 Float32Array(n*5, 합 1)
- * @param opts.ao 가짜 AO (주민 종만): 아래를 향한 면을 살짝 어둡게. normals 는 법선 속성
+ * @param opts.ao 가짜 AO (주민 종): 아래를 향한 면을 살짝 어둡게. normals 는 법선 속성
+ * @param opts.heroAo 유니코용 부드러운 AO: 흰 털 밝기를 지키면서 턱 밑·주름 입체감 보강
+ * @param opts.crease creaseAO(geometry) 결과 (오목한 관절·갈기 틈 음영)
  * @param opts.sharp 슬롯 경계를 또렷하게 (주민 종만): 가중치를 2.2 제곱한 뒤 다시 정규화 → 가면·패치·턱받이 가장자리가 번진 얼룩처럼 안 보임 (용량 0)
  */
-export function colorAttribute(slotWeights, palette, { normals = null, ao = false, sharp = false } = {}) {
+export function colorAttribute(slotWeights, palette, { normals = null, ao = false, heroAo = false, crease = null, sharp = false } = {}) {
   const S = SLOTS.length, n = slotWeights.length / S;
   const cols = SLOTS.map((s) => new THREE.Color(palette[s]));
   const u8 = slotWeights instanceof Uint8Array;
-  const nrm = ao ? normals : null;
+  const nrm = (ao || heroAo) ? normals : null;
   const arr = new Uint16Array(n * 3);
   for (let i = 0; i < n; i++) {
     let r = 0, g = 0, b = 0, tot = 0;
     for (let s = 0; s < S; s++) { let w = slotWeights[i * S + s]; if (sharp) w = (u8 ? w / 255 : w) ** 2.2; r += cols[s].r * w; g += cols[s].g * w; b += cols[s].b * w; tot += w; }
     let k = u8 || sharp ? 1 / (tot || 1) : 1;
-    if (nrm) k *= 0.82 + 0.18 * smooth(-0.6, 0.6, nrm.getY(i));
+    if (nrm) k *= ao ? 0.84 + 0.16 * smooth(-0.6, 0.6, nrm.getY(i)) : 0.91 + 0.09 * smooth(-0.6, 0.6, nrm.getY(i));
+    if (crease) {
+      const ca = crease[i];
+      k *= ao ? ca : 1 - (1 - ca) * 0.72; // 유니코 흰 털은 잿빛이 되지 않게 부드럽게
+    }
     arr[i * 3] = Math.round(clamp01(r * k) * 65535); arr[i * 3 + 1] = Math.round(clamp01(g * k) * 65535); arr[i * 3 + 2] = Math.round(clamp01(b * k) * 65535);
   }
   return new THREE.BufferAttribute(arr, 3, true);

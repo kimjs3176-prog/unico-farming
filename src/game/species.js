@@ -27,7 +27,7 @@ export const SPECIES = {
     palette: { body: 0xe8843c, snout: 0xfff3e2, mane: 0xfff8ef, maneD: 0x5a3a2e, hoof: 0x5a3a2e },
     face: {
       eye: { r: 0.066, s: [0.95, 1.05, 0.42], tilt: 0.22, shine: [0.024, 0.011], hl3: false, open: 1 },
-      happy: EYE, lids: { color: 0x5a3a2e, r: 0.008 },
+      irisGrad: 0xb86228, happy: EYE, lids: { color: 0x5a3a2e, r: 0.008 },
       nose: { kind: 'oval', r: 0.04, s: [1.2, 0.8, 0.8], color: NOSE },
       mouth: { r: 0.009, color: LINE }, cheek: { r: 0.085, color: 0xf7a1b5, a: 0.5 },
     },
@@ -48,7 +48,7 @@ export const SPECIES = {
     palette: { body: 0x9a8d7e, snout: 0xf1ebe1, mane: 0x8a7c6d, maneD: 0x3f3631, hoof: 0x3f3631 },
     face: {
       eye: { r: 0.07, s: [0.92, 1.05, 0.42], tilt: 0, shine: [0.032, 0.014], hl3: false, open: 1 },
-      ring: 0x8c847c, happy: 0xf1ebe1,
+      irisGrad: 0x7a5940, ring: 0x8c847c, happy: 0xf1ebe1,
       nose: { kind: 'oval', r: 0.042, s: [1.2, 0.85, 0.8], color: NOSE },
       mouth: { r: 0.008, color: 0x3f3631 },
       whiskers: { kind: 'line', color: 0x3f3631, r: 0.004, len: 0.12 },
@@ -70,7 +70,7 @@ export const SPECIES = {
     palette: { body: 0xf0d09a, snout: 0xfffaf1, mane: 0xfffaf1, maneD: 0xa96a3f, hoof: 0xfffaf1 },
     face: {
       eye: { r: 0.085, s: [0.9, 1.05, 0.42], tilt: 0, shine: [0.03, 0.013], hl3: true, open: 1 },
-      happy: EYE,
+      irisGrad: 0x8c552b, happy: EYE,
       nose: { kind: 'oval', r: 0.06, s: [1.2, 0.75, 0.75], color: NOSE, shine: true },
       mouth: { r: 0.009, color: LINE, tongue: 0xf27c8c }, cheek: { r: 0.09, color: 0xf7a1b5, a: 0.7 },
       whiskers: { kind: 'dot', color: 0xa96a3f, r: 0.008 },
@@ -92,7 +92,7 @@ export const SPECIES = {
     palette: { body: 0x4f423b, snout: 0xc9a27c, mane: 0xf3e6cc, maneD: 0x8a7464, hoof: 0x3a302b },
     face: {
       eye: { r: 0.062, s: [0.95, 1.05, 0.42], tilt: 0, shine: [0.022, 0.01], hl3: false, open: 1 },
-      happy: EYE, idleHappy: 0.7, crinkle: { color: 0x3a302b, r: 0.006 },
+      irisGrad: 0x6e4a35, happy: EYE, idleHappy: 0.7, crinkle: { color: 0x3a302b, r: 0.006 },
       nose: { kind: 'oval', r: 0.06, s: [1.17, 0.83, 0.7], color: NOSE, shine: true },
       mouth: { r: 0.009, color: 0x3a302b, open: { r: 0.045, color: 0x4a2a24, tongue: 0xf27c8c } }, cheek: { r: 0.09, color: 0xf2a0a0, a: 0.75 },
       brows: { kind: 'flat', color: 0xf3e6cc, r: 0.05 },
@@ -137,7 +137,7 @@ export const SPECIES = {
     palette: { body: 0xddbba0, snout: 0xfffaf3, mane: 0xf6b8c8, maneD: 0xb88f6c, hoof: 0xf4e4cf },
     face: {
       eye: { r: 0.085, s: [0.9, 1.05, 0.42], tilt: 0, shine: [0.03, 0.013], hl3: true, open: 1 },
-      happy: EYE,
+      irisGrad: 0xa3485a, happy: EYE,
       nose: { kind: 'Y', r: 0.025, s: [1.2, 0.8, 0.6], color: 0xf09aa8 },
       mouth: { r: 0.007, color: LINE }, cheek: { r: 0.08, color: 0xf7a1b5, a: 0.9 },
       whiskers: { kind: 'line', color: 0xf3f3f3, r: 0.004, len: 0.13 },

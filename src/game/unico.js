@@ -5,7 +5,7 @@ import { groundAt } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeLabel } from './label.js';
 import { SURF, NEAR_HIDE, nearHidden, enhanceMaterial } from './surface.js';
-import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
+import { makeSDF, surfacePoint, normalAt, parseUnicoBin, colorAttribute, creaseAO, RIGS, bonePos, SLOTS, registerRig, unicoDecoderReady, ARM_K, armOut } from './unico_mesh.js';
 import { costumeShape } from './unico_costume.js';
 import { SPECIES, labelHeights } from './species.js';
 
@@ -39,11 +39,11 @@ const C = {
   teal: () => mat('teal', 0x30b6aa, { rough: 0.55 }),
   tealD: () => mat('tealD', 0x249d92, { rough: 0.55 }),
   hoof: () => mat('hoof', 0x2aa79b, { rough: 0.45 }),
-  gold: () => mat('gold', 0xfac03e, { rough: 0.32, metal: 0.25 }),
+  gold: () => mat('gold', 0xfac03e, { rough: 0.26, metal: 0.28 }),
   orange: () => mat('orange', 0xe48e00, { rough: 0.4, metal: 0.2 }),
   eye: () => mat('eye', 0x1b1513, { rough: 0.12 }),
   shine: () => mat('shine', 0xffffff, { rough: 0.1, emissive: 0.6 }),
-  pink: () => mat('pink', 0xf3b5cc, { rough: 0.8 }),
+  pink: () => mat('pink', 0xf3b5cc, { rough: 0.88 }),
   earIn: () => mat('earIn', 0xf1d2e2, { rough: 0.8 }),
   leaf: () => mat('leaf', 0xa9d05f, { rough: 0.7 }),
   leafD: () => mat('leafD', 0x6dbb4f, { rough: 0.7 }),
@@ -162,7 +162,8 @@ function skinGeometry(rig, pal, ao = false) {
     const src = S.geometry, g = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
     g.setIndex(src.index);
-    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, sharp: ao })); // 종만 가짜 AO·또렷한 경계 (유니콘은 그대로)
+    S.crease ||= creaseAO(src);
+    g.setAttribute('color', colorAttribute(S.slotWeights, pal, { normals: src.attributes.normal, ao, heroAo: !ao, crease: S.crease, sharp: ao }));
     g.boundingSphere = src.boundingSphere.clone();
     S.byPalette.set(key, g);
   }
@@ -293,7 +294,7 @@ function buildTemplate(rig = 'quad') {
     nose.push(sph(0.024, { s: [1, 0.75, 0.55], q: outward(no.n), p: no.p.toArray() }, 10));
     // 볼: 주둥이 양옆 머리 표면
     const ch = onFace(FACE ? V(sx * FACE.cheek[0], FACE.cheek[1], FACE.cheek[2]) : V(sx * 0.75, -0.2, 0.62), 0.01);
-    head.push([sph(0.09, { s: [1, 0.72, 0.28], q: outward(ch.n), p: ch.p.toArray() }, 16), C.pink()]);
+    head.push([sph(0.09, { s: [1, 0.72, 0.22], q: outward(ch.n), p: ch.p.toArray() }, 16), C.pink()]);
     // 귀 안쪽 (분홍)
     const ear = FACE ? [sx * (FACE.ear[0] + 0.018), FACE.ear[1] + 0.034, FACE.ear[2] + 0.048] : [sx * 0.242, 0.36, 0.0];
     head.push([sph(0.05, { s: FACE ? [0.93, 1.84, 0.34] : [0.75, 1.9, 0.35], r: [FACE ? -0.12 : 0.25, 0, sx * -0.45], p: ear }, 12), C.earIn()]);
@@ -477,9 +478,18 @@ function bundleVC(parts) {
       nor[o] = Math.round(N.getX(i) * 127); nor[o + 1] = Math.round(N.getY(i) * 127); nor[o + 2] = Math.round(N.getZ(i) * 127);
     }
     if (vc) {
-      cc.set(typeof it.c === 'number' ? it.c : 0xffffff);
-      const r = Math.round(cc.r * 65535), gg = Math.round(cc.g * 65535), b = Math.round(cc.b * 65535), ro = Math.round(it.rough * 255);
-      for (let i = 0; i < n; i++) { const o = (v0 + i) * 3; col[o] = r; col[o + 1] = gg; col[o + 2] = b; rgh[v0 + i] = ro; }
+      const Cattr = it.g.attributes.color, ro = Math.round(it.rough * 255);
+      if (Cattr) {
+        for (let i = 0; i < n; i++) {
+          const o = (v0 + i) * 3;
+          col[o] = Math.round(Cattr.getX(i) * 65535); col[o + 1] = Math.round(Cattr.getY(i) * 65535); col[o + 2] = Math.round(Cattr.getZ(i) * 65535);
+          rgh[v0 + i] = ro;
+        }
+      } else {
+        cc.set(typeof it.c === 'number' ? it.c : 0xffffff);
+        const r = Math.round(cc.r * 65535), gg = Math.round(cc.g * 65535), b = Math.round(cc.b * 65535);
+        for (let i = 0; i < n; i++) { const o = (v0 + i) * 3; col[o] = r; col[o + 1] = gg; col[o + 2] = b; rgh[v0 + i] = ro; }
+      }
     }
     const I = it.g.index, m = I ? I.count : n;
     for (let i = 0; i < m; i++) idx[i0 + i] = (I ? I.getX(i) : i) + v0;
@@ -787,7 +797,21 @@ function buildSpeciesTemplate(rig, sp) {
     const a = A['eye' + s], n = v(a.n), f = frame(n), E = F.eye, r = E.r;
     const c = at(a, -0.016);
     const q = new THREE.Quaternion().setFromAxisAngle(f.n, sx * (E.tilt || 0)).multiply(outward(n));
-    eyes.push([sph(r, { s: E.s, q, p: c.toArray() }, 14), C.eye()]);
+    if (F.irisGrad && !F.iris) {
+      // 종별 홍채 그라데이션 렌즈 (주인공 눈과 같은 결): 위쪽은 짙은 먹색, 아래쪽은 따뜻한 종별 홍채색
+      const lens = new THREE.SphereGeometry(1, 18, 12);
+      const pos = lens.attributes.position, vc = new THREE.BufferAttribute(new Uint8Array(pos.count * 3), 3, true);
+      const ink = new THREE.Color(0x1f1720), iris = new THREE.Color(F.irisGrad), tmp = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const edge = THREE.MathUtils.smoothstep(pos.getZ(i), 0.16, 0.62);
+        tmp.copy(ink).lerp(iris, edge * THREE.MathUtils.smoothstep(-pos.getY(i), 0.04, 0.84));
+        vc.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      lens.setAttribute('color', vc);
+      eyes.push([xf(lens, { s: [r * E.s[0], r * E.s[1], r * E.s[2]], q, p: c.toArray() }), 0xffffff, 0.2]);
+    } else {
+      eyes.push([sph(r, { s: E.s, q, p: c.toArray() }, 18), C.eye()]);
+    }
     let front = r * E.s[2]; // 눈 묶음의 맨 앞 (반짝임을 이 앞에)
     if (F.iris) {
       // 고양이: 호박색 홍채를 눈 앞면보다 0.004 앞으로 (검은 눈은 가는 테두리만), 그 앞에 세로 동공
@@ -799,9 +823,9 @@ function buildSpeciesTemplate(rig, sp) {
     }
     if (F.ring) eyes.push([sph(r * 1.21, { s: [1, 1, 0.25], q: outward(n), p: c.clone().addScaledVector(f.n, -0.004).toArray() }, 14), C.ring()]);
     const fr = c.clone().addScaledVector(f.n, F.iris ? front + 0.002 : r * E.s[2] * 0.9), k = r / 0.075;
-    eyes.push([sph(E.shine[0], { p: fr.clone().addScaledVector(f.r, (sx * -0.012 + 0.018) * k).addScaledVector(f.u, 0.032 * k).toArray() }, 6), C.shine()]);
-    eyes.push([sph(E.shine[1], { p: fr.clone().addScaledVector(f.r, (sx * 0.018 - 0.009) * k).addScaledVector(f.u, -0.03 * k).toArray() }, 6), C.shine()]);
-    if (E.hl3) eyes.push([sph(E.shine[1] * 0.75, { p: fr.clone().addScaledVector(f.r, -0.024 * k).addScaledVector(f.u, 0.004 * k).toArray() }, 6), C.shine()]);
+    eyes.push([sph(E.shine[0], { s: [1, 1, 0.55], q, p: fr.clone().addScaledVector(f.r, (sx * -0.012 + 0.018) * k).addScaledVector(f.u, 0.032 * k).toArray() }, 10), C.shine()]);
+    eyes.push([sph(E.shine[1], { s: [1, 1, 0.55], q, p: fr.clone().addScaledVector(f.r, (sx * 0.018 - 0.009) * k).addScaledVector(f.u, -0.03 * k).toArray() }, 10), C.shine()]);
+    if (E.hl3) eyes.push([sph(E.shine[1] * 0.75, { s: [1, 1, 0.55], q, p: fr.clone().addScaledVector(f.r, -0.024 * k).addScaledVector(f.u, 0.004 * k).toArray() }, 10), C.shine()]);
     // 행복 눈 (^^): 눈 자리에 위로 굽은 호
     const arc = [];
     for (let i = 0; i <= 6; i++) { const t = i / 3 - 1; arc.push(c.clone().addScaledVector(f.r, t * r * 0.95).addScaledVector(f.u, r * 0.55 * (1 - t * t) - r * 0.2).addScaledVector(f.n, r * E.s[2] * 0.6)); }
