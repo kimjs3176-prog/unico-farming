@@ -1230,12 +1230,13 @@ export class World {
       geo.setIndex(idx);
       geo.computeVertexNormals(); // 주변광 차폐(GTAO) 패스가 법선을 읽으므로 필요
       const mat = new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, conv: { value: 0 }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
+        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, snowCap: { value: 0 }, conv: { value: 0 }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js), snowCap: 겨울 설산
         vertexShader: 'attribute float hgt; varying float vH; varying float vY; void main(){ vH = hgt; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: `#define CLEAR_BLUE ${CLEAR_BLUE}
-          uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx, conv; varying float vH; varying float vY;
+          uniform vec3 color, horizon, lit, fogCol; uniform float haze, snowCap, wx, conv; varying float vH; varying float vY;
           void main(){ float lift = smoothstep(-4.0, 40.0, vY);
             vec3 c = color * (0.85 + 0.25 * lift);
+            c = mix(c, vec3(0.92, 0.95, 0.99), snowCap * smoothstep(0.55, 0.92, vH));
             float fogk = haze + (1.0 - haze) * (1.0 - smoothstep(-6.0, 24.0, vY)) * 0.55; // 산 아랫자락은 안개에 묻힘
             vec3 hill = mix(c * lit, horizon, clamp(fogk, 0.0, 0.95));
             if (linearToOutputTexel(vec4(0.5)).r < 0.6) hill = mix(hill, sRGBTransferEOTF(vec4(clamp(hill, 0.0, 1.0), 1.0)).rgb, (1.0 - conv) * CLEAR_BLUE); // 하늘 돔과 같은 식 (scenery.js)
@@ -1243,6 +1244,8 @@ export class World {
             gl_FragColor = vec4(mix(hill, linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
         side: THREE.DoubleSide, fog: false, depthWrite: true,
       });
+      mat.userData.baseColor = new THREE.Color(L.col);
+      mat.userData.layer = li;
       const m = new THREE.Mesh(geo, mat);
       m.renderOrder = -9 + li;
       m.frustumCulled = false;

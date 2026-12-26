@@ -15,22 +15,22 @@ export const SEASONS = [
   {
     id: 'spring', name: '봄', icon: '🌸', crops: ['strawberry', 'cabbage'], growth: 1,
     desc: '꽃잎이 흩날려요. 딸기·양배추가 제철!',
-    look: { grass: [0.26, 0.6, 0.4], grassJitter: 0.04, leaves: { a: 0xa8d86a, b: 0x9ccf5c, red: 0xa8d86a, red2: 0x9ccf5c, amt: [0.25, 0.85, 0.08, 0.15], blossom: 1 }, ground: [1.0, 1.02, 0.98], flowers: 1, snow: 0, fall: 'petal' },
+    look: { grass: [0.26, 0.6, 0.4], grassJitter: 0.04, leaves: { a: 0xa8d86a, b: 0x9ccf5c, red: 0xa8d86a, red2: 0x9ccf5c, amt: [0.25, 0.85, 0.08, 0.15], blossom: 1 }, ground: [1.0, 1.02, 0.98], ridge: { tint: [1.0, 1.03, 0.98], snow: 0 }, water: { shallow: 0x7fd3e8, deep: 0x1f6f9e }, flowers: 1, snow: 0, fall: 'petal' },
   },
   {
     id: 'summer', name: '여름', icon: '☀️', crops: ['tomato', 'corn'], growth: 1,
     desc: '초록이 짙어지는 계절. 토마토·옥수수가 제철!',
-    look: { grass: [0.28, 0.62, 0.31], grassJitter: 0.035, leaves: { a: 0x3f9a35, b: 0x4a9e3a, red: 0x3f9a35, red2: 0x4a9e3a, amt: [0.18, 0.85, 0.05, 0.18], blossom: 0 }, ground: [0.98, 1.02, 0.96], flowers: 0.75, snow: 0, fall: null },
+    look: { grass: [0.28, 0.62, 0.31], grassJitter: 0.035, leaves: { a: 0x3f9a35, b: 0x4a9e3a, red: 0x3f9a35, red2: 0x4a9e3a, amt: [0.18, 0.85, 0.05, 0.18], blossom: 0 }, ground: [0.98, 1.02, 0.96], ridge: { tint: [0.95, 1.0, 0.96], snow: 0 }, water: { shallow: 0x72d4e4, deep: 0x186594 }, flowers: 0.75, snow: 0, fall: null },
   },
   {
     id: 'autumn', name: '가을', icon: '🍁', crops: ['carrot', 'cabbage'], growth: 1,
     desc: '단풍이 들고 낙엽이 져요. 당근·양배추가 제철!',
-    look: { grass: [0.09, 0.6, 0.42], grassJitter: 0.05, leaves: { a: 0xe0802c, b: 0xe8b23a, red: 0xd4372c, red2: 0xc9542a, amt: [0.75, 0, 0, 0.35], blossom: 0 }, ground: [1.1, 0.95, 0.75], turf: { color: 0xc6a247, amt: 0.95 }, wither: 0.6, flowers: 0.3, snow: 0, fall: 'leaf' },
+    look: { grass: [0.09, 0.6, 0.42], grassJitter: 0.05, leaves: { a: 0xe0802c, b: 0xe8b23a, red: 0xd4372c, red2: 0xc9542a, amt: [0.75, 0, 0, 0.35], blossom: 0 }, ground: [1.1, 0.95, 0.75], turf: { color: 0xc6a247, amt: 0.95 }, ridge: { tint: [1.22, 0.86, 0.68], snow: 0 }, water: { shallow: 0x72b9b8, deep: 0x1e5a72 }, wither: 0.6, flowers: 0.3, snow: 0, fall: 'leaf' },
   },
   {
     id: 'winter', name: '겨울', icon: '❄️', crops: [], growth: 0.6,
     desc: '눈이 소복이 쌓여요. 바깥 밭은 천천히 자라니 스마트팜 환경 제어로 성장 부스트를 받아 보세요',
-    look: { grass: [0.2, 0.1, 0.78], grassJitter: 0.03, leaves: { a: 0xe6ebec, b: 0xd9dfe0, red: 0xe6ebec, red2: 0xd9dfe0, amt: [0.85, 0.75, 0.1, 0.45], blossom: 0 }, ground: [0.92, 0.95, 1.02], flowers: 0, snow: 0.7, wither: 0.9, fall: 'flake' },
+    look: { grass: [0.2, 0.1, 0.78], grassJitter: 0.03, leaves: { a: 0xe6ebec, b: 0xd9dfe0, red: 0xe6ebec, red2: 0xd9dfe0, amt: [0.85, 0.75, 0.1, 0.45], blossom: 0 }, ground: [0.92, 0.95, 1.02], ridge: { tint: [0.88, 0.94, 1.06], snow: 0.85 }, water: { shallow: 0x99cfe4, deep: 0x265678 }, flowers: 0, snow: 0.7, wither: 0.9, fall: 'flake' },
   },
 ];
 export const SEASON = Object.fromEntries(SEASONS.map((s) => [s.id, s]));

@@ -42,7 +42,7 @@ const ROUTES = {
   'src/game/view/nature_view.js': [['ITEMS[b.kind].emoji', 'bag']],
   'src/game/view/farmcraft_view.js': [['ITEMS[id].emoji', 'bag']],
   'src/game/view/ranch_view.js': [["'💕');", 'float'], ["'💖'", 'float'], ["'❤️'", 'float'], ['P.emoji', 'bag'], ['ITEMS[r.gold].emoji', 'bag']],
-  'src/game/view/explore_view.js': [['icon, coins', 'both']],
+  'src/game/view/explore_view.js': [['icon, coins', 'both'], ['r.emoji', 'bag']],
   'src/game/view/pests.js': [["'💨'", 'coin']],
   'src/game/view/herding_game.js': [["'🐑'", 'float']],
   'src/game/view/ride_view.js': [["'🎉'", 'float'], ['PLOW_COIN', 'float']],
