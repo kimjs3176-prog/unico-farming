@@ -563,7 +563,7 @@ export class NatureView {
     if (u.props.rod) u.props.rod.rotation.x = 0;
     u.clearAction();
     if (!r.ok) {
-      if (r.snapped) { g.audio.play('bump'); g.juice.shake(0.2); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
+      if (r.snapped) { g.audio.play('bump'); g.juice.shake(0.2); g.juice?.haptic?.([20, 30, 15]); g.ui.toast('💥 툭! 줄이 끊어졌어요… 빨갛게 팽팽할 땐 손을 놓아 주세요'); }
       else if (r.ran) g.ui.toast('🌊 줄이 다 풀려 물고기가 도망갔어요. 텐션이 낮을 때는 계속 감아 주세요!');
       else g.ui.toast(r.early ? '💨 너무 빨랐어요! 물고기가 도망갔어요' : '💨 놓쳤어요… 찌가 쑥 들어갈 때 당기세요');
       u.playAction('think', 1);
@@ -574,6 +574,7 @@ export class NatureView {
     const rec = g.collection.add(r.fish, { size: r.size, day: g.world.day });
     g.onEvent('fish', 1, r.fish);
     g.audio.play(r.fought ? 'levelup' : 'win');
+    g.juice?.haptic?.(r.fought ? [15, 30, 25] : 15);
     u.playAction('lift', 1.8);
     this._showCatch(r.fish, r.size);
     g.juice.pop(g.player.group, 0.2);

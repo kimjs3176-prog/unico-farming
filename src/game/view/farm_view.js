@@ -692,11 +692,11 @@ export class FarmView {
     if (!this.sim.plant(i, crop)) { g.economy.addSeeds(crop, 1); return false; } // 못 심었으면 씨앗 되돌려 줌
     let extra = '';
     if (fert && !this.sim.plots[i].fert && g.economy.useItem('compost', 1)) { this.sim.fertilize(i); extra = ' + 🟫 퇴비'; g.onEvent('fert'); }
-    g.onEvent('plant'); g.ui.toast(`${CROPS[crop].emoji} ${CROPS[crop].name} 씨앗을 심었어요${extra}${CROPS[crop].regrow ? ` (수확 후 ${CROPS[crop].regrow}번 더 열려요)` : ''}`);
+    g.onEvent('plant'); g.juice?.haptic?.(8); g.ui.toast(`${CROPS[crop].emoji} ${CROPS[crop].name} 씨앗을 심었어요${extra}${CROPS[crop].regrow ? ` (수확 후 ${CROPS[crop].regrow}번 더 열려요)` : ''}`);
     this.face(i); t.seedHold = LAND_WAIT;
     g.player.unico.playAction('plant', 1.05, (n) => {
       if (n === 0) { this._toss(i, { n: 3, spread: 0.12, time: 0.2, color: 0xe2c07a }); g.audio.play('plant'); return; }
-      if (n === 1) this._landSeed(i); // 흙을 덮으면 새싹
+      if (n === 1) { this._landSeed(i); if (t.crop) g.juice?.pop(t.crop, 0.22, 0.3); } // 흙을 덮으면 새싹 + 팝
       g.fx.burst(t.x, 0.25, t.z, 0x8a6a45, 5);
       g.audio.play('dig', 0.35);
     });
@@ -715,7 +715,8 @@ export class FarmView {
     });
     else if (type === 'weed') this.hoe(i, 2, () => {
       if (!this.sim.weed(i)) return;
-      g.onEvent('weed'); g.audio.play('pull');
+      g.onEvent('weed'); g.audio.play('pull'); g.juice?.feedback?.(1); g.juice?.haptic?.(8);
+      if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.18, 0.28);
       const wn = 1 + (Math.random() < 0.5 ? 1 : 0);
       g.economy.addItem('weed', wn);
       g.fx.pop(t.x, t.z, '🌿'); g.ui.toast(`🌿 김매기 완료! 흙이 부드러워져 한동안 더 잘 자라요 (잡초 ${wn}개 → 퇴비통 재료)`);
@@ -723,9 +724,10 @@ export class FarmView {
     else if (type === 'plant') this.plantSelected(i);
     else if (type === 'fert') {
       if (g.economy.useItem('compost', 1) && this.sim.fertilize(i)) {
-        this.face(i); g.player.unico.playAction('scatter', 1.1, () => {
+        this.face(i); g.juice?.haptic?.(8); g.player.unico.playAction('scatter', 1.1, () => {
           this._toss(i, { n: 8, spread: 0.7, time: 0.3, color: 0x4a3322 });
           g.audio.play('scatter');
+          if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.18, 0.3);
         });
         g.ui.toast('🟫 퇴비를 줬어요! 30% 빨리 자라고 품질이 좋아져요 (대왕 작물 확률도 ↑)');
         g.onEvent('fert');
@@ -737,10 +739,10 @@ export class FarmView {
     }
     else if (type === 'water') {
       t.wetHold = LAND_WAIT;
-      this.sim.water(i); g.onEvent('water'); this.face(i);
+      this.sim.water(i); g.onEvent('water'); g.juice?.haptic?.(8); this.face(i);
       g.player.unico.playAction('water', 1.4, (n) => {
         if (n === 0) g.audio.play('water');
-        if (n === 2) this._landWater(i); // 첫 물줄기가 땅에 닿을 무렵
+        if (n === 2) { this._landWater(i); if (t.crop || t.plot?.visible) g.juice?.pop(t.crop || t.plot, 0.16, 0.28); } // 첫 물줄기가 땅에 닿을 무렵
         this._toss(i, { n: 3, spread: 0.65 });
       });
     }

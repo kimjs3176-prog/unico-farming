@@ -32,6 +32,21 @@ export function faceToward(facing, px, pz, cx, cz, turn = ITEM_GET.turn) {
 }
 const easeOutBack = (k) => { const c = 1.70158; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
 
+/**
+ * 바닥·젖음 상태별 발밑 입자 스타일 (집 안 마루는 null — 실내에서 흙먼지가 튀지 않게)
+ * @param {'floor'|'wood'|'snow'|'stone'|'dirt'|'grass'|undefined} surface
+ * @param {boolean} wet
+ */
+export function dustStyle(surface, wet = false) {
+  if (surface === 'floor') return null;
+  if (surface === 'snow') return { color: 0xf2f7ff, opacity: 0.82, scale: 1.05, vy: 0.55, grow: 2.0 };
+  if (wet) return { color: 0x9fd8f5, opacity: 0.75, scale: 0.72, vy: 0.85, grow: 1.4 };
+  if (surface === 'dirt') return { color: 0xc9a374, opacity: 0.72, scale: 1.0, vy: 0.5, grow: 2.2 };
+  if (surface === 'grass') return { color: 0xd9e0c2, opacity: 0.62, scale: 0.9, vy: 0.5, grow: 2.1 };
+  if (surface === 'stone' || surface === 'wood') return { color: 0xdcdad2, opacity: 0.45, scale: 0.75, vy: 0.4, grow: 1.8 };
+  return { color: 0xe9dcc0, opacity: 0.7, scale: 1.0, vy: 0.5, grow: 2.2 };
+}
+
 const TOSS_G = 9.8; // 던진 알갱이 중력
 
 /** 간단 이펙트: 떠오르는 이모지, 물방울 */
@@ -152,8 +167,10 @@ export class FX {
     return M.get(color);
   }
 
-  /** 발밑 흙먼지 (걷기 착지마다) */
-  dust(x, z) {
+  /** 발밑 먼지·눈·물방울 (걷기·달리기·착지마다, 바닥과 날씨에 맞춤) */
+  dust(x, z, surface, wet = false) {
+    const st = dustStyle(surface, wet);
+    if (!st) return;
     if (!this.dustGeo) {
       this.dustGeo = new THREE.SphereGeometry(0.09, 6, 4);
       this.dustMat = new THREE.MeshBasicMaterial({ color: 0xe9dcc0, transparent: true, opacity: 0.7, depthWrite: false });
@@ -164,10 +181,11 @@ export class FX {
     for (let i = 0; i < 3; i++) {
       const m = this._take('dust', make);
       if (!m) break;
-      m.material.opacity = 0.7;
-      m.scale.setScalar(1);
+      m.material.color.setHex(st.color);
+      m.material.opacity = st.opacity;
+      m.scale.setScalar(st.scale);
       m.position.set(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5);
-      this.items.push({ obj: m, life: 0.45, vy: 0.5, grow: 2.2, fade: true, kind: 'dust' });
+      this.items.push({ obj: m, life: 0.45, vy: st.vy, grow: st.grow, fade: true, kind: 'dust' });
     }
   }
 

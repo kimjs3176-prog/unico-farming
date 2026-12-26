@@ -208,15 +208,15 @@ export class RiceView {
     const pour = (n) => { if (n === 0) g.audio.play('water'); g.fx.toss(u.handPoint(_hand), fx, 0.1, fz, { n: 3, spread: 0.5 }); };
     const dig = () => { g.audio.play('dig'); g.juice.shake(0.08); g.fx.burst(fx, 0.15, fz, 0x7a5636, 6); };
     switch (type) {
-      case 'till': this.sim.till(i); u.playAction('hoe', 1.25, dig); break;
-      case 'flood': this.sim.flood(i); u.playAction('water', 1.2, pour); break;
+      case 'till': this.sim.till(i); g.juice?.haptic?.(8); u.playAction('hoe', 1.25, dig); break;
+      case 'flood': this.sim.flood(i); g.juice?.haptic?.(8); u.playAction('water', 1.2, pour); break;
       case 'plant':
         if (!g.economy.useItem('rice_seed')) return g.ui.toast('볍씨가 없어요. 장터에서 사 오세요 🛒', { sfx: 'deny' });
-        this.sim.plant(i); u.playAction('plant', 1.05, (n) => { if (n === 0) g.audio.play('plant'); else g.fx.burst(fx, 0.12, fz, 0x6fc3e8, 4); }); g.onEvent('riceplant'); g.ui.toast('🌱 모내기 완료! 물 높이를 단계별 적정 범위로 맞춰 주세요'); break;
+        this.sim.plant(i); g.juice?.haptic?.(8); u.playAction('plant', 1.05, (n) => { if (n === 0) g.audio.play('plant'); else g.fx.burst(fx, 0.12, fz, 0x6fc3e8, 4); }); g.onEvent('riceplant'); g.ui.toast('🌱 모내기 완료! 물 높이를 단계별 적정 범위로 맞춰 주세요'); break;
       case 'need_seed': g.ui.toast('볍씨가 없어요. 장터에서 사 오세요 🛒', { sfx: 'deny' }); break;
-      case 'water': this.sim.water(i, this.sim.waterStep(i)); u.playAction('water', 1.2, pour); break;
+      case 'water': this.sim.water(i, this.sim.waterStep(i)); g.juice?.haptic?.(8); u.playAction('water', 1.2, pour); break;
       case 'drain': this.sim.drain(i, this.sim.waterStep(i)); g.audio.play('click'); u.playAction('think', 0.8); g.ui.toast('💧 물꼬를 터서 물을 뺐어요'); break;
-      case 'weed': this.sim.weed(i); u.playAction('hoe', 1.25, (n) => { dig(); if (n === 1) g.fx.pop(fx, fz, '🌿'); }); break;
+      case 'weed': this.sim.weed(i); g.juice?.haptic?.(8); u.playAction('hoe', 1.25, (n) => { dig(); if (n === 1) g.fx.pop(fx, fz, '🌿'); }); break;
       case 'harvest': {
         const lv0 = this.sim.skillLevel;
         const r = this.sim.harvest(i);
