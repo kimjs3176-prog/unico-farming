@@ -28,6 +28,8 @@
 /* 세로 폰: 아래에 붙는 창은 화면 절반 아래로만 (미리보기 중인 유니코를 덜 가리게) */
 @media (max-width: 600px) { .panel.wardrobe { right: 8px; left: 8px; top: auto; bottom: calc(8px + var(--sab, 0px)); transform: none; width: auto;
   max-height: calc(46vh / var(--ui-zoom, 1)); max-height: calc(46dvh / var(--ui-zoom, 1)); animation: popin 0.3s; } }
+/* 옷장: 뒤에 보이는 내 유니코(칭호 탭은 이름표)를 목표 카드가 가리지 않게 */
+#ui:has(> .wardrobe) > .objective { visibility: hidden; }
 .wd-tabs { margin-bottom: 10px; }
 .cos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cos-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 9px; background: #fff; color: var(--ink); text-shadow: none; border: 1.5px solid #ece4d3; box-shadow: 0 2px 0 #e6e0d2; min-height: 104px; }
@@ -66,6 +68,12 @@
 body.panel-open #ui > .decor-bar { visibility: hidden; }
 .decor-what { color: #fff8ea; font-family: var(--display); font-size: 15px; padding: 0 6px; text-shadow: 0 1px 0 rgba(0,0,0,0.45); white-space: nowrap; }
 .decor-bar button { padding: 8px 12px; font-size: 14px; min-height: 40px; }
+/* 넓은 화면: 소품을 놓는 동안 동작 막대는 쉬고 안내·꾸미기 막대가 그 자리로 내려옴 (세 줄이 놓을 자리를 가리던 것) */
+@media (min-width: 601px) and (min-height: 501px) {
+  #ui:has(> .decor-bar) > .actionbar { display: none; }
+  #ui:has(> .decor-bar) > .prompt { bottom: 22px; }
+  #ui:has(> .decor-bar) > .decor-bar { bottom: 76px; }
+}
 @media (max-width: 600px) { .decor-bar { bottom: 196px; } .decor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------------- 모바일 (css/ 조각의 모바일 블록과 같은 조건 — 함께 고칠 것) ----------------
@@ -82,7 +90,7 @@ body.panel-open #ui > .decor-bar { visibility: hidden; }
 }
 /* 세로 폰: 꾸미기 이름은 단추 위 한 줄에 따로 (단추에 밀려 '원…' 만 보이지 않게) */
 @media (max-width: 600px) {
-  .decor-bar { flex-wrap: wrap; row-gap: 2px; }
+  .decor-bar { flex-wrap: wrap; row-gap: 2px; left: calc(8px + var(--sal, 0px)); transform: none; max-width: calc(100vw / var(--ui-zoom, 1) - 84px - var(--sal, 0px) - var(--sar, 0px)); } /* 오른쪽 확대·축소 단추를 덮지 않게 왼쪽으로 */
   .decor-what { flex: 1 0 100%; text-align: center; }
 }
 /* 가로 폰: 창 제목 리본은 낮게, 꾸미기 막대·요청 카드는 화면 가운데(유니코·미리보기)를 비우고 오른쪽으로 */

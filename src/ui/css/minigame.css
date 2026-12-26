@@ -10,7 +10,13 @@
 .gauge.bad .pin { background: #d9534f; }
 .smart-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .smart-timer { font-weight: 900; font-size: 18px; text-align: center; margin-top: 6px; }
-@media (max-width: 600px) { .smart-panel { top: calc(var(--map-b, 150px) + 12px); right: 8px; } }
+/* 폰 세로: 엄지가 닿는 아래쪽에 두어 온실·유니코·알림을 가리지 않음. 제어 중에는 움직일 수 없으므로 그 자리의 단추들은 쉬게 함.
+   논 안내판(.rice-panel)은 걸어 다니며 보는 것이라 빼야 함: 넣으면 E·점프·☰ 가 사라짐 */
+@media (max-width: 600px) and (min-height: 501px) {
+  .smart-panel:not(.rice-panel) { top: auto; bottom: calc(12px + var(--sab, 0px)); left: 8px; right: 8px; width: auto; }
+  .smart-actions button { min-height: 48px; }
+  #ui:has(> .smart-panel:not(.rice-panel)) > :is(.touch-btn, .jump-btn, .cam-pad, .bar-toggle, .prompt, .chat, .coach) { display: none !important; }
+}
 
 /* 탈것 운전 버튼 (마우스·터치) */
 .drive-pad { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 18px; pointer-events: none; }
@@ -37,6 +43,10 @@
 .thresh-panel .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), #e48e00); transition: width 0.08s; }
 .thresh-panel .t { font-weight: 800; margin: 6px 0; }
 .thresh-panel .mash { width: 100%; font-size: 22px; padding: 14px; touch-action: none; }
+/* PC: 탈곡 창은 화면 아래쪽 (캐릭터와 탈곡기를 가리지 않게) */
+@media (min-width: 601px) and (min-height: 501px) { .thresh-panel { top: auto; bottom: 120px; } }
+/* 탈곡·양 몰이 중에는 목표 칩을 숨김 (좁은 창에서 겹쳐 단추와 숫자를 가림) */
+@media (max-width: 1100px) { #ui:has(> .herd-hud:not(.hidden), > .thresh-panel) > .objective { display: none !important; } }
 @media (max-width: 600px) { .rice-panel { top: calc(var(--map-b, 150px) + 12px); } }
 
 /* 미니게임 캔버스 창 */
@@ -52,6 +62,8 @@
 /* 양 몰이 진행 표시 */
 .herd-hud { position: absolute; left: 50%; top: calc(var(--hud-b, 52px) + 12px); transform: translateX(-50%); background: var(--panel); border: 3px solid var(--panel-edge); border-radius: 18px; padding: 8px 18px; font-family: 'Unico Coin', Jua, sans-serif; font-size: 19px; color: var(--brown); box-shadow: var(--shadow); }
 .herd-hud.hidden { display: none; }
+.herd-hud .herd-quit { pointer-events: auto; min-width: 44px; min-height: 44px; margin: -8px -14px -8px 8px; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: 16px; cursor: pointer; }
+@media (max-width: 1100px) { .herd-hud .pips { display: none; } } /* 왼쪽 목표 칩과 겹치지 않게 */
 .herd-hud b { color: var(--teal-t, #17736b); }
 .herd-hud b.warn { color: #e8495a; }
 
@@ -178,6 +190,13 @@
   .rice-panel .gauge.bad .pin { background: #ff8a7a; }
   .rice-panel .opt, .rice-panel .lbl-row { display: none; }
 }
+/* 세로 폰: 자리가 좁아 이름은 윗줄, 게이지는 아랫줄 (글이 '물… 0…' 로 잘리지 않게) */
+@media (max-width: 600px) and (min-height: 501px) {
+  .rice-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; }
+  .rice-panel h3 { grid-column: 1 / -1; max-width: 100%; font-size: 12px; }
+  .ui-big .rice-panel { grid-template-columns: minmax(0, 1fr); padding: 4px 8px 6px; }
+  .rice-panel h3 + .gauge:not(:has(~ .gauge)) { grid-column: 1 / -1; }
+}
 
 /* 드론 방제: 터치 화면의 뿌리기 단추는 캔버스 아래 (밭을 가리지 않게), 누르는 동안 청록 */
 .drone-wrap { grid-auto-flow: row; align-content: center; gap: 12px; }
@@ -192,3 +211,25 @@
 /* 드론 방제 세로 판 (폰 세로): 470×700 캔버스, 아래 뿌리기 단추 자리(약 100px)를 빼고 화면 높이에 맞춤 */
 .drone-wrap.portrait .mg-box { width: min(96vw, 470px, calc((100vh - 150px) * 470 / 700)); width: min(96vw, 470px, calc((100dvh - 150px) * 470 / 700)); }
 .drone-wrap.portrait .mg-close { top: 64px; }
+/* 달걀 받기·축제 놀이: 세로 폰은 판을 세로로 (egg_catch.js eggBoard) */
+.egg-wrap.portrait .mg-box { width: min(96vw, 480px, calc((100vh - 60px) * 480 / 700)); width: min(96vw, 480px, calc((100dvh - 60px) * 480 / 700)); }
+.egg-wrap.portrait .mg-close { top: 5px; right: 7px; }
+
+/* 가공 창: 오늘은 재료값이 더 높음 */
+.row .proc-warn { color: #9a4a10; }
+
+/* 가로로 눕힌 폰의 드론 방제: 뿌리기 단추를 판 오른쪽에 (아래에 두면 위아래가 잘림) */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .drone-wrap:not(.portrait) { grid-auto-flow: column; justify-content: center; align-items: center; }
+  .drone-wrap:not(.portrait) .mg-box { width: min(calc(96vw - 116px), calc((100vh - 34px) * 720 / 460 + 10px)); width: min(calc(96vw - 116px), calc((100dvh - 34px) * 720 / 460 + 10px)); }
+  .drone-wrap:not(.portrait) .drone-spray { width: 92px; height: 120px; flex-direction: column; }
+}
+@media (max-width: 600px) { .herd-hud { white-space: nowrap; } }
+.rod-lock { color: #7a5b3a; white-space: nowrap; }
+@media (pointer: coarse) { .mg-close { min-width: 44px; min-height: 44px; } }
+/* 낮은 PC 창 + 큰 글자: 논 안내판을 게이지만 남겨 작게 (안내 풍선·점프 단추를 덮지 않게) */
+@media (min-width: 601px) and (min-height: 501px) and (max-height: 640px), (min-width: 601px) and (max-width: 1100px) and (min-height: 501px) and (max-height: 760px) {
+  .ui-big .rice-panel { width: 220px; padding: 8px 12px; }
+  .ui-big .rice-panel h3 { font-size: 15px; margin-bottom: 4px; }
+  .ui-big .rice-panel :is(.lbl-row, .opt) { display: none; }
+}

@@ -180,3 +180,16 @@ test('수확 동작은 당기는 순간에 한 번만 신호를 보내고 번쩍
   u.update(1 / 60, cam);
   u.arms.forEach((a, i) => assert.ok(a.quaternion.angleTo(raised[i]) < 0.12));
 });
+
+test('카메라 코앞에 선 주민: 숨겨서 화면을 가리지 않고, 멀어지거나 대화 구도면 다시 보임. 내 캐릭터는 그대로', async () => {
+  const { Unico } = await import('../src/game/unico.js');
+  const { SURF } = await import('../src/game/surface.js');
+  const camera = new THREE.PerspectiveCamera();
+  const at = (u, z) => { camera.position.set(0, 1.5, z); u.group.updateMatrixWorld(true); u.update(1 / 30, camera); return u.group.visible; };
+  const npc = new Unico({}), me = new Unico({}); me.labelAlways = true;
+  assert.equal(at(npc, 1.2), false);
+  assert.equal(at(npc, 5), true);
+  assert.equal(at(me, 1.2), true);
+  const on = SURF.nearOn.value;
+  try { at(npc, 1.2); SURF.nearOn.value = 0; assert.equal(at(npc, 1.2), true); } finally { SURF.nearOn.value = on; }
+});

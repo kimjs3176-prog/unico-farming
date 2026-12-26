@@ -1,16 +1,21 @@
 import * as THREE from 'three';
+import { soilGlow } from '../surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mgIntro, mgResult, mgTick } from '../../ui/minigame_frame.js';
 import { touchUI } from '../input.js';
 
 const THRESH_TIME = 6;
 const THRESH_BAND = [0.55, 0.9]; // 알맞은 드럼 속도
-import { RiceSim, RICE_STAGES, WATER_MAX, thresh } from '../sim/rice.js';
+import { RiceSim, RICE_STAGES, WATER_MAX, thresh, bundLift } from '../sim/rice.js';
+import { setLift } from '../terrain.js';
 import { LAYOUT } from '../world.js';
 import { ITEMS } from '../sim/items.js';
 import { reward } from '../reward.js';
 
-const CLUMPS = 5; // 한 논에 5x5 포기
+/** 논흙은 바탕이 밝아 밤에 밭흙보다 덜 밝힘 */
+const PADDY_NIGHT = 0.4;
+
+const CLUMPS = 7; // 한 논에 7x7 포기
 
 /** 벼 한 단 (손에 든 모양): 가는 짚대 다발 + 묶은 끈 + 고개 숙인 금빛 이삭.
  * 짚대·끈(짚 재질 하나로 칠함)과 이삭을 처음 한 번 각각 하나로 합쳐 둠 → 한 단에 그리기 2번. 지오메트리·재질은 함께 씀 (해제하지 않음) */
@@ -55,6 +60,8 @@ export function sheafMesh() {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
 const GREEN = [new THREE.Color(0x9fdc6a), new THREE.Color(0x6fbf45), new THREE.Color(0x5aa83a), new THREE.Color(0xe8c24a)];
 
+const _hand = new THREE.Vector3();
+
 /** 논: 논두렁, 물 높이, 벼 포기(성장 단계별), 잡초, 탈곡장 */
 export class RiceView {
   constructor(game) {
@@ -65,6 +72,7 @@ export class RiceView {
     this.paddies = [];
     const scene = game.world.scene;
     // 논두렁 (풀 덮인 흙둑) — 가로/세로 줄을 하나로 병합
+    setLift((x, z) => bundLift(P, x, z)); // 두렁을 밟으면 그 위로 올라섬 (발이 흙에 묻히던 것)
     const bundMat = new THREE.MeshStandardMaterial({ color: 0x7fae4e, roughness: 1 });
     bundMat.userData.seasonLawn = true; // 풀 덮인 둑: 계절 색을 따라감 (겨울엔 눈) — season_view.tintLawns
     const W = P.cols * P.size + (P.cols + 1) * P.bund, H = P.rows * P.size + (P.rows + 1) * P.bund;
@@ -93,7 +101,7 @@ export class RiceView {
     for (let r = 0; r < P.rows; r++) {
       for (let c = 0; c < P.cols; c++) {
         const x = P.x0 + P.bund + c * (P.size + P.bund) + P.size / 2, z = P.z0 + P.bund + r * (P.size + P.bund) + P.size / 2;
-        const soil = new THREE.Mesh(new THREE.PlaneGeometry(P.size, P.size), new THREE.MeshStandardMaterial({ color: soilMat.dry, roughness: 1 }));
+        const soil = new THREE.Mesh(new THREE.PlaneGeometry(P.size, P.size), soilGlow(new THREE.MeshStandardMaterial({ color: soilMat.dry, roughness: 1 }), PADDY_NIGHT));
         soil.rotation.x = -Math.PI / 2;
         soil.position.set(x, 0.015, z);
         soil.receiveShadow = true;
@@ -154,6 +162,8 @@ export class RiceView {
       }
     });
     for (const m of [this.riceMesh, this.panicleMesh, this.weedMesh]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    // 화면 밖 판정 공: 자리를 놓기 전(원점)에 굳은 값이면 논을 볼 때 벼가 통째로 사라짐 → 첫 배치 뒤 한 번 다시 (자리는 안 바뀜, 자란 포기 크기만큼 넉넉히)
+    if (!this._culled) { this._culled = true; for (const m of [this.riceMesh, this.panicleMesh, this.weedMesh]) { m.computeBoundingSphere(); m.boundingSphere.radius += 1; } }
   }
 
   update(dt, playerPos) {
@@ -191,17 +201,22 @@ export class RiceView {
   }
 
   act(i, type) {
-    const g = this.game, u = g.player.unico;
+    const g = this.game, u = g.player.unico, pd = this.paddies[i], pp = g.player.position;
+    if (type !== 'need_seed' && type !== 'check') u.facing = Math.atan2(pd.x - pp.x, pd.z - pp.z);
+    // 논은 넓어 가운데가 아니라 내 바로 앞에 (바라보는 쪽 1m)
+    const fx = pp.x + Math.sin(u.facing), fz = pp.z + Math.cos(u.facing);
+    const pour = (n) => { if (n === 0) g.audio.play('water'); g.fx.toss(u.handPoint(_hand), fx, 0.1, fz, { n: 3, spread: 0.5 }); };
+    const dig = () => { g.audio.play('dig'); g.juice.shake(0.08); g.fx.burst(fx, 0.15, fz, 0x7a5636, 6); };
     switch (type) {
-      case 'till': this.sim.till(i); g.audio.play('dig'); g.juice?.feedback?.(1); g.juice?.haptic?.(8); u.playAction('hoe', 1.25); break;
-      case 'flood': this.sim.flood(i); g.audio.play('water'); g.juice?.haptic?.(8); u.playAction('water', 1.2); g.fx.sprinkle(this.paddies[i].x, this.paddies[i].z); break;
+      case 'till': this.sim.till(i); g.juice?.haptic?.(8); u.playAction('hoe', 1.25, dig); break;
+      case 'flood': this.sim.flood(i); g.juice?.haptic?.(8); u.playAction('water', 1.2, pour); break;
       case 'plant':
         if (!g.economy.useItem('rice_seed')) return g.ui.toast('볍씨가 없어요. 장터에서 사 오세요 🛒', { sfx: 'deny' });
-        this.sim.plant(i); g.audio.play('plant'); g.juice?.haptic?.(8); u.playAction('plant', 1.2); g.onEvent('riceplant'); g.ui.toast('🌱 모내기 완료! 물 높이를 단계별 적정 범위로 맞춰 주세요'); break;
+        this.sim.plant(i); g.juice?.haptic?.(8); u.playAction('plant', 1.05, (n) => { if (n === 0) g.audio.play('plant'); else g.fx.burst(fx, 0.12, fz, 0x6fc3e8, 4); }); g.onEvent('riceplant'); g.ui.toast('🌱 모내기 완료! 물 높이를 단계별 적정 범위로 맞춰 주세요'); break;
       case 'need_seed': g.ui.toast('볍씨가 없어요. 장터에서 사 오세요 🛒', { sfx: 'deny' }); break;
-      case 'water': this.sim.water(i); g.audio.play('water'); g.juice?.haptic?.(8); u.playAction('water', 1); g.fx.sprinkle(this.paddies[i].x, this.paddies[i].z); break;
-      case 'drain': this.sim.drain(i); g.audio.play('click'); u.playAction('think', 0.8); g.ui.toast('💧 물꼬를 터서 물을 뺐어요'); break;
-      case 'weed': this.sim.weed(i); g.audio.play('dig'); g.juice?.feedback?.(1); g.juice?.haptic?.(8); u.playAction('hoe', 1.25); g.fx.pop(this.paddies[i].x, this.paddies[i].z, '🌿'); break;
+      case 'water': this.sim.water(i, this.sim.waterStep(i)); g.juice?.haptic?.(8); u.playAction('water', 1.2, pour); break;
+      case 'drain': this.sim.drain(i, this.sim.waterStep(i)); g.audio.play('click'); u.playAction('think', 0.8); g.ui.toast('💧 물꼬를 터서 물을 뺐어요'); break;
+      case 'weed': this.sim.weed(i); g.juice?.haptic?.(8); u.playAction('hoe', 1.25, (n) => { dig(); if (n === 1) g.fx.pop(fx, fz, '🌿'); }); break;
       case 'harvest': {
         const lv0 = this.sim.skillLevel;
         const r = this.sim.harvest(i);
@@ -209,8 +224,7 @@ export class RiceView {
         this.batches.push({ n: r.amount, q: r.quality });
         g.economy.addItem('paddy', r.amount);
         // 베는 순간 벼 한 단이 솟아 머리 위에 잠깐 → 가방. 등급 ★★★ 벼는 주먹 불끈, 나머지는 끄덕 (소리는 머리 위에서 수확 소리)
-        const tier = RiceSim.grade(r.quality) >= 3 ? 2 : 1, pd = this.paddies[i], pp = g.player.position;
-        u.facing = Math.atan2(pd.x - pp.x, pd.z - pp.z);
+        const tier = RiceSim.grade(r.quality) >= 3 ? 2 : 1;
         u.playAction('pull', 0.8);
         g.audio.play('dig', 0.5);
         const from = new THREE.Vector3(pp.x + Math.sin(u.facing) * 0.9, 0.35, pp.z + Math.cos(u.facing) * 0.9);
@@ -220,7 +234,7 @@ export class RiceView {
           onApex: () => { g.audio.play('harvest'); g.juice.pop(u.group, 0.2); g.juice?.haptic?.(15); },
           onDone: () => reward(g, tier, { sound: null }),
         });
-        if (this.sim.skillLevel > lv0) g.ui.skillLevelUp?.(`🌾 논농사 Lv.${this.sim.skillLevel}!`);
+        if (this.sim.skillLevel > lv0) { g.ui.skillLevelUp?.(`🌾 논농사 Lv.${this.sim.skillLevel}!`); g.checkTown?.(); } // 논 숙련도 마을 등급에 들어감
         g.ui.toast(`🌾 벼 ${r.amount}단 수확! 예상 등급 ${'★'.repeat(RiceSim.grade(r.quality))} · 숙련도 Lv.${this.sim.skillLevel} · 탈곡장에서 쌀로 만드세요`);
         break;
       }
@@ -259,6 +273,7 @@ export class RiceView {
 
   updateThreshing(dt) {
     const th = this.threshing, g = this.game;
+    if (g.ui.panel) return { d: -1, label: '⏸️ 창을 닫으면 이어서 탈곡해요', key: 'thresh' }; // 창을 연 동안은 시간이 가지 않음
     if (g.input.justPressed('KeyE') || g.input.justPressed('Space') || g.input.interactTap) this.mash();
     th.t += dt;
     if (th.jam > 0) th.jam -= dt;

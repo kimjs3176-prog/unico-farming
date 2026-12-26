@@ -66,6 +66,6 @@ test('농사·논농사·낚시 상호작용에 팝·피드백·진동이 연결
   assert.match(farm, /if \(t\.crop\) g\.juice\?\.pop\(t\.crop, 0\.22, 0\.3\)/, '씨앗 심기 작물 팝');
   assert.match(farm, /else if \(type === 'water'\)[\s\S]*g\.juice\?\.pop\(t\.crop \|\| t\.plot, 0\.16, 0\.28\)/, '물주기 팝');
   assert.match(farm, /else if \(type === 'weed'\)[\s\S]*g\.juice\?\.feedback\?\.\(1\)/, '김매기 손맛');
-  assert.match(rice, /case 'till':[\s\S]*g\.juice\?\.feedback\?\.\(1\)/, '논 갈기 티어1 손맛');
+  assert.match(rice, /case 'till':[\s\S]*g\.juice\?\.haptic\?\.\(8\)/, '논 갈기 진동');
   assert.match(nature, /g\.juice\?\.haptic\?\.\(r\.fought \? \[15, 30, 25\] : 15\)/, '낚시 성공 진동');
 });

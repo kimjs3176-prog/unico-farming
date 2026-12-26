@@ -6,8 +6,9 @@ import { radialTexture } from '../world.js';
 import { reward } from '../reward.js';
 
 const FILL_TIME = 150; // 꿀이 가득 차는 데 걸리는 시간(초, 낮·맑은 날 기준)
+export const WET_RATE = 0.5; // 비·눈 오는 낮: 벌통 안에서 절반 빠르기로 (비가 이어져도 꿀 주문을 채울 수 있게)
 
-/** 양봉: 벌통 주위를 벌들이 날고, 낮에 꿀이 차면 거두기 (비·밤에는 벌이 쉼) */
+/** 양봉: 벌통 주위를 벌들이 날고, 낮에 꿀이 차면 거두기 (비·눈에는 벌통 안에서 천천히, 밤에는 쉼) */
 export class Bees {
   constructor(game) {
     this.game = game;
@@ -37,10 +38,11 @@ export class Bees {
   update(dt, pp) {
     const g = this.game, W = g.world;
     this.t += dt;
-    const working = W.daylight > 0.35 && !['rain', 'storm', 'snow'].includes(W.weatherKind);
+    const day = W.daylight > 0.35, wet = ['rain', 'storm', 'snow'].includes(W.weatherKind);
+    const working = day && !wet, rate = !day ? 0 : wet ? WET_RATE : 1;
     let k = 0, best = null;
     for (const h of this.hives) {
-      if (working && h.honey < 1) h.honey = Math.min(1, h.honey + (dt / FILL_TIME) * (g.costume?.mult('honey') ?? 1)); // 양봉 모자: 20% 빨리
+      if (rate && h.honey < 1) h.honey = Math.min(1, h.honey + (dt / FILL_TIME) * rate * (g.costume?.mult('honey') ?? 1)); // 양봉 모자: 20% 빨리
       h.label.visible = h.honey >= 1;
       h.label.position.y = heightAt(h.x, h.z) + 1.8 + Math.sin(this.t * 2) * 0.06;
       const y0 = heightAt(h.x, h.z);
@@ -55,7 +57,7 @@ export class Bees {
       if (d < 1.9 && (!best || d < best.d)) {
         best = h.honey >= 1
           ? { d, label: '🍯 꿀 거두기', key: 'honey', onInteract: () => this.collect(h) }
-          : { d: d + 1, label: `🐝 꿀 모으는 중 ${Math.floor(h.honey * 100)}%${working ? '' : ' (벌들이 쉬는 중)'}`, key: 'hive' };
+          : { d: d + 1, label: `🐝 꿀 모으는 중 ${Math.floor(h.honey * 100)}%${working ? '' : day ? ' (비·눈을 피해 천천히)' : ' (밤이라 쉬는 중)'}`, key: 'hive' };
       }
     }
     this.points.geometry.attributes.position.needsUpdate = true;

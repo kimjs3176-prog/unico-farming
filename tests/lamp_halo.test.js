@@ -68,3 +68,29 @@ test('기본 발광 세기가 1인 검은 철제 기둥은 빛무리 중심에 �
   bulb.material.emissiveIntensity = 0;
   assert.equal(isLampBulb(bulb), false);
 });
+
+test('직접 놓은 가로등: 해질녘에만 바닥 빛이 켜지고, 비탈에서도 땅에 묻히지 않음', async () => {
+  const { createLampPools, setLampPools, poolPose, POOL } = await import('../src/game/lamp_halo.js');
+  const SLOPE = 0.2, slope = (x) => x * SLOPE;
+  const pose = poolPose(3, 5, slope);
+  // 판 위의 점들이 모두 땅보다 위
+  for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const p = new THREE.Vector3((u * POOL.size) / 2, (v * POOL.size) / 2, 0).applyQuaternion(pose.quaternion).add(pose.position);
+    assert.ok(p.y > slope(p.x), `${u},${v}`);
+  }
+  assert.equal(createLampPools([]), null);
+  const mesh = createLampPools([pose]);
+  setLampPools(mesh, 0); assert.equal(mesh.visible, false);
+  setLampPools(mesh, 1); assert.equal(mesh.visible, true);
+  assert.equal(mesh.material.opacity, POOL.max);
+});
+
+test('가로등 모델의 전구 자리를 찾고, 전구가 없으면 null', async () => {
+  const { lampHeadOf } = await import('../src/game/lamp_halo.js');
+  const lamp = new THREE.Group(), pole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.1), new THREE.MeshStandardMaterial());
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2), new THREE.MeshStandardMaterial({ emissive: 0xffdd77 }));
+  bulb.position.y = 3; lamp.add(pole);
+  assert.equal(lampHeadOf(lamp), null);
+  lamp.add(bulb); lamp.position.set(4, 1, -2);
+  assert.ok(lampHeadOf(lamp).distanceTo(new THREE.Vector3(4, 4, -2)) < 0.01);
+});

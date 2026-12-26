@@ -21,7 +21,7 @@ export const HomePanels = {
     p.classList.add('wardrobe');
     // 미리보기 카메라 (창을 닫으면 _updateInside 가 되돌림)
     if (!this._wdCam) this._wdCam = { yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, lookOffsetY: cam.lookOffsetY || 0 };
-    this._wdPanel = p;
+    this._wdPanel = p; this._wdShift = 0; // 창 자리는 다 그린 뒤에 잼 (_wdFrame)
     cam.yaw = -0.35; cam.pitch = 0.28; cam.distance = 4.6;
     // 세로 폰: 창이 화면 아래 절반을 덮으므로 조금 물러나 바라보는 점을 낮춤 → 유니코가 창 위쪽에 보임
     if (typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches) { cam.distance = 6.5; cam.lookOffsetY = -1.25; }
@@ -147,7 +147,7 @@ export const HomePanels = {
     // 잠자기
     const can = S.canSleep(w.time);
     const sr = document.createElement('div'); sr.className = 'row mk-row';
-    sr.innerHTML = `<span class="ic">🛏️</span><span class="nm">잠자기<br><small>${can ? '자고 나면 아침 6시 30분 · 하루 동안 걷는 속도 +15%' : `저녁 6시부터 잘 수 있어요 (지금 ${w.clockText ? w.clockText().split(' ')[1] : ''})`}</small></span>`;
+    sr.innerHTML = `<span class="ic">🛏️</span><span class="nm">잠자기<br><small>${can ? '자고 나면 아침 6시 30분 · 걷는 속도 +15% · 밤사이 작물과 가공품도 자라요' : `저녁 6시부터 잘 수 있어요 (지금 ${w.clockText ? w.clockText().split(' ')[1] : ''})`}</small></span>`;
     const sb = document.createElement('button'); sb.className = can ? 'gold' : ''; sb.textContent = can ? '잠자기 💤' : '아직 일러요'; sb.disabled = !can;
     sb.onclick = () => this.sleep();
     sr.append(sb); rows.append(sr);

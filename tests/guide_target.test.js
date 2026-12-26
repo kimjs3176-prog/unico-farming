@@ -133,3 +133,19 @@ test('첫 밭에 다가서면 얼굴 앞 보석이 사라지고 바닥 안내는
   guide.update(0.2);
   assert.ok(guide.gem.visible && guide.square.visible);
 });
+
+test('별 다섯 축하 장면: 탈것을 타는 동안에는 기다렸다가 내린 뒤에 나옴', () => {
+  const g = fakeGame();
+  let shows = 0;
+  g.townFinale = () => { shows++; return new Promise(() => {}); };
+  g.ui.openLetter = () => ({});
+  g.flags.starCard = [5];
+  g.ride = { driving: true, riderGroup: { position: new THREE.Vector3(30, 0, -20) }, byId: {} };
+  const guide = new Guide(g);
+  guide.update(0.2);
+  assert.equal(shows, 0, '운전 중에는 유니코 자리가 달라 엉뚱한 곳을 비춤');
+  assert.deepEqual(g.flags.starCard, [5], '카드는 남아 있음');
+  g.ride.driving = false;
+  guide.update(0.2);
+  assert.equal(shows, 1);
+});

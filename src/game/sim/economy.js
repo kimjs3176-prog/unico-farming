@@ -157,6 +157,7 @@ export class Economy {
     if (!d) return;
     this.money = d.money ?? this.money;
     this.inventory = { seeds: {}, crops: {}, products: {}, feed: 0, items: {}, ...d.inventory };
+    for (const bag of ['seeds', 'crops', 'products', 'items']) { const b = this.inventory[bag]; if (!b || typeof b !== 'object' || Array.isArray(b)) this.inventory[bag] = {}; } // 망가진 저장
     if (d.prices) for (const k of Object.keys(this.prices)) if (d.prices[k]) this.prices[k] = d.prices[k];
     this.event = d.event || null;
     this.festival = d.festival || null;

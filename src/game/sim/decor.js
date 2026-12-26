@@ -90,6 +90,7 @@ export function registerDecor(def) {
 
 const ROTS = 8; // 45도씩 돌림
 
+export const STORE_MAX = 99; // 보관함: 한 가지에 이만큼까지
 export class DecorSim {
   constructor() {
     this.placed = [];   // { id, x, z, rot(0~7) }
@@ -99,8 +100,10 @@ export class DecorSim {
 
   get count() { return this.placed.length; }
   storedOf(id) { return this.stored[id] || 0; }
+  /** 보관함이 가득 찼나 */
+  isFull(id) { return this.storedOf(id) >= STORE_MAX; }
   /** 보관함에 넣기 (레벨 선물·별 보상·축제 경품). 없는 id 면 false */
-  store(id, n = 1) { if (!DECOR_BY_ID[id] || n <= 0) return false; this.stored[id] = Math.min(99, this.storedOf(id) + n); return true; }
+  store(id, n = 1) { if (!DECOR_BY_ID[id] || n <= 0) return false; this.stored[id] = Math.min(STORE_MAX, this.storedOf(id) + n); return true; }
   give(id, n = 1) { return this.store(id, n); }
 
   /** 놓을 수 없는 이유 (돈·레벨·개수, 자리 검사는 화면 쪽) */
@@ -142,10 +145,10 @@ export class DecorSim {
     return DECOR_BY_ID[id].price;
   }
 
-  /** 치우기 (보관함으로) */
-  pickUp(i) {
+  /** 치우기 (보관함으로). 보관함이 가득이면 null (moving: 바로 다시 놓을 것이면 괜찮음) */
+  pickUp(i, moving = false) {
     const p = this.placed[i];
-    if (!p) return null;
+    if (!p || (!moving && this.storedOf(p.id) >= 99)) return null;
     this.placed.splice(i, 1);
     this.stored[p.id] = this.storedOf(p.id) + 1;
     return p;
@@ -153,7 +156,7 @@ export class DecorSim {
 
   /** 옮기기: 치운 뒤 바로 새 자리에 (돈 안 듦) */
   move(i, x, z, rot) {
-    const p = this.pickUp(i);
+    const p = this.pickUp(i, true);
     if (!p) return false;
     return this.place(p.id, x, z, rot ?? p.rot, { money: 0, level: 99 }) === 0;
   }

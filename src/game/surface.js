@@ -8,12 +8,14 @@ import * as THREE from 'three';
  */
 /** 모든 재질이 공유하는 시간·바람 (main 루프에서 갱신) */
 export const SURF = {
-  time: { value: 0 }, wind: { value: 0.15 }, snow: { value: 0 },
+  time: { value: 0 }, wind: { value: 0.15 }, snow: { value: 0 }, soilNight: { value: 0 }, /* 밤에 흙(밭·길)을 자기 색으로 밝히는 양 */
   wet: { value: 0 }, // 비에 젖음 0..1 (world.update 가 날씨 따라 천천히: 약 20초에 젖고 80초에 마름)
   floor: { value: 0 }, // 바닥 높이 (실내처럼 땅속 방에서는 그 방바닥 → 발치 접지 음영 기준)
   // 시야 구멍: 카메라와 캐릭터 사이를 가리는 물체를 캐릭터 둘레만 점묘로 투명하게 (카메라를 당기지 않음)
   // 구멍은 카메라 끝이 뾰족한 원뿔: 캐릭터 깊이에서 반지름 seeR(m) → 화면에서는 캐릭터 둘레만 둥글게 (곁의 울타리·가로등은 그대로)
   seeCam: { value: new THREE.Vector3(0, 50, 0) }, seeTarget: { value: new THREE.Vector3() }, seeOn: { value: 1 }, seeR: { value: 1.8 },
+  nearOn: { value: 1 }, // 카메라 코앞 비우기 (NEAR_FADE). 대화·컷신 구도는 일부러 가까이 찍으므로 끔 (cutscene.js)
+  talkFill: { value: 0 }, // 밤 대화·컷신에서 캐릭터를 살짝 밝히는 보조 빛 0..1 (cutscene.js 가 섞임 × 밤 정도로 넣음)
   // 계절 잎 색 (view/season_view.js 가 계절마다 채움): 나무마다 a/b 반반, 활엽수 일부는 red/red2(녹슨 색)
   leafA: { value: new THREE.Color(0x3f9a35) }, leafB: { value: new THREE.Color(0x3f9a35) }, leafR: { value: new THREE.Color(0x3f9a35) }, leafR2: { value: new THREE.Color(0x3f9a35) },
   leafAmt: { value: new THREE.Vector4() }, // [활엽수, 단풍나무, 침엽수, 덤불]
@@ -34,6 +36,12 @@ export function easeWet(cur, target, dt) {
 export const SEE_DROP = 0.4;
 /** 구멍 모양: 화면 아래쪽(발치)으로 이만큼 길쭉하게 (발 둘레 땅이 보이게), 가장자리 점묘 띠는 반지름의 edge~1 사이만 */
 export const SEE_SHAPE = { down: 1.3, edge: 0.88 };
+
+/** 카메라 코앞(m)의 물체·주민은 점묘로 비움: a 보다 가까우면 다 비우고 b 부터는 그대로 (가장 가까이 당긴 카메라도 내 캐릭터와 4m) */
+export const NEAR_FADE = { a: 1.6, b: 2.6 };
+/** 머리(높이 1.1m)가 카메라와 이보다 가까운 캐릭터는 통째로 숨김 (눈처럼 점묘가 안 되는 부품만 공중에 남지 않게). 살짝 여유를 둬 경계에서 깜빡이지 않음 */
+export const NEAR_HIDE = { d: 2.1, slack: 0.15, head: 1.1 };
+export const nearHidden = (dist, was) => dist < NEAR_HIDE.d + (was ? NEAR_HIDE.slack : 0);
 
 /**
  * 시야 구멍 비침 정도 0..1 (셰이더와 같은 식, 1 이면 완전히 비어 보임)
@@ -58,12 +66,13 @@ export function seeFade(p, cam, tgt, r = SURF.seeR.value) {
   return (1 - ss(sR * SEE_SHAPE.edge, sR, sr)) * (1 - ss(L - 0.9, L - 0.4, st));
 }
 
-/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 가을·겨울에 시듦 */
-export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7 };
+/** 계절 잎 역할 (셰이더 번호): 0 없음(작물·실내 등은 물들지 않음). herb·petal = 화단·물가 풀의 잎과 꽃: 가을·겨울에 시듦. plain = 버드나무·자작나무: 활엽수처럼 물들지만 봄 꽃송이는 없음 */
+export const LEAF_ROLE = { none: 0, canopy: 1, autumnal: 2, conifer: 3, shrub: 4, orchard: 5, herb: 6, petal: 7, plain: 8 };
 /** 모델 이름 → 계절 잎 역할 (재질 이름이 아니라 모델로: 소나무와 활엽수가 'leaf' 재질을 같이 씀) */
 export function seasonRole(model = '') {
   if (/^fruit_tree$/.test(model)) return LEAF_ROLE.orchard;
-  if (/^(tree(_\d)?|birch_\d|willow_\d)$/.test(model)) return LEAF_ROLE.canopy;
+  if (/^tree(_\d)?$/.test(model)) return LEAF_ROLE.canopy;
+  if (/^(birch|willow)_\d$/.test(model)) return LEAF_ROLE.plain;
   if (/^autumn_\d$/.test(model)) return LEAF_ROLE.autumnal;
   if (/^pine(_\d)?$/.test(model)) return LEAF_ROLE.conifer;
   if (/^(bush(_\d)?|berrybush_\d)$/.test(model)) return LEAF_ROLE.shrub;
@@ -138,15 +147,15 @@ export function kindOf(name = '') {
 const BLOOM_SCALE = '4.6';
 const LEAF_SEASON = `
   float lr = vLeaf.x, tid = vLeaf.y;
-  float isOrc = step(4.5, lr) * step(lr, 5.5), isPet = step(6.5, lr), isHrb = step(5.5, lr);
-  float isCan = step(0.5, lr) * step(lr, 1.5) + isOrc;
+  float isOrc = step(4.5, lr) * step(lr, 5.5), isPet = step(6.5, lr) * step(lr, 7.5), isHrb = step(5.5, lr) * step(lr, 7.5), isPla = step(7.5, lr);
+  float isCan = step(0.5, lr) * step(lr, 1.5) + isOrc + isPla;
   float isAut = step(1.5, lr) * step(lr, 2.5), isCon = step(2.5, lr) * step(lr, 3.5), isShr = step(3.5, lr) * step(lr, 4.5);
   float lamt = dot(uLeafAmt, vec4(isCan, isAut, isCon, isShr));
   if (lamt > 0.001) {
     float llum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     float redT = step(0.7, tid) * isCan * (1.0 - isOrc);
     vec3 lt = mix(mix(uLeafA, uLeafB, step(0.5, tid)), mix(uLeafR, uLeafR2, step(0.85, tid)), redT);
-    lt *= clamp(llum / max(dot(lt, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.8, 1.5);
+    lt *= mix(clamp(llum / max(dot(lt, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.8, 1.5), 1.1, uSurfSnow); // 눈 쌓인 잎은 원래 밝기 대신 눈처럼 밝게
     diffuseColor.rgb = mix(diffuseColor.rgb, lt, lamt);
   }
   if (uBlossom > 0.001) {
@@ -162,7 +171,7 @@ const LEAF_SEASON = `
       if (d2 < bd) { bd = d2; bh = h2; }
     }
     float bt = mix(0.5, 0.9, isOrc); // 송이가 핀 칸의 비율: 과수원은 가득, 활엽수는 듬성
-    float bl = uBlossom * max(isOrc, isCan * step(tid, 0.3)) * step(fract(bh * 7.13), bt) * (1.0 - smoothstep(0.34, 0.46, bd + (f - 0.5) * 0.25)) * smoothstep(-0.45, 0.2, vSN.y);
+    float bl = uBlossom * max(isOrc, isCan * (1.0 - isPla) * step(tid, 0.3)) * step(fract(bh * 7.13), bt) * (1.0 - smoothstep(0.34, 0.46, bd + (f - 0.5) * 0.25)) * smoothstep(-0.45, 0.2, vSN.y);
     vec3 bc = mix(uBloomA, uBloomB, bh) * mix(1.12, 0.9, smoothstep(0.0, 0.4, bd)); // 송이마다 한 색, 가운데가 밝음
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bl);
     totalEmissiveRadiance += bc * 0.08 * bl; // 안개·흐림에 잿빛이 되지 않게 살짝 스스로 밝게
@@ -188,6 +197,20 @@ export function cloneMaterial(m) {
   return c;
 }
 
+/** 나무(통나무·상자·울타리)는 흙보다 약하게 */
+export const WOOD_NIGHT = 0.6;
+const soilGlowGlsl = (k) => `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSoilNight${k === 1 ? '' : ` * ${k.toFixed(2)}`};`;
+export const addSoilGlow = (sh, k = 1) => {
+  sh.uniforms.uSoilNight = SURF.soilNight;
+  sh.fragmentShader = 'uniform float uSoilNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', soilGlowGlsl(k));
+};
+/** 디테일 없이 그리는 밭 흙(이랑·큰 밭 칸)에 밤 밝기만 더함 (칸마다 다른 색을 그대로 밝힘) */
+export function soilGlow(m, k = 1) {
+  m.onBeforeCompile = (sh) => addSoilGlow(sh, k);
+  m.customProgramCacheKey = () => `soil-glow-${k}`;
+  return m;
+}
+
 /** 재질에 디테일 셰이더 주입 (한 재질에 한 번) */
 export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim = 0, spots = 0 } = {}) {
   if (!m || ENHANCED.has(m) || m.transparent || !m.isMeshStandardMaterial) return m;
@@ -205,10 +228,12 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
     sh.uniforms.uSeeTarget = SURF.seeTarget;
     sh.uniforms.uSeeOn = SURF.seeOn;
     sh.uniforms.uSeeR = SURF.seeR;
+    sh.uniforms.uNearOn = SURF.nearOn;
     sh.uniforms.uSurfFloor = SURF.floor;
     // 재질마다 다른 값(접지 그늘·테두리 빛·얼룩)은 유니폼으로 → 같은 종류 재질이 셰이더 하나를 함께 씀 (셰이더 수·첫 로딩 시간 줄임)
     sh.uniforms.uContact = { value: contact ? 1 : 0 };
     sh.uniforms.uRim = { value: rim };
+    if (kind === 'fur') sh.uniforms.uTalkFill = SURF.talkFill;
     sh.uniforms.uSpots = { value: spots };
     const leafAttr = !!m.userData.leafAttr, role = m.userData.leafRole || 0, leaf = kind === 'foliage' && (leafAttr || role > 0);
     if (leaf) {
@@ -253,8 +278,12 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       vOP = position; // 바인드 포즈 기준 좌표: 뼈대 애니메이션에도 무늬가 몸에 붙어 다님
       vSN = normalize(mat3(modelMatrix) * objectNormal);`);
     const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uWither; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
-    sh.fragmentShader = 'varying vec3 vOP; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'varying vec3 vOP; uniform float uNearOn; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float snowW = 1.0, warmW = 1.0;
+      if (uNearOn > 0.5) { // 카메라 코앞에 선 주민·나무가 화면을 통째로 가리지 않게
+        float nd = smoothstep(${NEAR_FADE.a.toFixed(2)}, ${NEAR_FADE.b.toFixed(2)}, distance(vSW, uSeeCam));
+        if (nd < 1.0 && nd <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+      }
       ${kind !== 'fur' ? `// 시야 구멍: 카메라→캐릭터(몸 가운데, 따라가기 점보다 ${SEE_DROP}m 아래) 원뿔 안 조각을 버림. 안쪽은 다 비우고 가장자리만 얇게 점묘
       if (uSeeOn > 0.5 && vSW.y > 0.35) {
         vec3 seeT = uSeeTarget - vec3(0.0, ${SEE_DROP.toFixed(2)}, 0.0);
@@ -299,12 +328,17 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       diffuseColor.rgb *= k;`);
     if (kind !== 'fur') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor *= 1.0 - 0.4 * wetW;`);
+    if (kind === 'soil' || kind === 'wood') { // 밤: 푸른 달빛이 갈색을 거의 비추지 못해 밭·통나무가 까맣던 것
+      addSoilGlow(sh, kind === 'wood' ? WOOD_NIGHT : 1);
+    }
     if (kind === 'fur' || rim > 0) { // 테두리 빛: 털(동물)만 셰이더에 넣고 세기는 유니폼 (재질마다 셰이더를 나누지 않음)
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (uRim > 0.0) {
           float fres = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
           totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * fres * uRim;
-        }`);
+        }${kind === 'fur' ? `
+        totalEmissiveRadiance += (diffuseColor.rgb * 0.3 + vec3(0.018, 0.016, 0.014)) * uTalkFill; // 밤 대화: 어두운 털도 표정이 보이게` : ''}`);
+      if (kind === 'fur') sh.fragmentShader = 'uniform float uTalkFill;\n' + sh.fragmentShader;
     }
   };
   m.customProgramCacheKey = () => `surf-${kind}${kind !== 'fur' && rim > 0 ? '-rim' : ''}-${SURF_DETAIL.oct}` + (kind === 'foliage' ? (m.userData.leafAttr ? '-la' : m.userData.leafRole ? '-leaf' : '') : ''); // 역할은 유니폼 → 역할마다 셰이더를 따로 만들지 않음

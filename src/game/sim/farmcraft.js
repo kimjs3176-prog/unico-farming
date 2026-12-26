@@ -73,6 +73,21 @@ export class Processor {
     this.slots.forEach((s, i) => { if (s && s.t < this.recipes[s.id].time) { s.t += dt; if (s.t >= this.recipes[s.id].time) done.push(i); } });
     return done;
   }
+  /** 밤잠: sec 초만큼 익음 (다 되기 직전까지). → 익은 칸 수 */
+  night(sec) {
+    let n = 0;
+    for (const s of this.slots) {
+      const cap = s && this.recipes[s.id].time - 0.01;
+      if (s && s.t < cap && sec > 0) { s.t = Math.min(cap, s.t + sec); n++; }
+    }
+    return n;
+  }
+  /** 지금 재료·빈 칸으로 몇 개까지 담글 수 있나 */
+  fillable(id, count) {
+    let free = 0;
+    for (let i = 0; i < this.jars; i++) if (!this.slots[i]) free++;
+    return Math.min(free, ...Object.entries(this.recipes[id].input).map(([k, n]) => Math.floor(count(k) / n)));
+  }
   isDone(i) { const s = this.slots[i]; return !!s && s.t >= this.recipes[s.id].time; }
   /** 다 된 가공품 꺼내기 → 아이템 id */
   collect(i) { if (!this.isDone(i)) return null; const id = this.slots[i].id; this.slots[i] = null; return id; }
@@ -86,6 +101,11 @@ export class Processor {
 const nameOf = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
 const priceOf = (k) => (CROPS[k] || PRODUCTS[k])?.basePrice ?? ITEMS[k]?.price ?? 0;
 export const ORDER_ALL_BONUS = 150;
+const HONEY_ORDER_MAX = 3; // 비 오는 날에도 벌통 셋이 하루에 채우는 양
+/** 주문·부탁은 그날 장터 시세보다 이만큼 더 (수요 급증 날에 파는 게 이득이면 주문이 손해라) */
+export const ORDER_MARKET_MULT = 1.1;
+/** 실제로 줄 보상: 정해진 보상과 오늘 시세(하나 값) 중 큰 쪽, 10 단위 올림 */
+export const fairPay = (reward, n, unit = 0) => Math.max(reward, Math.ceil((unit * n * ORDER_MARKET_MULT) / 10) * 10);
 
 /**
  * 오늘의 주문 3건 (날짜·레벨로 정해짐 → 다시 열어도 같은 주문)
@@ -98,7 +118,7 @@ export function dailyOrders(day, playerLevel = 1, farmLevel = 1) {
   const goods = Object.keys(RECIPES).filter((k) => RECIPES[k].level <= farmLevel && Object.keys(RECIPES[k].input).every((c) => !CROPS[c] || CROPS[c].unlockLevel <= playerLevel));
   const kinds = [
     () => { const k = crops[Math.floor(rnd() * crops.length)]; return { item: k, n: 4 + Math.floor(rnd() * 5) }; },
-    () => { const k = ['egg', 'milk', 'egg', 'honey'][Math.floor(rnd() * 4)]; return { item: k, n: 2 + Math.floor(rnd() * 3) }; },
+    () => { const k = ['egg', 'milk', 'egg', 'honey'][Math.floor(rnd() * 4)]; return { item: k, n: Math.min(k === 'honey' ? HONEY_ORDER_MAX : 9, 2 + Math.floor(rnd() * 3)) }; },
     () => (goods.length ? { item: goods[Math.floor(rnd() * goods.length)], n: 1 + Math.floor(rnd() * 2) } : { item: crops[0], n: 6 }),
   ];
   const shops = ['🏫 학교 급식실', '🍽️ 마을 식당', '🏪 로컬푸드 직매장', '🏥 요양원', '🎪 주말 장터', '☕ 농장 카페'];
@@ -113,11 +133,12 @@ export function dailyOrders(day, playerLevel = 1, farmLevel = 1) {
 }
 
 export class Orders {
-  constructor() { this.day = 0; this.done = [false, false, false]; this.bonus = false; this.count = 0; }
-  /** 오늘 주문 (날이 바뀌면 진행 초기화) */
+  constructor() { this.day = 0; this.done = [false, false, false]; this.bonus = false; this.count = 0; this.lv = null; }
+  /** 오늘 주문 (날이 바뀌면 진행 초기화). 그날 처음 본 레벨로 정해 둠 → 낮에 레벨이 올라도 모으던 주문이 바뀌지 않음 */
   today(day, playerLevel, farmLevel) {
-    if (this.day !== day) { this.day = day; this.done = [false, false, false]; this.bonus = false; }
-    return dailyOrders(day, playerLevel, farmLevel).map((o, i) => ({ ...o, done: this.done[i] }));
+    if (this.day !== day) { this.day = day; this.done = [false, false, false]; this.bonus = false; this.lv = null; }
+    this.lv ||= [playerLevel, farmLevel];
+    return dailyOrders(day, ...this.lv).map((o, i) => ({ ...o, done: this.done[i] }));
   }
   /** 납품: take(item, n) 가 true 면 완료. @returns { reward, xp, allBonus } | null */
   deliver(i, day, playerLevel, farmLevel, take) {
@@ -129,6 +150,6 @@ export class Orders {
     if (!this.bonus && this.done.every(Boolean)) { this.bonus = true; allBonus = ORDER_ALL_BONUS; }
     return { reward: o.reward, xp: o.xp, allBonus };
   }
-  toJSON() { return { day: this.day, done: this.done, bonus: this.bonus, count: this.count }; }
-  load(d) { if (d) Object.assign(this, { day: d.day | 0, done: d.done || [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
+  toJSON() { return { day: this.day, done: this.done, bonus: this.bonus, count: this.count, lv: this.lv }; }
+  load(d) { if (d) Object.assign(this, { lv: Array.isArray(d.lv) && d.lv.length === 2 && d.lv.every(Number.isFinite) ? d.lv : null, day: d.day | 0, done: Array.isArray(d.done) && d.done.length === 3 ? d.done.map(Boolean) : [false, false, false], bonus: !!d.bonus, count: d.count | 0 }); }
 }

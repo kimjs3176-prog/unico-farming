@@ -1,5 +1,6 @@
-import { ITEMS } from './items.js';
+import { ITEMS, inSeason } from './items.js';
 import { CROPS, PRODUCTS } from './crops.js';
+import { fairPay } from './farmcraft.js';
 
 /**
  * 마을 주민: 우정도(0~100, 하트 5개), 하루 한 번 인사, 선물, 오늘의 부탁
@@ -72,6 +73,30 @@ export const VILLAGER_HEART_REWARDS = {
 /** id 주민의 하트 n 보상 (주민별 → 없으면 공통) */
 export const heartReward = (id, n) => VILLAGER_HEART_REWARDS[id]?.[n - 1] ?? HEART_REWARDS[n - 1];
 
+/** 선물 하나의 우정 (mult: 코스튬 배율) */
+export const giftPoints = (liked, mult = 1) => Math.round((liked ? 12 : 5) * mult);
+
+/** 지금 계절에 구할 수 있는 좋아하는 물건 (하나도 없으면 전부) */
+export function likesNow(id, season) {
+  const all = VILLAGERS[id]?.likes || [], now = all.filter((k) => inSeason(k, season));
+  return now.length ? now : all;
+}
+/** '🍎 사과 · 🍅 토마토' */
+export function likesText(id, season) {
+  const all = likesNow(id, season), rice = all.filter((k) => /^rice_\d$/.test(k)).sort();
+  // 가장 높은 등급까지 이어지는 쌀은 '쌀 ★3 이상' 한 줄로 (등급마다 별을 늘어놓지 않게)
+  const group = rice.length > 1 && rice.every((k, i) => +k[5] === 5 - (rice.length - 1 - i));
+  return all.filter((k) => !group || !rice.includes(k) || k === rice[0])
+    .map((k) => `${(CROPS[k] || PRODUCTS[k] || ITEMS[k])?.emoji || ''} ${group && k === rice[0] ? `쌀 ★${k[5]} 이상` : nameOf(k)}`).join(' · ');
+}
+
+/** 하트 선물 짧은 글: '300🪙 · 토마토 씨앗 3개 · 칭호 장터의 단골' */
+export function rewardText(r) {
+  if (!r) return '';
+  const list = (o, f) => Object.entries(o || {}).map(([k, n]) => f(k, n));
+  return [r.money && `${r.money}🪙`, ...list(r.seeds, (k, n) => `${nameOf(k)} 씨앗 ${n}개`), ...list(r.item, (k, n) => `${nameOf(k)} ${n}개`), typeof r.title === 'string' && `칭호 ${r.title}`].filter(Boolean).join(' · ');
+}
+
 const nameOf = (k) => (CROPS[k] || PRODUCTS[k] || ITEMS[k])?.name || k;
 
 export class Villagers {
@@ -82,6 +107,12 @@ export class Villagers {
   }
 
   hearts(id) { return Math.min(5, Math.floor(this.state[id].friendship / 20)); }
+
+  /** 다음 하트까지: { need: 남은 우정, reward: 그때 받는 것 } (♥5 면 null) */
+  nextHeart(id) {
+    const h = this.hearts(id);
+    return h >= 5 ? null : { need: (h + 1) * 20 - this.state[id].friendship, reward: heartReward(id, h + 1) };
+  }
 
   /** 하루 첫 대화 +3 */
   talk(id, day) {
@@ -98,7 +129,7 @@ export class Villagers {
     if (s.lastGift === day) return { ok: false, reason: 'today' };
     s.lastGift = day;
     const liked = VILLAGERS[id].likes.includes(item);
-    return { ok: true, liked, ...this.addFriend(id, Math.round((liked ? 12 : 5) * mult)) };
+    return { ok: true, liked, ...this.addFriend(id, giftPoints(liked, mult)) };
   }
 
   addFriend(id, n) {
@@ -117,19 +148,22 @@ export class Villagers {
     if (!s.request || s.request.day !== day) {
       const item = pool[Math.floor(this.rng() * pool.length)];
       s.request = { day, item, n: 1 + Math.floor(this.rng() * 3), done: false, reward: 0 };
-      s.request.reward = 60 + s.request.n * 30;
+      // 비싼 물건도 장터에 파는 것보다 손해가 아니게 (기본값의 1.2배 + 30)
+      const price = (CROPS[item] ?? PRODUCTS[item])?.basePrice ?? ITEMS[item]?.price ?? 0;
+      s.request.reward = Math.max(60 + s.request.n * 30, Math.round((price * s.request.n * 1.2) / 10) * 10 + 30);
     }
     return s.request;
   }
 
-  fulfill(id) {
+  /** @param unit 오늘 장터에서 하나 파는 값 (시세가 오른 날은 부탁 보상도 그만큼 더) */
+  fulfill(id, unit = null) {
     const r = this.state[id].request;
     if (!r || r.done) return null;
     r.done = true;
-    return { reward: r.reward, ...this.addFriend(id, 8) };
+    return { reward: fairPay(r.reward, r.n, unit?.(r.item) || 0), ...this.addFriend(id, 8) };
   }
 
-  describeRequest(r) { return `${nameOf(r.item)} ${r.n}개만 가져다 줄래? (보상 ${r.reward}🪙)`; }
+  describeRequest(r, id) { return id === 'granny' ? `${nameOf(r.item)} ${r.n}개만 가져다주겠니? (보상 ${r.reward}🪙)` : `${nameOf(r.item)} ${r.n}개만 가져다 줄래? (보상 ${r.reward}🪙)`; }
 
   toJSON() { return { state: this.state }; }
   load(d) { if (d?.state) for (const k of Object.keys(this.state)) if (d.state[k]) Object.assign(this.state[k], d.state[k]); }

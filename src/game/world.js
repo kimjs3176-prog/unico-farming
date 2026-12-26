@@ -1,21 +1,23 @@
 import * as THREE from 'three';
+import { bedPlants } from './view/greenhouse_plants.js';
 import { heightAt, HILLS, CHESTS, shoreR, shoreDist, shorePolygon, sandWidth, SHORES } from './terrain.js';
 import { Scenery } from './scenery.js';
 import { Precipitation } from './precip.js';
+import { nightPanes } from './night_panes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { enhanceMaterial, SURF, setSurfaceDetail, leafAttrValue, easeWet } from './surface.js';
-import { timeOfDay, nightFactor } from './sim/tod.js';
+import { timeOfDay, nightFactor, horizonMix, CLEAR_BLUE } from './sim/tod.js';
 import { lightLevels } from './sim/light_levels.js';
 import { Birds } from './birds.js';
 import { whenFontReady } from './label.js';
 import { shadowRadiusFor } from './shadow_soft.js';
-import { createLampHalos, setLampHalo, isLampBulb } from './lamp_halo.js';
+import { createLampHalos, setLampHalo, setLampPools, isLampBulb } from './lamp_halo.js';
 import { peekTownStar } from './save.js';
 import { marketLights } from './view/market_lights.js';
 import { lakeDockArt } from './view/lake_dock_art.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
-export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [-6.2, -4.4], [4.2, -15.6], [-4.6, -16.4]];
+export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [4.2, -15.6], [-4.6, -16.4]];
 
 /** 월드 레이아웃 상수 (m). +X 동쪽, +Z 남쪽, 스폰 (0,0,9) */
 export const LAYOUT = {
@@ -95,6 +97,10 @@ export const LAYOUT = {
     ['crate', -3.1, -10.4, 0.3], ['crate', -3.3, -9.4, -0.2], ['barrel', -3.4, -11.5, 0], ['barrel', 16.2, -10.2, 0], ['barrel', 16.9, -9.6, 0],
     ['crate', 8.7, -18.6, 0.4], ['barrel', 11.8, -19, 0], ['mailbox', 1.9, 11.2, 0],
     ['planter', -2.4, 7.4, Math.PI / 2], ['planter', 2.4, 7.4, Math.PI / 2], ['planter', -2.6, -7.6, 0],
+    // KOAT 광장 (부스 줄 안쪽·출입구 양옆): 밤에 부스와 안내데스크가 보이게
+    ['lamp', 21.6, -20.4, Math.PI], ['lamp', 28.4, -20.4, 0], ['lamp', 21.2, -32.2, Math.PI], ['lamp', 28.8, -32.2, 0],
+    // 밤에 캄캄하던 곳: 새 마을 갈림길, 트랙터 창고 앞, 논과 방앗간 사이
+    ['lamp', -20.9, 6.4, 0], ['lamp', 32.7, 13.4, Math.PI], ['lamp', -8.4, -22.4, Math.PI],
   ],
   // 무작위 장식이 들어가면 안 되는 구역
   // KOAT 체험관 (북동쪽): 본관 + 본부별 체험 부스 6 + 안내데스크
@@ -151,14 +157,18 @@ export function pathNear(x, z, pad = 0) {
   return false;
 }
 
-const DAY_LENGTH = 360; // 실제 초 = 게임 하루
+export const DAY_LENGTH = 360; // 실제 초 = 게임 하루
+/** 밤 온실 비닐에 번지는 재배등 밝기 */
+const FILM_GLOW = 0.45;
 // 애니메이션·상호작용이 있어 병합하면 안 되는 모델
-const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fruit_tree', 'thresher', 'tractor', 'hen', 'cloud']);
+const DYNAMIC = new Set(['windmill', 'tower_windmill', 'drone', 'smartfarm', 'fruit_tree', 'thresher', 'tractor', 'hen']);
 const GREY = new THREE.Color(0x9aa4ae);
 const RAIN_COOL = new THREE.Color(0x8fa0b4), RAIN_COOL_GROUND = new THREE.Color(0x56645e); // 비 오는 날 빛 (서늘한 회청색)
 // 밤 달빛: 하늘빛은 푸르게, 땅 반사는 초록 대신 남색, 주변광도 푸르스름하게
 // 풀·단풍·눈에서 반사되는 색을 그림자 쪽에도 연결한다.
 const BOUNCE = [0x91ab67, 0x6f9a4a, 0xc38d58, 0xb5cbe2].map(c => new THREE.Color(c));
+/** 밤에 흙이 스스로 내는 밝기 (바탕색에 곱함). 달빛만으로는 갈색이 까맣게 보임 */
+export const SOIL_NIGHT = 0.2;
 const MOON = new THREE.Color(0x9db4ff), NIGHT_GROUND = new THREE.Color(0x2c3a52), NIGHT_AMB = new THREE.Color(0xa9bcff), WHITE = new THREE.Color(0xffffff);
 const DAY_SKY = new THREE.Color(0xbfe4ff), DUSK_SKY = new THREE.Color(0xf4b183), NIGHT_SKY = new THREE.Color(0x1d2a4a);
 const WEATHER_KEYS = ['cloud', 'precip', 'fog', 'wind'];
@@ -334,7 +344,8 @@ export class World {
       sh.uniforms.uPud = this.groundPud;
       sh.uniforms.uNight = this.groundNight;
       sh.uniforms.uSkyC = this.groundSky;
-      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      sh.uniforms.uSoilNight = SURF.soilNight;
+      sh.fragmentShader = 'uniform sampler2D detailMap; uniform float uTime; uniform float uSnow; uniform vec4 uTurf; uniform float uWet; uniform float uPud; uniform float uNight; uniform float uSoilNight; uniform vec3 uSkyC;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         `#include <map_fragment>
          vec3 d = texture2D(detailMap, vMapUv * 46.0).rgb;
          // 흙(길·밭·모래·광장: 칠한 색의 r ≥ g)에는 잔디 디테일의 밝기만 곱함 → 흙이 연두로 물들지 않음
@@ -376,6 +387,7 @@ export class World {
          // 밤: 채도를 낮추고 달빛 푸른색으로 (물·바위와 같은 밤 색)
          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 - 0.35 * uNight) * mix(vec3(1.0), vec3(0.85, 0.92, 1.1), uNight);`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
          roughnessFactor *= 1.0 - 0.35 * min(gWet, 1.0) - 0.45 * max(gWet - 1.0, 0.0) / 0.6;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+         totalEmissiveRadiance += diffuseColor.rgb * bare * uSoilNight; // 밤에도 밭·길이 읽히게
          // 물웅덩이에 하늘이 비침 (보통·고사양, 비스듬히 볼수록 많이)
          if (gPud > 0.001) {
            float pf = 0.25 + 0.75 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);
@@ -576,7 +588,7 @@ export class World {
     if (!dynamic && !DYNAMIC.has(name)) this.staticObjs.push(m);
     const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), cc = bb.getCenter(new THREE.Vector3());
     (this.placed ||= []).push({ name, x: cc.x, z: cc.z, hx: sz.x / 2, hz: sz.z / 2, h: sz.y, collide }); // 배치 점검용 기록
-    if (name !== 'cloud' && sz.y > 0.4) this.aoSpots.push({ x: cc.x, z: cc.z, rx: sz.x * 0.62 + 0.25, rz: sz.z * 0.62 + 0.25, k: Math.min(0.42, 0.16 + sz.y * 0.05) });
+    if (sz.y > 0.4) this.aoSpots.push({ x: cc.x, z: cc.z, rx: sz.x * 0.62 + 0.25, rz: sz.z * 0.62 + 0.25, k: Math.min(0.42, 0.16 + sz.y * 0.05) });
     if (collide) {
       const box = bb;
       const size = box.getSize(new THREE.Vector3());
@@ -607,16 +619,19 @@ export class World {
       kp('barrel', T.x - 1.5, T.z - 1.2, 0); kp('barrel', T.x - 2.0, T.z - 0.8, 0.6); kp('resource_lumber', T.x + 0.4, T.z - 2.3, 0.5);
     }
     // 목장 (CC0 Quaternius 농장 건물)
-    this.place('barn', L.barn.x, L.barn.z, 0, 0.9);
+    const barn = this.place('barn', L.barn.x, L.barn.z, 0, 0.9);
+    let mill = null;
     this.place('silo', L.silo.x, L.silo.z, 0, 0.85, { r: 1.3 });
     this.place('coop', L.coop.x, L.coop.z, Math.PI, 0.85);
     if (this.assets.has('water_tower')) this.place('water_tower', L.waterTower.x, L.waterTower.z, 0.3, 0.9, { r: 1.1 });
     if (this.assets.has('open_barn')) this.place('open_barn', L.shed.x, L.shed.z, -Math.PI / 2, 1);
     if (this.assets.has('tower_windmill')) {
-      const mill = this.place('tower_windmill', L.mill.x, L.mill.z, 0.6, 0.85, { r: 1.8 });
+      mill = this.place('tower_windmill', L.mill.x, L.mill.z, 0.6, 0.85, { r: 1.8 });
       const mb = mill.getObjectByName('Blades') || mill.children[0]?.children.find((c) => /^Blades/.test(c.name));
       if (mb) this.animated.push({ update: (dt) => (mb.rotation.z -= dt * (0.25 + (this.weatherCur?.wind || 0) * 1.5)) });
     }
+    this.panes = nightPanes({ barn, mill }); // 밤이면 창에 불이 켜짐
+    if (this.panes) this.scene.add(this.panes);
     this.place('trough', L.trough.x, L.trough.z, 0);
     for (let i = 0; i < 4; i++) this.place('hay_bale', 23 + (i % 2) * 1.1, -9 + Math.floor(i / 2) * 1.1, i * 0.3, 1, { collide: i < 2 });
     this._fenceRect(L.ranch.x0, L.ranch.z0, L.ranch.x1, L.ranch.z1, { gapX: null, gapZ: L.ranch.gate.z });
@@ -626,7 +641,12 @@ export class World {
     this.boxes.push({ x0: L.smartfarm.x - 4.2, z0: L.smartfarm.z - 4.6, x1: L.smartfarm.x + 4.2, z1: L.smartfarm.z + 4.6 });
     this.obstacles.push({ x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 1, r: 1.2 }, { x: L.smartfarm.x + 5.5, z: L.smartfarm.z - 4, r: 0.9 });
     this.smartfarmModel = sf;
-    sf.traverse((o) => { if (o.isMesh && o.material.emissiveIntensity > 0) this.lampMaterials.push(o.material); });
+    this.scene.add(bedPlants(L.smartfarm)); // 온실 베드의 토마토 포기
+    sf.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material.name === 'film') { this.filmGlow = o.material; o.material.emissive.setHex(0xffa468); o.material.emissiveIntensity = 0; } // 밤: 재배등 불빛이 비닐에 은은히 번짐
+      else if (o.material.emissiveIntensity > 0) this.lampMaterials.push(o.material);
+    });
     // 풍차
     const wm = this.place('windmill', L.windmill.x, L.windmill.z, 0.5, 1, { r: 0.9 });
     const blades = wm.getObjectByName('Blades');
@@ -775,6 +795,7 @@ export class World {
     boat.add(hull, rim, seat, inner, oar);
     boat.position.set(K.pier[1].x0 - 1.0, 0.16, (K.pier[1].z0 + K.pier[1].z1) / 2 - 0.4);
     boat.rotation.y = 0.15;
+    for (const k of [-0.95, 0, 0.95]) this.obstacles.push({ x: boat.position.x + Math.sin(0.15) * k, z: boat.position.z + Math.cos(0.15) * k, r: k ? 0.42 : 0.56 }); // 헤엄쳐 배를 뚫고 지나가지 않게
     this.scene.add(boat);
     this.staticObjs.push(boat);
     // 뱃머리에서 부두 기둥까지 느슨한 밧줄
@@ -1114,7 +1135,7 @@ export class World {
     for (let i = 0; i < NF; i++) {
       const a = (i / NF) * Math.PI * 2, r = 1.3;
       if (!low) add(new THREE.SphereGeometry(0.11, 6, 4), C.leaf, T(Math.sin(a) * r, 0.06, Math.cos(a) * r, 0, 0, 0, 1.2, 0.5, 1.2)); // 잎 (낮은 품질 생략)
-      (low ? (r0, hx, m) => add(new THREE.SphereGeometry(r0, 5, 3), hx, m) : ball)(0.075, [C.f1, C.f2, C.f3][i % 3], T(Math.sin(a + 0.17) * (r + 0.02), 0.16, Math.cos(a + 0.17) * (r + 0.02)));
+      (low ? (r0, hx, m) => add(new THREE.SphereGeometry(r0, 5, 3), hx, m) : ball)(0.075, [C.f1, C.f2, C.f3][i % 3], T(Math.sin(a + 0.17) * (r + 0.02), low ? 0.07 : 0.16, Math.cos(a + 0.17) * (r + 0.02)));
     }
     // 유니코 (받침 위 0.9m, 앞 = +Z)
     const Y = 0.9;
@@ -1201,13 +1222,17 @@ export class World {
       geo.setIndex(idx);
       geo.computeVertexNormals(); // 주변광 차폐(GTAO) 패스가 법선을 읽으므로 필요
       const mat = new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze } },
+        uniforms: { color: { value: new THREE.Color(L.col) }, horizon: { value: new THREE.Color(0xd6eeff) }, haze: { value: L.haze }, conv: { value: 0 }, lit: { value: new THREE.Color(1, 1, 1) }, fogCol: { value: new THREE.Color(0xd6eeff) }, wx: { value: 0 } }, // lit·fogCol·wx: 밤·날씨 (scenery.js)
         vertexShader: 'attribute float hgt; varying float vH; varying float vY; void main(){ vH = hgt; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `uniform vec3 color, horizon; uniform float haze; varying float vH; varying float vY;
+        fragmentShader: `#define CLEAR_BLUE ${CLEAR_BLUE}
+          uniform vec3 color, horizon, lit, fogCol; uniform float haze, wx, conv; varying float vH; varying float vY;
           void main(){ float lift = smoothstep(-4.0, 40.0, vY);
             vec3 c = color * (0.85 + 0.25 * lift);
             float fogk = haze + (1.0 - haze) * (1.0 - smoothstep(-6.0, 24.0, vY)) * 0.55; // 산 아랫자락은 안개에 묻힘
-            gl_FragColor = vec4(mix(c, horizon, clamp(fogk, 0.0, 0.95)), 1.0); }`,
+            vec3 hill = mix(c * lit, horizon, clamp(fogk, 0.0, 0.95));
+            if (linearToOutputTexel(vec4(0.5)).r < 0.6) hill = mix(hill, sRGBTransferEOTF(vec4(clamp(hill, 0.0, 1.0), 1.0)).rgb, (1.0 - conv) * CLEAR_BLUE); // 하늘 돔과 같은 식 (scenery.js)
+            hill = mix(hill, linearToOutputTexel(vec4(hill, 1.0)).rgb, conv);
+            gl_FragColor = vec4(mix(hill, linearToOutputTexel(vec4(fogCol, 1.0)).rgb, wx), 1.0); }`,
         side: THREE.DoubleSide, fog: false, depthWrite: true,
       });
       const m = new THREE.Mesh(geo, mat);
@@ -1277,7 +1302,7 @@ export class World {
 
   isBlocked(x, z, r) {
     if (this.inWater(x, z, r)) return true;
-    for (const o of this.obstacles) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return true;
+    for (const o of this.obstacles) { const dx = o.x - x, dz = o.z - z, m = o.r + r; if (m > 0 && dx * dx + dz * dz < m * m) return true; }
     for (const b of this.boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true;
     return false;
   }
@@ -1306,19 +1331,16 @@ export class World {
     }
     for (const o of this.obstacles) {
       if (!(o.r > 0)) continue; // 반지름 0 = 꺼진 장애물 (운전 중인 트랙터 자신 등) — 거리 0 근처에서 r 만큼 튕겨 내지 않게
-      const dx = next.x - o.x, dz = next.z - o.z;
-      const d = Math.hypot(dx, dz), min = o.r + r;
-      if (d < min && d > 1e-4) { next.x = o.x + (dx / d) * min; next.z = o.z + (dz / d) * min; }
+      const dx = next.x - o.x, dz = next.z - o.z, min = o.r + r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue; // 대부분은 멀리 있음: 제곱끼리만 비교 (매 프레임 동물마다 부름)
+      const d = Math.sqrt(d2);
+      if (d > 1e-4) { next.x = o.x + (dx / d) * min; next.z = o.z + (dz / d) * min; }
     }
     for (const b of this.boxes) {
       if (next.x > b.x0 - r && next.x < b.x1 + r && next.z > b.z0 - r && next.z < b.z1 + r) {
-        const push = [
-          { d: next.x - (b.x0 - r), ax: 'x', v: b.x0 - r },
-          { d: (b.x1 + r) - next.x, ax: 'x', v: b.x1 + r },
-          { d: next.z - (b.z0 - r), ax: 'z', v: b.z0 - r },
-          { d: (b.z1 + r) - next.z, ax: 'z', v: b.z1 + r },
-        ].sort((a, c) => a.d - c.d)[0];
-        next[push.ax] = push.v;
+        // 가장 얕게 들어간 쪽으로 밀어냄 (매 프레임 동물마다 부르므로 객체를 만들지 않음)
+        const l = next.x - (b.x0 - r), h = (b.x1 + r) - next.x, u = next.z - (b.z0 - r), w = (b.z1 + r) - next.z, m = Math.min(l, h, u, w);
+        if (m === l) next.x = b.x0 - r; else if (m === h) next.x = b.x1 + r; else if (m === u) next.z = b.z0 - r; else next.z = b.z1 + r;
       }
     }
   }
@@ -1373,9 +1395,8 @@ export class World {
     const wetL = SURF.wet.value * 0.25;
     if (wetL > 0.001) { this.hemi.color.lerp(RAIN_COOL, wetL); this.hemi.groundColor.lerp(RAIN_COOL_GROUND, wetL); this.ambient.color.lerp(RAIN_COOL, wetL); }
     const sky = (this._sky ||= new THREE.Color());
-    if (elev > 0.25) sky.copy(DAY_SKY);
-    else if (elev > -0.1) sky.copy(DUSK_SKY).lerp(DAY_SKY, (elev + 0.1) / 0.35);
-    else sky.copy(NIGHT_SKY).lerp(DUSK_SKY, Math.max(0, (elev + 0.35) / 0.25));
+    const mix = horizonMix(this.clearDay = THREE.MathUtils.clamp(elev * 2.2 + 0.25, 0, 1)); // 하늘 돔의 지평선과 같은 식 → 땅 끝이 하늘로 이어짐
+    if (mix.day > 0) sky.copy(DUSK_SKY).lerp(DAY_SKY, mix.day); else sky.copy(NIGHT_SKY).lerp(DUSK_SKY, mix.dusk);
     sky.lerp((this._grey ||= new THREE.Color()).copy(GREY).multiplyScalar(0.55 + daylight * 0.45), overcast * 0.6);
     this.scene.background.copy(sky);
     this.scene.fog.color.copy(sky);
@@ -1395,10 +1416,14 @@ export class World {
     if (this.weatherKind) this._wetSeen = true;
     if (this.groundWet) { this.groundWet.value = SURF.wet.value; this.groundPud.value = q.level === 'low' ? 0 : 1; this.groundNight.value = nightK; this.groundSky.value.copy(sky); }
     for (const m of this.lampMaterials) m.emissiveIntensity = 1 + nightK * 3;
+    if (this.filmGlow) this.filmGlow.emissiveIntensity = nightK * FILM_GLOW;
+    this.panes?.setNight(nightK);
+    SURF.soilNight.value = nightK * SOIL_NIGHT;
     const dusk = THREE.MathUtils.clamp(1 - daylight * 1.6, 0, 1);
     for (const m of this.lampGlows || []) m.emissiveIntensity = 0.15 + dusk * 0.95; // 3.2 면 주황이 하얗게 타서 (빛 번짐은 lamp_halo 가 맡음)
     for (const p of this.lampPools || []) { p.material.opacity = dusk * 0.42; p.visible = dusk > 0.02; }
     setLampHalo(this.lampHalo, dusk);
+    setLampHalo(this.decorHalo, dusk); setLampPools(this.decorPools, dusk); // 직접 놓은 가로등 (decor_view)
     this.marketLights?.update(season, dusk);
     this.duskK = dusk; // 후처리 블룸 세기 (main → postfx.setGlow)
     this.rim.position.set(fx - Math.cos(sunA) * 50, 25, fz - 35);

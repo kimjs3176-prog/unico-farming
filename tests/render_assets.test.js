@@ -107,7 +107,9 @@ test('첫 화면 모델 줄이기: 목장 구경 동물·늑대·여우는 입�
   assert.deepEqual(fake.visitors.map((e) => e.model), ['q_horse', 'q_donkey', 'q_alpaca']);
 });
 
-test('늦게 온 구경 동물: 플레이어 옆·카메라 화면 안에는 나타나지 않고, 숨을 자리가 없으면 다음에', () => {
+test('늦게 온 구경 동물: 플레이어 옆·카메라 화면 안에는 나타나지 않고, 숨을 자리가 없으면 다음에', (t) => {
+  let seed = 20261223; // 자리를 난수로 고르므로 시험에서는 같은 순서로 (가끔 실패하지 않게)
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647);
   const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 600);
   const added = [];
   const game = {

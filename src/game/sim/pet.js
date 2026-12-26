@@ -71,6 +71,6 @@ export class PetSim {
 
   take() { const f = this.found; this.found = null; return f; }
 
-  toJSON() { return { name: this.name, hunger: this.hunger, affection: this.affection, digTimer: this.digTimer }; }
-  load(s) { if (!s) return; Object.assign(this, { name: s.name || this.name, hunger: s.hunger ?? this.hunger, affection: s.affection ?? this.affection, digTimer: s.digTimer ?? this.digTimer }); }
+  toJSON() { return { name: this.name, hunger: this.hunger, affection: this.affection, digTimer: this.digTimer, found: this.found }; }
+  load(s) { if (!s) return; Object.assign(this, { name: s.name || this.name, hunger: s.hunger ?? this.hunger, affection: s.affection ?? this.affection, digTimer: s.digTimer ?? this.digTimer, found: ['coin', 'seed', 'item'].includes(s.found?.type) ? s.found : null }); }
 }

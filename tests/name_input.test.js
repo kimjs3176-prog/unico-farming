@@ -133,3 +133,14 @@ test('숫자 키 2 로 바꾸기: 키 기본 동작을 막아 새 글 상자에 
   const inp = box.find((x) => x.tagName === 'INPUT');
   assert.ok(inp && inp.focused && inp.value === '콩이');
 });
+
+test('자동 진행 중에도 사람이 연 선택지는 5초 만에 닫지 않고, 30초 넘게 두면 닫음', () => {
+  const c = card(), d = c.d; let got;
+  Object.assign(d, { _naming: null, choosing: true, _choices: [{ value: 'gift' }, { value: 'bye' }], _resolveChoice: (v) => { got = v; } });
+  d._autoAt = performance.now() - 5000;
+  assert.equal(d.autoStep(), false, '자동 진행은 쉼');
+  assert.equal(got, undefined);
+  d._autoAt = performance.now() - 31000;
+  assert.equal(d.autoStep(), true);
+  assert.equal(got, 'bye');
+});

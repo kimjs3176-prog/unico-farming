@@ -110,8 +110,8 @@ export const itemsOf = (cat) => Object.keys(ITEMS).filter((k) => ITEMS[k].cat ==
 export const SEASON_IN = 3, SEASON_OUT = 0.25;
 /** 이 계절에 제철인가 (seasons 가 없으면 사철) */
 export const inSeason = (id, season) => !season || !ITEMS[id]?.seasons || ITEMS[id].seasons.includes(season);
-/** 한 계절에만 나는가 (도감 '이 계절에만' 표시) */
-export const seasonOnly = (id) => ITEMS[id]?.seasons?.length === 1;
+/** 정말 한 계절에만 나는가 (도감 ⏳ 표시): 철이 지나도 가끔 나오는 물고기·곤충은 빼고. 과일은 그 계절에만 열림 */
+export const seasonOnly = (id) => { const it = ITEMS[id]; return it?.seasons?.length === 1 && !!(it.strict || it.cat === 'fruit'); };
 /** 추첨 무게 배수: 계절이 없으면 1, strict 는 철 지나면 0 */
 export function seasonWeight(id, season) {
   const it = ITEMS[id];

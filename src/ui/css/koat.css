@@ -68,7 +68,8 @@
 .koat-why.ok { background: #eef9e6; color: #2f6b1d; }
 .koat-why.ng { background: #fdeeee; color: #9a2f2f; }
 .panel.shake { animation: panelshake 0.12s 3; }
-@keyframes panelshake { 0% { transform: translate(calc(-50% - 5px), -50%); } 50% { transform: translate(calc(-50% + 5px), -50%); } 100% { transform: translate(-50%, -50%); } }
+/* translate 로만 흔듦: transform 을 쓰면 폰의 아래 붙은 창(가운데 맞춤 없음)이 위로 튕겨 나감 */
+@keyframes panelshake { 0% { translate: -5px 0; } 50% { translate: 5px 0; } 100% { translate: 0 0; } }
 .koat-review { max-height: 220px; overflow: auto; font-size: 13px; }
 /* 창업 로켓 트랙 */
 .koat-rocket { position: relative; margin: 4px 0 12px; }

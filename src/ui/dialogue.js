@@ -10,6 +10,7 @@ export function sanitizeName(raw, fallback = '', max = 6) {
   return t || String(fallback ?? '');
 }
 /** 이름 카드를 그냥 두면 이만큼(초) 뒤 지금 이름으로 (건너뛰기·오토플레이) */
+const BYE_AUTO_S = 30; // 자동 진행 중 선택지: 사람이 연 대화이므로 고를 시간을 넉넉히
 export const NAME_AUTO_S = 4;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,7 +33,7 @@ export function parseHeartsSub(sub) {
 }
 
 /** 설명 속 진행 'n/m' (앞의 '·', '보유'/'지금', 뒤의 '개 있어!' 까지) */
-const NOTE_PROG = /\s*·?\s*(?:보유|지금)?\s*(\d+)\s*\/\s*(\d+)(?:\s*개)?(?:\s*있어[!.~]?)?/u;
+const NOTE_PROG = /\s*·?\s*(?:보유|지금)?\s*(\d+)\s*\/\s*(\d+)(?:\s*개)?(?:\s*있(?:어|구나)[!.~]?)?/u;
 /** 줄 앞 그림 문자(이모지) 하나 + 띄어쓰기 */
 const LEAD_EMOJI = /^\s*(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s*/u;
 /** 자물쇠 (작은 그림) */
@@ -87,6 +88,9 @@ export function lastRowSpan(spans, cols) {
 /** 선택지 한 줄이 격자에서 차지할 칸: 세로 폰은 잠긴 줄·설명 줄이 한 줄 전체, 가로 폰은 잠긴 줄만 두 칸 */
 const GRID = { stack: { cols: 2, span: (b) => (b.classList.contains('locked') || b.classList.contains('has-note') ? 2 : 1) }, inbox: { cols: 3, span: (b) => (b.classList.contains('locked') ? 2 : 1) } };
 
+/** 지금 격자의 칸 수: 글자 '크게' 면 가로 폰도 두 칸 (dialogue.css .ui-big .dlg-choices 와 같게) */
+export const gridCols = (mode, big) => (mode === 'inbox' && big ? 2 : GRID[mode]?.cols ?? 1);
+
 /** 말소리 고르기: 줄에 준 voice → 말하는 주민 종 → 유니코 종소리. 해설(말하는 사람 없음)·반려견은 없음 */
 export function voiceOf(ln) {
   if (ln.voice && typeof ln.voice === 'object') return ln.voice;
@@ -133,6 +137,7 @@ export class Dialogue {
     window.addEventListener('orientationchange', replace);
     window.addEventListener('keydown', (e) => {
       if (!this.active || e.isComposing || e.target?.tagName === 'INPUT') return;
+      if (this.game?.input?.byTab && ['Space', 'Enter'].includes(e.code) && e.target?.closest?.('.dialogue button, .dlg-choices button, .cine-skip, .panel')) return; // Tab 으로 고른 단추가 눌리게
       if (['KeyE', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); this._advance(); return; }
       const n = +e.key;
       // preventDefault: 바꾸기로 글 상자에 포커스가 옮겨 가도 누른 숫자가 이름 칸에 찍히지 않게
@@ -290,7 +295,7 @@ export class Dialogue {
 
   /**
    * 오토플레이용 자동 넘김: 글자가 다 나오면 읽을 시간만큼 기다렸다 다음 줄로.
-   * 선택지는 '안녕/그만'(bye) 이 있을 때만 4초 기다렸다 그것을 고름 (다른 선택은 사람이 직접)
+   * 선택지는 '안녕/그만'(bye) 이 있을 때만 30초 기다렸다 그것을 고름 (다른 선택은 사람이 직접)
    * 시간은 실제 시간 기준 (화면이 끊겨도 읽는 시간은 같게)
    * @returns 자동으로 넘길 수 있는 대화인가
    */
@@ -305,8 +310,8 @@ export class Dialogue {
     }
     if (this.choosing) {
       const bye = this._choices?.find((c) => c.value === 'bye' && !c.disabled);
-      if (!bye) return false;
-      if (waited > 4) { this._autoAt = 0; this.choosing = false; named(this.game.audio, 'blip', 'click'); this._resolveChoice?.(bye.value); }
+      if (!bye || waited < BYE_AUTO_S) return false;
+      this._autoAt = 0; this.choosing = false; named(this.game.audio, 'blip', 'click'); this._resolveChoice?.(bye.value);
       return true;
     }
     const n = this.$('.dlg-text').textContent.length;
@@ -428,7 +433,7 @@ export class Dialogue {
     for (const b of btns) { b.style.gridColumn = ''; b.classList.remove('fill-end'); }
     const g = GRID[this._mode], last = btns.at(-1);
     if (!g || !last) return;
-    const spans = btns.map(g.span), n = lastRowSpan(spans, g.cols);
+    const spans = btns.map(g.span), n = lastRowSpan(spans, gridCols(this._mode, !!document.body?.classList?.contains('ui-big')));
     if (n !== spans.at(-1)) { last.style.gridColumn = `span ${n}`; last.classList.add('fill-end'); }
   }
 

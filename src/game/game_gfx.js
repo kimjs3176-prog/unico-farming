@@ -9,6 +9,8 @@ import { PostFX } from './postfx.js';
 import { saveSettings, resolveQuality, uiScaleOf, LEVELS, autoNow, noteAutoDrop, sessionDrop } from './quality.js';
 import { shadowRadiusFor } from './shadow_soft.js';
 
+const HOME_WARM_RETRY = 2000; // 바쁠 때 다시 볼 때까지(ms)
+
 export const GameGfx = {
   /** 환경설정에서 그래픽 설정을 바꿨을 때 (저장 + 즉시 적용) */
   setGraphics(settings) {
@@ -135,6 +137,30 @@ export const GameGfx = {
       }
     } catch { /* 첫 프레임에 준비 */ }
     cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld();
+  },
+
+  /** 화면에 아직 안 나온 그림(간판·이름표 등)을 쉬는 동안 하나씩 그래픽 메모리에 올려 둠 → 처음 둘러볼 때 한꺼번에 올리느라 끊기지 않게 */
+  uploadTextures() {
+    const r = this.renderer, list = new Set();
+    if (!r?.initTexture) return;
+    this.world.scene.traverseVisible((o) => {
+      for (const m of o.material ? [].concat(o.material) : []) { const t = m.map; if (t?.isTexture && t.version > 0 && t.image && !t.isRenderTargetTexture) list.add(t); }
+    });
+    const todo = [...list], later = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 300 }) : (f) => setTimeout(f, 60);
+    const next = () => {
+      const t = todo.pop();
+      if (!t) return;
+      if (t.image) try { r.initTexture(t); } catch { return; } // 이미 올라간 그림은 바로 끝남
+      later(next);
+    };
+    later(next);
+  },
+
+  /** 집 안 셰이더: 처음 문을 열 때 말고, 조용할 때(창·대화·컷신이 없고 동물까지 다 받은 뒤) 미리 준비 */
+  warmHome() {
+    const busy = this.cinema?.locked || this.dialogue?.active || this.ui?.panel || !this._warmedDeferred || document.hidden;
+    if (busy) return void setTimeout(() => this.warmHome(), HOME_WARM_RETRY);
+    this.home?._warmRoom?.();
   },
 
   /**

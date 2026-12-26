@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { soilGlow } from '../surface.js';
 import { FreeField, Vehicle, RIDE_SPECS, rideGrip, rockBlock, resolvedWheelSpin } from '../sim/tractor.js';
 import { LAYOUT } from '../world.js';
 import { josa } from '../sim/josa.js';
@@ -60,7 +61,7 @@ export function dismountSpot(v, yard, isBlocked = () => false, D = 2.4, pad = 0.
  * 내릴 때 D = 차체 옆으로 비켜서는 거리
  */
 export const RIDES = [
-  { id: 'tractor', name: '트랙터', icon: '🚜', seat: { back: 0.72, side: 0, h: 1.42, scale: 0.72 }, reach: 3.2, D: 2.4, plow: true, sound: 'ignite', engine: 'tractor' },
+  { id: 'tractor', name: '트랙터', icon: '🚜', seat: { back: 0.72, side: 0, h: 1.36, scale: 0.65 }, reach: 3.2, D: 2.4, plow: true, sound: 'ignite', engine: 'tractor' },
   { id: 'bike', name: '자전거', icon: '🚲', seat: { back: 0.22, side: 0, h: 0.62, scale: 0.72 }, reach: 2.2, D: 1.3, pedal: true, sound: 'click', engine: 'bike' },
   { id: 'cart', name: '농장 카트', icon: '🛻', seat: { back: -0.02, side: -0.28, h: 0.66, scale: 0.72 }, reach: 2.8, D: 2.0, sound: 'ignite', engine: 'cart' },
 ];
@@ -80,7 +81,7 @@ export class RideView {
     this.tractor = this.byId.tractor;
     // 밭 칸 (인스턴스)
     const geo = new THREE.PlaneGeometry(F.cell - 0.15, F.cell - 0.15);
-    this.cellMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    this.cellMat = soilGlow(new THREE.MeshStandardMaterial({ roughness: 1 }));
     this.cells = new THREE.InstancedMesh(geo, this.cellMat, F.cols * F.rows);
     this.cells.receiveShadow = true;
     const m = new THREE.Matrix4();
@@ -93,7 +94,7 @@ export class RideView {
     }
     game.world.scene.add(this.cells);
     this.furrows = new THREE.InstancedMesh(makeFurrowGeometry(F.cell),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), F.cols * F.rows);
+      soilGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), F.cols * F.rows);
     this.furrows.receiveShadow = true;
     this.furrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // 갈린 칸이 바뀌어도 고정된 밭 경계가 모두 포함되게 한다.
@@ -173,9 +174,10 @@ export class RideView {
   /** 올라타기 */
   mount(ride) {
     const g = this.game;
-    if (this.current) return;
+    if (this.current || g.herding?.active) return;
     this.current = ride;
     this.runPlowed = 0;
+    if (!(this.licCells < 5)) this.licCells = 0; // 5칸을 못 채우고 내렸으면 다음에 이어서 셈
     this._rockHint = 0;
     this.plowDown = !!ride.plow; // 트랙터는 쟁기 내린 채 출발 (모바일은 스페이스가 없어 버튼으로 올림)
     g.followCam.yaw = ride.vehicle.heading + Math.PI; // 카메라를 탈것 뒤로
@@ -193,6 +195,7 @@ export class RideView {
     g.audio.play(ride.sound);
     g.audio.engineStart?.(ride.engine); // 시동 소리 뒤로 공회전 (자전거는 바퀴 구르는 소리)
     g.ui.showDrivePad({ plow: !!ride.plow, bike: !!ride.pedal });
+    g.net?.sendLook?.(); // 다른 사람 화면에도 탄 모습으로
     g.onEvent('ride');
     this._seen ||= new Set();
     if (!this._seen.has(ride.id)) {
@@ -222,6 +225,12 @@ export class RideView {
     }
   }
 
+  /** 지금 내리면 설 자리 { x, z } (저장할 때도 씀) */
+  parkSpot(ride = this.current) {
+    const p = dismountSpot(ride.vehicle, null, (x, z) => this.game.world.isBlocked(x, z, 0.45), ride.D);
+    return { x: p.x, z: p.z };
+  }
+
   /** 내리기: 탈것은 그 자리에 세워 둠 */
   dismount() {
     const g = this.game, ride = this.current;
@@ -235,11 +244,12 @@ export class RideView {
     g.world.scene.remove(this.riderGroup);
     g.world.scene.add(this.rider.group);
     // 내릴 자리는 탈것 충돌원을 다시 켜기 전에 고름 (켠 뒤면 탈것 자신에 막힘)
-    const p = dismountSpot(ride.vehicle, null, (x, z) => g.world.isBlocked(x, z, 0.45), ride.D);
+    const p = this.parkSpot(ride);
     this.rider.group.position.set(p.x, heightAt(p.x, p.z), p.z);
     ride.vehicle.resetDrive();
     ride.obstacle.r = ride.spec.R + 0.4;
     this._sync(ride);
+    g.net?.sendLook?.();
     g.ui.hideDrivePad();
   }
 
@@ -257,6 +267,7 @@ export class RideView {
       }
     }
     if (!this.current) {
+      if (this.game.herding?.active) return null; // 양 몰이 중에는 타지 않음 (시간이 멈춰 굳어 보이던 것)
       let best = null;
       for (const r of this.rides) {
         const d = Math.hypot(r.vehicle.x - playerPos.x, r.vehicle.z - playerPos.z);
@@ -352,7 +363,7 @@ export class RideView {
     g.audio.engineStart?.(ride.engine); // 화면을 벗어났다 돌아오면 다시 켬 (켜져 있으면 그대로)
     g.audio.engineSet?.(Math.abs(v.speed) / (ride.spec.MAX || 1), ride.plow ? this.plowDown : !v.pushing);
     // 내리기: E (터치는 화면의 🚪 내리기 버튼 — 운전 중엔 E 버튼이 숨음)
-    if (input.justPressed('KeyE')) { this.dismount(); return null; }
+    if (input.justPressed('KeyE')) { input.consume(); this.dismount(); return null; }
     g.ui.updateDrivePad?.(v, this.plowDown);
     // 터치: 화면 버튼(🪓 쟁기·🔔 따르릉·🚪 내리기)에 이름이 있으니 상태만 짧게 (폰에서 한 줄에 들어가게)
     const touch = touchUI(), F = this.field;
@@ -383,7 +394,7 @@ export class RideView {
         g.economy.earn(PLOW_COIN);
         // 한 번 타서 간 칸 수: 5칸이면 '운전 면허', 많이 갈수록 '밭갈이 달인'
         this.runPlowed = (this.runPlowed || 0) + 1;
-        if (this.runPlowed === 5) g.onEvent('tractor');
+        if (this.licCells < 5 && ++this.licCells === 5) g.onEvent('tractor'); // 한 번 탈 때 많아야 한 번
         g.onEvent('plowbest', this.runPlowed);
         if (F.plowedCount === F.open) {
           g.economy.earn(PLOW_ALL_BONUS);

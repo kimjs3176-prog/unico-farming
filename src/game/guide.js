@@ -35,6 +35,18 @@ export function fmtEta(s) {
 }
 
 /** 퀘스트별 목표 위치 (없으면 안내만) */
+/** 체험관 안(입구 14m 안)에 들어왔으면 아직 스탬프가 없는 가장 가까운 부스, 밖이면 null (입구로 안내) */
+export function nearestBooth(booths, stamps, p, gate, inside = 14) {
+  if (!p || Math.hypot(p.x - gate.x, p.z - gate.z) > inside) return null;
+  let best = null, bd = Infinity;
+  for (const b of booths || []) {
+    if (stamps?.[b.d.id]) continue;
+    const d = Math.hypot(b.x - p.x, b.z - p.z);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
 function targetOf(id, g) {
   const L = LAYOUT;
   const nearestBug = () => {
@@ -45,6 +57,14 @@ function targetOf(id, g) {
   };
   // 주민은 하루 일과로 움직이므로 지금 서 있는 자리를 가리킴 (없으면 원래 자리)
   const npcAt = (k) => { const p = g.npcs?.posOf?.(k) ?? L.npcs[k]; return new THREE.Vector3(p.x, 0, p.z); };
+  /** list 가운데 pred 에 맞는 가장 가까운 자리 (없으면 null) */
+  const nearestOf = (list, pred) => {
+    const p = g.player.position;
+    let best = null, bd = Infinity;
+    for (const o of list || []) if (pred(o)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = o; } }
+    return best && new THREE.Vector3(best.x, 0, best.z);
+  };
+  const at = (o) => new THREE.Vector3(o.x, 0, o.z);
   switch (id) {
     case 'till1': case 'plant3': case 'water3': case 'harvest5': return new THREE.Vector3(0, 0, 0);
     case 'sell10': case 'sell3': return npcAt('merchant');
@@ -69,9 +89,20 @@ function targetOf(id, g) {
     case 'dive3': { const t = g.lake?.treasures.find((x) => x.g.visible); return t ? t.g.position.clone() : new THREE.Vector3(L.lake.x, 0, L.lake.z); }
     case 'lakereq': return g.angling.today(g.world.day).done ? npcAt('fisher') : new THREE.Vector3(L.lake.board.x, 0, L.lake.board.z);
     case 'bug1': { const b = nearestBug(); return b ? b.clone().setY(0) : null; }
-    case 'shake3': return new THREE.Vector3(L.orchard[0].x, 0, L.orchard[0].z);
+    case 'shake3': return nearestOf(g.nature?.trees, (t) => t.shakenDay !== g.world.day) ?? at(L.orchard[0]); // 오늘 이미 흔든 나무는 빼고
+    case 'explore4': return nearestOf(g.explore?.lookouts, (o) => !g.explore.seen[o.H.id]);
+    case 'chest3': return nearestOf(g.explore?.chests, (c) => g.explore.available(c));
+    case 'honey3': return nearestOf(L.hives, () => true);
+    case 'build1': case 'build5': return at(L.town.entry);
+    case 'home2': case 'sleep1': return at(L.home.door);
+    case 'cos1': return npcAt('merchant');
+    case 'egg30': return at(L.coop);
+    case 'herd6': return at(L.herd.sign);
     case 'friend2': return npcAt('granny');
-    case 'koat1': case 'koat6': return new THREE.Vector3(L.koat.gate.x, 0, L.koat.gate.z - 4);
+    case 'koat1': case 'koat6': {
+      const gate = { x: L.koat.gate.x, z: L.koat.gate.z - 4 }, b = nearestBooth(g.koat?.booths, g.koat?.book?.stamps, g.player.position, gate);
+      return b ? new THREE.Vector3(b.x, 0, b.z) : new THREE.Vector3(gate.x, 0, gate.z);
+    }
     case 'petfeed3': { const p = g.pet?.e?.m?.position; return p ? new THREE.Vector3(p.x, 0, p.z) : null; }
     default: return null;
   }
@@ -152,7 +183,12 @@ export function farmTarget(id, g, st = { i: -1 }) {
       if (i >= 0) return tile(i, true); // 자라는 중: 고리만
       return plantFlow();
     }
-    case 'weed2': { const i = pick((p) => growing(p) && p.weeds); return i >= 0 ? tile(i) : null; }
+    case 'weed2': {
+      let i = pick((p) => growing(p) && p.weeds);
+      if (i >= 0) return tile(i);
+      i = pick(growing);
+      return i >= 0 ? tile(i, true) : plantFlow(); // 잡초는 자라는 밭에만 남: 기다릴 밭은 고리만, 없으면 심기부터
+    }
     case 'fert3': {
       if (!g.economy.count('compost')) return spot(LAYOUT.craft.compost.x, LAYOUT.craft.compost.z);
       let i = pick((p) => growing(p) && !p.fert);
@@ -190,9 +226,23 @@ export function farmObjective(cur, g) {
   return null;
 }
 
+/**
+ * 먹이가 떨어져 못 하는 목표 → 장터 여우에게 사러 (사료 주기·반려견 먹이기). 해당 없으면 null
+ */
+export function supplyObjective(cur, g) {
+  if (!cur || cur.complete) return null;
+  const inv = g.economy.inventory;
+  let desc = null;
+  if (cur.id === 'feed3' && !(inv.feed > 0)) desc = '장터 여우에게 사료 사기';
+  else if (cur.id === 'petfeed3' && !g.economy.count('pet_treat') && !Object.values(inv.crops || {}).some((n) => n > 0)) desc = '장터 여우에게 강아지 간식 사기';
+  if (!desc) return null;
+  const M = g.npcs?.posOf?.('merchant') ?? LAYOUT.npcs.merchant;
+  return { q: { ...cur, id: `${cur.id}:buy`, desc, descTouch: null }, tgt: new THREE.Vector3(M.x, 0, M.z) };
+}
+
 /** 길잡이 말: 지금 퀘스트에 맞춘 한마디 (g 를 받아 그때그때 만듦) */
 const HINTS = {
-  till1: () => `금빛 네모가 있는 빈 밭으로 가서 ${touchUI() ? '밭을 톡 누르거나 노란 E 버튼을' : 'E 를'} 눌러 봐. 호미로 밭을 갈 거야!`,
+  till1: () => `금빛 네모가 있는 빈 밭으로 가서 ${touchUI() ? '밭을 톡 누르거나 노란 동그란 버튼을' : 'E 를'} 눌러 봐. 호미로 밭을 갈 거야!`,
   plant3: (g) => (Object.values(g.economy.inventory.seeds).some((n) => n > 0) ? '갈아 둔 밭에 당근 씨앗을 심어 보자. 세 칸이면 돼!' : '씨앗이 다 떨어졌네! 장터 여우한테 당근 씨앗을 사 오자'),
   water3: () => '씨앗을 심었으면 물을 줘야 쑥쑥 자라. 마른 밭부터 물을 주자 💧',
   harvest5: (g) => {
@@ -300,6 +350,8 @@ export class Guide {
   /** '어디로 가면 돼?': 멀면 지도 이동, 가까우면 표시를 반짝 */
   whereTo() {
     const g = this.game, t = this.target;
+    const cur = t ? null : this.current();
+    if (cur && !cur.complete) { g.ui.toast(`🎯 ${cur.title}: ${(touchUI() && cur.descTouch) || cur.desc}`); return false; } // 가리킬 곳이 없는 할 일은 하는 법을
     if (!t) { g.ui.toast('지금은 정해진 곳이 없어요. 마을을 자유롭게 둘러봐요 🌼'); return false; }
     const pp = g.ride?.driving ? g.ride.riderGroup.position : g.player.position;
     if (Math.hypot(t.x - pp.x, t.z - pp.z) > 8 && g.minimap?.travel) { g.minimap.travel(t.x, t.z); return true; }
@@ -389,15 +441,15 @@ export class Guide {
     const day = g.world?.day;
     if (this._day === undefined) this._day = day;
     else if (day !== this._day) { this._day = day; g.progressNewDay?.(day); }
-    // 마을 별 카드: 창·대화·컷신이 없을 때 (별 다섯은 마을 사람들 축하 컷신 뒤에)
+    // 마을 별 카드: 창·대화·컷신이 없고 탈것에서 내렸을 때 (별 다섯은 마을 사람들 축하 컷신 뒤에)
     const stars = g.flags.starCard;
-    if (stars?.length && !this._card && free && !g.ui.panel && !this._auto && !g.flags.chapterCard?.length && g.ui.openLetter) {
+    if (stars?.length && !this._card && free && !g.ride?.driving && !g.ui.panel && !this._auto && !g.flags.chapterCard?.length && g.ui.openLetter) {
       const n = Math.max(...stars);
       delete g.flags.starCard;
       g.saveTimer = Math.max(g.saveTimer || 0, 9);
       const show = () => {
         if (g.reward) g.reward(3, { label: '⭐' }); else g.audio?.play('win');
-        const giftText = n === 3 && g.flags.starGift3 ? `마을 선물 의상: ${g.flags.starGift3}` : undefined;
+        const giftText = n === 3 && g.flags.starGift3 ? `마을 선물: ${g.flags.starGift3}` : undefined;
         this._card = g.ui.openLetter(`star${n}`, { celebrate: true, giftText });
         if (n === 1) this._panSign = true;
       };
@@ -426,7 +478,9 @@ export class Guide {
         if (ft) ({ pos: tgt, tile, ringOnly } = ft);
       } else tgt = targetOf(cur.id, g);
     }
-    const fo = fb ? null : farmObjective(cur, g);
+    const so = fb ? null : supplyObjective(cur, g);
+    if (so) { cur = so.q; tgt = so.tgt; }
+    const fo = fb || so ? null : farmObjective(cur, g);
     if (fo) {
       cur = fo.q;
       if (!tgt) tgt = fo.tgt;
@@ -451,7 +505,7 @@ export class Guide {
       dist = Math.hypot(tgt.x - pp.x, tgt.z - pp.z);
       this.marker.visible = true;
       this.square.visible = tile;
-      this.square.material.depthTest = dist > 8;
+      this.square.material.depthTest = dist > 8 || cur?.id === 'till1'; // 자란 작물에 가릴 때만 앞에 그림 (빈 땅은 몸을 가로지르지 않게)
       if (this.firstPlotOutline.visible) {
         this.firstPlotOutline.material.depthTest = this.square.material.depthTest;
         this.square.material.opacity = 1;

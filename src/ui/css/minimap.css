@@ -27,13 +27,13 @@
   .minimap { right: calc(4px + var(--sar)); top: calc(var(--cal-b, 46px) + 4px); width: 86px; height: 86px; border-radius: 10px; border-width: 2px; }
   .map-places button { min-height: 44px; }
 }
-/* ---------------- 낮은 창 (가로 폰 + 낮은 데스크톱 창) ---------------- */
+/* ---------------- 낮은 창 (가로 폰 + 노트북 같은 낮은 데스크톱 창) ---------------- */
 /* 큰 지도: 지도 왼쪽(보이는 높이에 맞춤), 장소 버튼·안내 오른쪽 — 창을 스크롤하지 않아도 다 보임 */
-@media (max-height: 500px) and (min-aspect-ratio: 4/3) {
-  .map-panel { width: min(calc(94vw / var(--ui-zoom, 1) - var(--sal) - var(--sar)), 760px); display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; }
+@media (max-height: 500px) and (min-aspect-ratio: 4/3), (min-width: 1200px) and (max-height: 790px) {
+  .map-panel { width: min(calc(94vw / var(--ui-zoom, 1) - var(--sal) - var(--sar)), 760px); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 12px; align-items: start; }
   .map-panel > h2 { grid-column: 1 / -1; }
   .map-panel .bigmap { grid-column: 1; grid-row: 2 / span 3; margin: 0;
-    width: min(calc(86vh / var(--ui-zoom, 1) - 110px), calc(50vw / var(--ui-zoom, 1))); width: min(calc(86dvh / var(--ui-zoom, 1) - 110px), calc(50vw / var(--ui-zoom, 1))); }
+    width: min(calc(86vh / var(--ui-zoom, 1) - 110px), calc(50vw / var(--ui-zoom, 1)), 440px); width: min(calc(86dvh / var(--ui-zoom, 1) - 110px), calc(50vw / var(--ui-zoom, 1)), 440px); }
   .map-panel .map-preview { grid-column: 2; grid-row: 2; margin-top: 0; }
   .map-panel .map-places { grid-column: 2; grid-row: 3; align-content: start; }
   .map-panel .map-tip { grid-column: 2; grid-row: 4; text-align: left; }

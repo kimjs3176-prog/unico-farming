@@ -136,3 +136,29 @@ test('상호작용 창을 열 때 한동안 받은 게 없으면 미리 연결�
   sv.open(2);
   assert.equal(probes, 1, '방금 받았으면 확인하지 않음');
 });
+
+test('선물: 한 사람에게 못 전한 선물이 다른 사람 선물을 막지 않고, 각각 다시 전해지며 저장·옛 기록도 이어짐', () => {
+  const RETRY = 10;
+  const B = 'farm-receiver-0000001', C = 'farm-third-0000000001';
+  const a = setup(), g = a.game;
+  g.net.remote.set(3, { ...g.net.remote.get(2), name: '셋째', clientId: C });
+  a.sv.sendGift(2, 'carrot', 1);
+  a.sv.sendGift(3, 'carrot', 2);
+  assert.deepEqual(a.messages.map((m) => m.targetId), [B, C]);
+  assert.match(g.social.whyNotGift(9, 1, B), /확인하는 중/);
+  // 저장 → 다시 접속: 둘 다 남고, 만나면 하나씩 다시 보냄
+  const re = setup();
+  re.game.net.remote = g.net.remote;
+  re.game.social.load(a.snapshots.at(-1).social);
+  for (const now of [0, 0.5, 1.1, 2.2]) { Object.defineProperty(re.sv, 'now', { value: now, configurable: true }); re.sv.flushGift(); }
+  assert.deepEqual(re.messages.map((m) => m.tx), a.messages.map((m) => m.tx), '1초 간격으로 한 번씩');
+  Object.defineProperty(re.sv, 'now', { value: RETRY + 0.1, configurable: true }); re.sv.flushGift();
+  assert.equal(re.messages.length, 3);
+  re.sv.onGiftAck({ tx: a.messages[1].tx, fromClientId: C });
+  assert.deepEqual(Object.keys(re.game.social.giftPendings), [B]);
+  // 옛 기록(미완료 하나)
+  const old = new SocialSim(), j = JSON.parse(JSON.stringify(a.snapshots[0].social));
+  delete j.giftPendings;
+  old.load(j);
+  assert.equal(old.giftPending.tx, a.messages[0].tx);
+});

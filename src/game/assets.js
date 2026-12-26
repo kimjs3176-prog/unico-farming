@@ -6,20 +6,20 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadUnicoMesh, prebuildTemplates } from './unico.js';
 import { SPECIES_IDS } from './species.js';
 import { loadSettings, resolveQuality } from './quality.js';
-import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE } from './surface.js';
+import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE, addSoilGlow, WOOD_NIGHT } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 부품이 많은 움직이는 모델: 같은 부모 아래 같은 질감 종류의 부품을 정점 색으로 합쳐 그리기 횟수 감소 */
-const MERGE_PARTS = new Set(['hen', 'tractor', 'booth', 'koat_hq', 'drone', 'planter', 'thresher', 'smartfarm', 'crops']);
+const MERGE_PARTS = new Set(['hen', 'tractor', 'booth', 'koat_hq', 'drone', 'thresher', 'smartfarm', 'crops']);
 /** 작거나 멀리 보이는 모델: 질감 종류와 관계없이 부모별로 한 덩어리 (가장 큰 부품의 재질 질감을 따름) */
-const MERGE_LOOSE = new Set(['hen', 'drone', 'planter', 'booth', 'crops']);
+const MERGE_LOOSE = new Set(['hen', 'drone', 'booth', 'crops']);
 /** 코드가 이름으로 찾아 따로 움직이거나 색을 바꾸는 부품 — 합치지 않음 */
-const KEEP_PART = /^(SignBoard|RoofTint|SensorPole|Canopy|Fruit|Blades|Rotor|Wheel|Steer|Plow|Drum)/;
+const KEEP_PART = /^(SignBoard|RoofTint|SensorPole|Canopy|Fruit|Blades|Rotor|Wheel|Steer|Bell|Plow|Drum)/;
 
 /** 블렌더에서 생성한 환경 GLB 목록 (public/models). 캐릭터 유니코는 src/game/unico.js 에서 코드로 생성 */
 export const ENV_MODELS = [
   'tree', 'pine', 'bush', 'rock', 'flowers', 'hay_bale', 'fence', 'smartfarm',
-  'market', 'sign', 'trough', 'plot', 'crops', 'hen', 'crow', 'beehive', 'tractor', 'drone', 'wheelbarrow', 'cloud',
+  'market', 'sign', 'trough', 'plot', 'crops', 'hen', 'crow', 'beehive', 'tractor', 'drone', 'wheelbarrow',
   'crate', 'barrel', 'lamp', 'bench', 'mailbox', 'scarecrow', 'thresher', 'dock', 'planter', 'fruit_tree', 'koat_hq', 'booth',
 ];
 
@@ -71,6 +71,30 @@ const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function'
 /** 잠깐 쉼 (노드 테스트에서는 프로세스를 붙잡지 않게) */
 const pause = (ms) => new Promise((r) => { const t = setTimeout(r, ms); t?.unref?.(); });
 
+/** 침엽수 줄기 끝이 닿아도 되는 높이 (잎 꼭대기 대비). 원본은 0.87~0.92 라 뾰족한 맨 위 잎 옆으로 삐져나옴 */
+export const TRUNK_TOP = 0.76;
+/** 침엽수 줄기 끝을 맨 위 잎 속으로 넣음 (받을 때 한 번) */
+export function tuckTrunk(root) {
+  const trunks = [];
+  let top = -Infinity, low = Infinity; // 묶음 모델은 좌표의 0 이 바닥이 아님 → 줄기 밑에서부터 잰 높이로
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    low = Math.min(low, o.geometry.boundingBox.min.y);
+    if (/^wood/.test(o.material.name)) { trunks.push(o.geometry); return; }
+    top = Math.max(top, o.geometry.boundingBox.max.y);
+  });
+  if (!(top > low)) return;
+  const lim = low + (top - low) * TRUNK_TOP;
+  for (const g of trunks) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > lim) p.setY(i, lim);
+    p.needsUpdate = true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  }
+}
+
 export class Assets {
   constructor() {
     this.loader = new GLTFLoader();
@@ -110,6 +134,7 @@ export class Assets {
             node.position.set(0, 0, 0);
             g.add(node);
             prepare(g);
+            if (/^pine_\d$/.test(node.name)) tuckTrunk(g);
             applyLeafRole(g, node.name, this.leafMats);
             this.scenes.set(node.name, g);
           }
@@ -248,10 +273,21 @@ export function skinSpheres(scene, pad = SKIN_SPHERE_PAD) {
   });
 }
 
+/** KayKit 소품의 붉은 나무·흙을 게임의 따뜻한 갈색으로 (한 장짜리 색 그림이라 셰이더에서 붉은 쪽만 옮김) */
+export function warmWood(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float redW = smoothstep(1.6, 2.6, diffuseColor.r / max(diffuseColor.g, 1e-3));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.2, 0.095) * clamp(diffuseColor.r / 0.34, 0.45, 1.2), redW); }`);
+    addSoilGlow(sh, WOOD_NIGHT); // 밤에 통나무·자재가 까맣지 않게
+  };
+}
+
 function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     if (!o.isSkinnedMesh) dequantize(o.geometry);
+    if (o.material?.name === 'soil' && /^WheelbarrowMesh/.test(o.name)) o.geometry.translate(0, 0.02, 0); // 수레 흙: 통 윗면과 같은 높이라 깜박이던 것
     const m = o.material;
     if (m) {
       // 캐주얼 플랫 룩: 거칠기 높게, 금속성 제거
@@ -260,7 +296,7 @@ function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
       if (m.transparent) m.depthWrite = false;
       const glows = m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01;
       if (glows) m.toneMapped = false;
-      else enhanceMaterial(m, fur ? 'fur' : undefined, fur ? { contact: false, rim: soft ? 0.3 : 0.18, spots: m.name === spots ? 2.6 : 0 } : undefined);
+      else { const kay = m.name === 'hexagons_medieval' && !m.userData.enhanced; if (kay) warmWood(m); enhanceMaterial(m, fur ? 'fur' : undefined, fur ? { contact: false, rim: soft ? 0.3 : 0.18, spots: m.name === spots ? 2.6 : 0 } : undefined); if (kay) { const key = m.customProgramCacheKey; m.customProgramCacheKey = () => `${key()}-warm`; } }
     }
     o.castShadow = true;
     o.receiveShadow = true;

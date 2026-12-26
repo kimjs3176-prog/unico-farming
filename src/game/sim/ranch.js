@@ -10,6 +10,7 @@ import { PRODUCTS } from './crops.js';
  */
 export const GROW_TIME = 240;          // 새끼 → 어른 (초)
 export const RANCH_LEVELS = [0, 40, 120, 260, 480, 800, 1250];
+export const CARE_ALL_LV = 5; // 이 숙련도부터 '모두 돌보기'
 /** 특별한 생산물 (ITEMS) */
 export const GOLD_OF = { egg: 'egg_gold', milk: 'milk_gold', wool: 'wool_gold' };
 /** 가축 상점: 새끼 가격 */
@@ -79,8 +80,7 @@ export class RanchSim {
     a.fedTimer = PRODUCTS[this.productOf(a.type)].time;
     a.happiness = Math.min(1, a.happiness + 0.2);
     a.lastFed = day;
-    this._gain(a, 2);
-    return true;
+    return { heartUp: this._gain(a, 2), hearts: this.hearts(a) };
   }
 
   /** 쓰다듬기: 하루 한 번 애정 +6 (아기는 +8, 빨리 자람) */
@@ -88,8 +88,8 @@ export class RanchSim {
     if (a.lastPet === day) return null;
     a.lastPet = day;
     const baby = this.isBaby(a);
-    if (baby) a.age = Math.min(GROW_TIME, a.age + 20);
-    this.xp += 2;
+    if (baby) a.age = Math.min(GROW_TIME - 0.01, a.age + 20);
+    this.xp += 2; // 다 자라는 순간은 tick 에서 (알림·소리)
     return { heartUp: this._gain(a, baby ? 8 : 6), hearts: this.hearts(a) };
   }
 
@@ -101,6 +101,9 @@ export class RanchSim {
     this.xp += 3;
     return { heartUp: this._gain(a, 8), hearts: this.hearts(a) };
   }
+
+  /** 오늘 아직 안 한 빗질·쓰다듬기 수 (새끼는 쓰다듬기만) */
+  careNeed(day = 0) { return this.animals.reduce((n, a) => n + (a.lastPet !== day ? 1 : 0) + (a.lastBrush !== day && !this.isBaby(a) ? 1 : 0), 0); }
 
   /** (호환) 생산물 이름만 꺼내기 */
   collect(a) { const r = this.harvest(a); return r ? r.product : null; }
@@ -130,6 +133,7 @@ export class RanchSim {
   tick(dt, day = 0) {
     const ready = [];
     this.lastAutoFed = [];
+    this.lastHeartUp = []; // 여물통에서 먹다가 하트가 오른 동물
     this.lastGrown = [];
     for (const a of this.animals) {
       if (this.isBaby(a)) {
@@ -138,7 +142,7 @@ export class RanchSim {
         continue;
       }
       // 자동 급이기: 배고픈 어른 동물은 여물통 사료를 먹음
-      if (!a.product && a.fedTimer <= 0 && this.trough > 0) { this.trough--; this.feed(a, day); this.lastAutoFed.push(a); }
+      if (!a.product && a.fedTimer <= 0 && this.trough > 0) { this.trough--; if (this.feed(a, day).heartUp) this.lastHeartUp.push(a); this.lastAutoFed.push(a); }
       if (a.fedTimer > 0) {
         a.fedTimer -= dt * (1 + this.hearts(a) * 0.08); // 행복할수록 빨리
         if (a.fedTimer <= 0) { a.fedTimer = 0; a.product = this.productOf(a.type); ready.push(a); }
@@ -160,7 +164,7 @@ export class RanchSim {
   /** 저장 불러오기: 예전 저장(종류 없음)은 순서대로 덮어쓰고, 새로 들인 동물은 추가 */
   load(d) {
     if (!d) return;
-    d.animals?.forEach((s, i) => {
+    d.animals?.filter((s) => s && (!s.type || ANIMAL_PRICES[s.type])).forEach((s, i) => { // 모르는 종류는 뺌
       if (!this.animals[i]) { if (!s.type) return; this._add(s.type, { name: s.name }); }
       const a = this.animals[i];
       if (s.type && s.type !== a.type) a.type = s.type;

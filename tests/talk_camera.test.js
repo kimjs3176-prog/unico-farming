@@ -273,10 +273,10 @@ test('반려견 돌보기 구도: 앞 2m 안이나 시선에 나무·기둥이 �
   const s0 = pet._careShot(me, P, -1);
   assert.equal(s0.theta, 60 * DEG);
   assert.equal(s0.block, 0);
-  // 첫 구도 카메라 앞 1.3m 오른쪽 가장자리에 나무 줄기 (스크린샷의 검은 줄기)
+  // 첫 구도 카메라 앞 1.3m 왼쪽 가장자리에 나무 줄기 (오른쪽은 이제 내가 서는 자리)
   const fx = s0.look[0] - s0.pos[0], fz = s0.look[2] - s0.pos[2], fl = Math.hypot(fx, fz);
   const ux = fx / fl, uz = fz / fl, tanH = Math.tan(22.5 * DEG) * 1.6;
-  world.obstacles.push({ x: s0.pos[0] + ux * 1.3 - uz * 0.8 * 1.3 * tanH, z: s0.pos[2] + uz * 1.3 + ux * 0.8 * 1.3 * tanH, r: 0.35 });
+  world.obstacles.push({ x: s0.pos[0] + ux * 1.3 + uz * 0.8 * 1.3 * tanH, z: s0.pos[2] + uz * 1.3 - ux * 0.8 * 1.3 * tanH, r: 0.35 });
   assert.ok(petShotBlock(s0, P, me, world, 45, 1.6) > 0, '줄기가 걸림');
   const s1 = pet._careShot(me, P, -1);
   assert.equal(s1.block, 0, '안 걸리는 후보');
@@ -401,4 +401,17 @@ test('클로즈업 얼굴 축 이동: Cinematics 가 pivot 을 받으면 얼굴�
   assert.equal(cin.pivot, null);
   cin.shot([0, 2, 5], [0, 1, 0], 0.01);
   assert.equal(cin.pivot, null, 'pivot 없는 샷은 예전처럼 직선 이동');
+});
+
+test('밤 대화: 보조 빛이 켜지고 (어두운 털도 표정이 보이게), 낮이거나 대화가 끝나면 0', async () => {
+  const { SURF } = await import('../src/game/surface.js');
+  const camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 600), world = { nightK: 1 };
+  const cin = new Cinematics({ camera, world, followCam: { smooth: new THREE.Vector3() } }, { append() {} });
+  const run = () => { for (let i = 0; i < 120; i++) cin.update(1 / 30); return SURF.talkFill.value; };
+  cin.shot([3, 1.6, 3], [0, 1.25, 0.5], 0.3, { lift: true });
+  assert.ok(run() > 0.9);
+  world.nightK = 0;
+  assert.equal(run(), 0);
+  world.nightK = 1; cin.release();
+  assert.equal(run(), 0);
 });

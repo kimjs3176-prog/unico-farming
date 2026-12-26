@@ -78,7 +78,15 @@ export const SettingsPanel = {
       });
       mo.observe(p.parentNode, { childList: true });
     }
+    const KEYS = ['data-k', 'data-p', 'data-ui', 'data-snd', 'data-pref'];
     const render = () => {
+      // 다시 그려도 만지던 칸에 초점이 남게 (키보드로 슬라이더를 이어서 옮길 수 있게)
+      const at = document.activeElement, key = p.contains?.(at) && KEYS.find((k) => at.hasAttribute(k));
+      const back = key ? `[${key}="${at.getAttribute(key)}"]` : '';
+      draw();
+      if (back) p.querySelector(back)?.focus({ preventScroll: true });
+    };
+    const draw = () => {
       const s = g.gfx;
       const cur = s.preset;
       const lvl = cur === 'auto' ? autoNow(s) : cur;
@@ -139,7 +147,7 @@ export const SettingsPanel = {
         el.onchange = () => {
           A.save?.();
           // 꺼진 칸을 움직이면 소리를 다시 켬 (움직여도 안 들리면 고장 난 것처럼 보임)
-          if (volDimmed(k, A.mode ?? 'all')) setMode('all');
+          if (volDimmed(k, A.mode ?? 'all')) setMode(k === 'music' ? 'all' : 'sfx'); // 효과음 칸을 움직였는데 음악까지 켜지지 않게
           // 미리 듣기는 그 버스로: 주변 소리는 새·물소리, 음악은 쉬는 중이면 짧은 화음, 나머지는 딸깍
           if (k === 'amb') g.music?.ambience?.preview?.();
           else if (k === 'music') g.music?.preview?.();

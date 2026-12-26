@@ -57,8 +57,8 @@ export function introSteps(g) {
   };
   const steps = [
     // 첫 장면: 비스듬한 마을 전경 (정면 높은 전경보다 그리기 25% 가벼움 — 인트로 첫 몇 초 끊김 완화)
-    { cam: [[10, 22, 30], [0, 0, 0], 0.01], hold: 0 },
-    { cam: [[16, 16, 26], [0, 0, 0], 3.2] },
+    { cam: [[-10, 22, 30], [0, 0, 0], 0.01], hold: 0 },
+    { cam: [[-16, 16, 26], [0, 0, 0], 3.2] }, // 서쪽에서: 호수·밭·목장·마을이 함께 보이고, 강아지 앞으로 내려갈 때 집 지붕을 지나지 않음
     { face: guide, with: me, emote: 'wave' }, // 3/4 앞 얼굴 + 내 어깨 (가장자리)
     { say: [{ ...G, emote: 'wave', text: `안녕, ${g.playerName}! 유니코 팜에 온 걸 환영해 🦄` }] },
     { cam: farmShot(g.camera.aspect) },
@@ -69,7 +69,7 @@ export function introSteps(g) {
       g.ui.flyToBag?.('🥕', hand());
       g.ui.toast('🎁 당근 씨앗 3개를 받았어요');
       g.audio?.play?.('coin');
-      me?.playAction?.('cheer', 0.9);
+      me?.playAction?.('glad', 0.9);
     } },
     { say: [{ ...G, emote: 'present', text: '이건 선물! 당근 씨앗 3개야 🥕 이 호미로 밭을 갈고 씨앗을 심어 봐.' }] },
   ];
@@ -87,11 +87,11 @@ export function introSteps(g) {
   }
   steps.push(
     { face: guide, toward: [0, 0], emote: 'wave' }, // 마무리: 안내 강아지 얼굴 + 뒤로 밭
-    { say: [{ ...G, emote: 'wave', text: '먼저 밭부터 갈아 보자! KOAT 체험관은 지도에서 언제든 갈 수 있어 😊' }, { ...G, emote: 'cheer', text: '언젠가 우리 마을을 별 다섯 개 마을로 만들어 보자! ⭐' }] }, // 마을의 꿈 (한 줄 더)
+    { say: [{ ...G, emote: 'wave', text: '먼저 밭부터 갈아 보자! KOAT 체험관은 지도에서 언제든 갈 수 있어 😊' }, { ...G, emote: 'glad', text: '언젠가 우리 마을을 별 다섯 개 마을로 만들어 보자! ⭐' }] }, // 마을의 꿈 (한 줄 더)
     { run: () => {
       // 끝나면 내 뒤에서 밭(북쪽)을 바라봄
       if (me) me.facing = Math.PI;
-      if (g.followCam) g.followCam.yaw = 0;
+      if (g.followCam) g.followCam.yaw = g.followCam.startYaw ?? 0;
       if (pet) pet.settle?.(0);
       g.flags.petIntro = true;
       sendLetter(g, 'star0'); // '유니코 마을 살리기' 편지 (📬 표시로 언제든 읽음)
@@ -110,10 +110,13 @@ export function koatSteps(g) {
     { cam: [[25, 7, -12], [25, 2, -30], 2.4] },
     { face: desk, toward: [K.hq.x, K.hq.z], emote: 'wave' },
     { say: [{ ...D, emote: 'wave', text: '한국농업기술진흥원(KOAT) 체험관에 온 걸 환영해요!' }] },
-    { cam: [[19.5, 3.4, -24], [17.2, 1.3, -27], 1.8] },
-    { say: [{ ...D, text: '왼쪽은 기술사업화·벤처창업·종자사업, 오른쪽은 스마트농업·농기계검정·농업환경분석 본부 부스예요.' }] },
-    { cam: [[25, 2.6, -26.2], [25, 1.3, -29.3], 1.6] },
-    { say: [{ ...D, emote: 'present', text: '부스마다 미니게임을 통과하면 스탬프를 드려요. 여섯 개를 모아 오면 \'KOAT 명예 연구원\' 칭호를 드릴게요!' }] },
+    // 부스 줄은 광장 문 쪽에서 비스듬히: 세 부스 간판이 나란히 (세로 화면에도 들어오게 줄과 거의 나란한 각도)
+    { cam: [[24.2, 3.9, -14.6], [g.camera.aspect < 1 ? 17.6 : 15.6, 1.5, -27], 1.8] },
+    { say: [{ ...D, text: '왼쪽은 기술사업화·벤처창업·종자사업 본부 부스,' }] },
+    { cam: [[25.8, 3.9, -14.6], [g.camera.aspect < 1 ? 32.4 : 34.4, 1.5, -27], 1.3] },
+    { say: [{ ...D, text: '오른쪽은 스마트농업·농기계검정·농업환경분석 본부 부스예요.' }] },
+    { face: desk, toward: [K.hq.x, K.hq.z], dur: 1.6 },
+    { say: [{ ...D, emote: 'present', text: '부스마다 체험을 마치면 스탬프를 드려요. 여섯 개를 모아 오면 \'KOAT 명예 연구원\' 칭호를 드릴게요!' }] },
     { run: () => { g.flags.koatIntro = true; } }, // 건너뛰어도 실행 (끝까지 못 보고 오류가 나면 다음에 다시)
   ];
 }
@@ -122,7 +125,7 @@ export function koatSteps(g) {
 export const GameStoryScenes = {
   /** 처음 접속: 내 밭·집을 보여 주고 씨앗·반려견을 맡김 */
   introCutscene() {
-    this.flags.intro = true;
+    Object.assign(this.flags, { intro: true, petIntro: false, marketTip: false, ranchTip: false }); // petIntro 는 마지막 장면에서 켜짐 (false 로 저장됐으면 도중에 끊긴 것) · 첫 안내들은 아직 안 봄
     this._introPending = false; // 이제부터 저장 (다음 접속은 인트로 없이 이어 하기)
     return this.cinema.play(introSteps(this));
   },

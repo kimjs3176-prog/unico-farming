@@ -1,18 +1,19 @@
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
-import { heightAt } from '../terrain.js';
+import { groundAt } from '../terrain.js';
 import { playClip } from './ranch_view.js';
 import { makeLabel } from '../label.js';
 import { PetSim, TRICKS, TRICK_TIME } from '../sim/pet.js';
 import { CROPS } from '../sim/crops.js';
 import { ITEMS } from '../sim/items.js';
-import { speakerShot, cheatYaw } from '../cutscene.js';
+import { speakerShot, cheatYaw, choiceColumn, ndcX } from '../cutscene.js';
 import { sanitizeName } from '../../ui/dialogue.js';
 
 /**
  * 돌보기 구도: 콩이 얼굴(0.45m)을 정면에서 60° 옆, 2.4m 떨어진 무릎 높이(0.9m)에서 (세로 폰은 3.4m 까지 물러남), 렌즈 올림으로 대화창 위에.
  * 옆으로 많이 돌아 내 몸은 화면 가장자리 밖으로 빠지고, 콩이는 카메라 쪽으로 50° 고개를 돌려 거의 정면 (올려다보는 강아지)
  */
+const BEHIND_COST = 1; // 돌보기 구도: 내가 콩이 앞(왼쪽)을 막는 쪽의 벌점 (나무·기둥에 가리는 것(2 이상)보다는 가볍게)
 const PET_SHOT = { theta: (60 * Math.PI) / 180, D: 2.4, maxD: 3.4, camY: 0.9, lookY: 0.45, lookMix: 0.15, faceS: 0.45, faceL: null };
 const PET_CHEAT = (50 * Math.PI) / 180, ME_CHEAT = (12 * Math.PI) / 180;
 /** 돌보기 구도 후보 각도: 60° 먼저 (지금 카메라 쪽 → 반대쪽), 그다음 75°·40°. 앞 2m 안 화면(3×3 칸)이나 카메라→콩이 선에 나무·기둥이 걸리면 다음 후보 */
@@ -36,6 +37,14 @@ export function petShotBlock(shot, dog, me, world, fov = 45, aspect = 1.6) {
   const tanH = Math.tan(((fov * Math.PI) / 180) / 2) * aspect;
   for (const z of PET_NEAR) for (const u of PET_NEAR_X) if (inside(cx + ux * z - uz * u * z * tanH, cz + uz * z + ux * u * z * tanH, 0)) n++;
   return n;
+}
+
+const ease = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+/** 앉기·손 자세의 세기 0..1 (t: 재주 시작부터 초, dur: 재주 길이). 앉았다가 끝나기 전에 일어섬 */
+export function trickPose(id, t, dur) {
+  const sit = ease(t / 0.35) * ease((dur - t) / 0.3);
+  const paw = id === 'paw' ? ease((t - 0.45) / 0.25) * ease((dur - 0.3 - t) / 0.25) : 0;
+  return { sit, paw };
 }
 
 /**
@@ -91,6 +100,7 @@ export class Pet {
     if (d > 22) { // 순간이동(체험관 이동 등) 따라가기
       p.set(playerPos.x - 1.2, 0, playerPos.z + 1.2);
       this.vel = 0;
+      this.digging = null; // 멀리 두고 온 땅파기로 되돌아가려다 계속 순간이동하지 않게
     }
     // 키우기: 배고픔·애정, 행복하면 가끔 땅을 팜 (돌보기 대화 중에는 자리를 지킴)
     if (this.sim.tick(dt) === 'dig' && !this.digging && !this.trick && !this.caring && !this.game.cinema?.locked) { // 컷신 중엔 자리를 지킴
@@ -124,8 +134,9 @@ export class Pet {
       else playClip(e, this.idleT > 6 ? 'idle2' : this.idleT > 3 ? 'look' : 'idle', 0.4);
       if (this.idleT > 12) this.idleT = 0;
     }
-    p.y = heightAt(p.x, p.z);
+    p.y = groundAt(p.x, p.z);
     const rate = e.cur === 'walk' ? this.vel / 1.6 : e.cur === 'run' ? this.vel / 4.5 : 1;
+    this._unpose();
     e.mixer.update(dt * THREE.MathUtils.clamp(rate, 0.5, 1.8));
     // 이름표는 가까울 때만 (화면 정리), 대화창이 떠 있으면 숨김. 쓰다듬기는 다른 할 일보다 우선순위 낮게
     this.label.visible = d < 4.5 && !this.game.dialogue?.active;
@@ -134,7 +145,30 @@ export class Pet {
     return null;
   }
 
-  _mix(dt, rate = 1) { this.e.mixer.update(dt * rate); this.e.m.position.y = heightAt(this.e.m.position.x, this.e.m.position.z) + (this._hop || 0); }
+  _mix(dt, rate = 1) { this._unpose(); this.e.mixer.update(dt * rate); this._pose(); this.e.m.position.y = groundAt(this.e.m.position.x, this.e.m.position.z) + (this._hop || 0); }
+
+  /** 앉은 자세를 걷어 냄 (클립이 안 움직이는 뼈에 자세가 쌓이지 않게, 클립을 돌리기 전에) */
+  _unpose() {
+    if (!this._posed) return;
+    this._posed = false;
+    for (const b of this._bones) { b.o.position.copy(b.p); b.o.quaternion.copy(b.q); }
+  }
+
+  /** 앉기·손: 모델에 없는 동작이라 클립 위에 뼈를 덧움직임 (엉덩이를 내리고 뒷발을 당김, 손은 오른 앞발을 듦) */
+  _pose() {
+    const tr = this.trick;
+    if (!tr || (tr.id !== 'sit' && tr.id !== 'paw')) return;
+    this._bones ||= ['Body', 'Neck1', 'IKBackLegL', 'IKBackLegR', 'IKFrontLegR', 'FrontUpperLegR'].map((n) => this.e.m.getObjectByName(n)).filter(Boolean).map((o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion() }));
+    if (this._bones.length < 6) return; // 뼈대가 다른 모델
+    for (const b of this._bones) { b.p.copy(b.o.position); b.q.copy(b.o.quaternion); }
+    this._posed = true;
+    const [body, neck, hl, hr, foot, leg] = this._bones.map((b) => b.o);
+    const { sit, paw } = trickPose(tr.id, tr.t, TRICK_TIME[tr.id] || 1.2);
+    body.rotateX(-0.6 * sit); body.position.y -= 0.55 * sit; body.position.z += 0.22 * sit;
+    neck.rotateX(-0.1 * sit);
+    hl.position.z += 0.4 * sit; hr.position.z += 0.4 * sit;
+    foot.position.y += 0.9 * paw; foot.position.z += 0.7 * paw; leg.rotateX(-0.9 * paw);
+  }
 
   /** 재주: 앉아(앉는 동작) · 빙글빙글(제자리 한 바퀴 달리기) · 점프 · 손!(앉아서 앞발 톡) · 춤추기(통통 뛰며 좌우로 흔들고 한 바퀴) */
   _doTrick(dt, d) {
@@ -144,12 +178,11 @@ export class Pet {
     const at = (s) => prev < s && tr.t >= s; // 이번 프레임에 s 초를 지났나
     if (tr.id === 'sit') { playClip(e, 'idle2', 0.2); }
     else if (tr.id === 'spin') { playClip(e, 'run', 0.15); e.m.rotation.y += dt * Math.PI * 2 / 1.1; }
-    else if (tr.id === 'jump') { playClip(e, 'jump', 0.1); this._hop = Math.max(0, Math.sin(Math.min(1, tr.t / 0.7) * Math.PI)) * 0.55; }
+    else if (tr.id === 'jump') { playClip(e, 'jump', 0.1); this._hop = Math.max(0, Math.sin(Math.min(1, tr.t / 0.7) * Math.PI)) * (g.cinema?.locked ? 0.2 : 0.55); } // 컷신에서는 낮게 (가까운 구도 밖으로 머리가 나가지 않게)
     else if (tr.id === 'paw') {
-      // 주인 쪽을 보고 앉았다가 앞발을 톡 (몸이 살짝 들림), 주인은 손바닥을 내밀며 하트
+      // 주인 쪽을 보고 앉았다가 앞발을 톡 (_pose 가 듦), 주인은 손바닥을 내밀며 하트
       const pp = g.player.position; e.m.rotation.y = Math.atan2(pp.x - p.x, pp.z - p.z);
       playClip(e, 'idle2', 0.2);
-      this._hop = tr.t > 0.7 && tr.t < 1.3 ? Math.sin((tr.t - 0.7) / 0.6 * Math.PI) * 0.12 : 0;
       if (at(0.75)) { g.fx.pop(p.x, p.z, '🐾'); g.audio.play('pop', 0.6); g.player.unico.playAction('heart', 1.1); }
     } else if (tr.id === 'dance') {
       // 통통 뛰며 좌우로 흔들다가 마지막에 한 바퀴, 박자마다 음표
@@ -203,7 +236,7 @@ export class Pet {
     else if (f.type === 'seed') {
       const ks = Object.keys(CROPS).filter((k) => CROPS[k].unlockLevel <= g.quests.level), k = ks[Math.floor(Math.random() * ks.length)];
       eco.addSeeds(k, 2); text = `${CROPS[k].emoji} ${CROPS[k].name} 씨앗 2개`; icon = CROPS[k].emoji;
-    } else { eco.addItem('fruit_apple', 1); eco.addItem('pet_treat', 1); text = `${ITEMS.fruit_apple.emoji} 사과와 🦴 간식`; icon = '🦴'; }
+    } else { eco.addItem('fruit_apple', 1); g.discover?.('fruit_apple'); eco.addItem('pet_treat', 1); text = `${ITEMS.fruit_apple.emoji} 사과와 🦴 간식`; icon = '🦴'; }
     const p = this.e.m.position;
     g.fx.pop(p.x, p.z, icon, to); // 받는 순간 가방(코인은 지갑)으로
     g.audio.play('coin');
@@ -219,6 +252,8 @@ export class Pet {
     for (const theta of PET_THETA) for (const side of [here, -here]) {
       const s = speakerShot(pp, p, side, { ...PET_SHOT, theta, fov: cam.fov, aspect: cam.aspect });
       s.block = petShotBlock(s, p, pp, this.game.world, cam.fov, cam.aspect);
+      // 선택지가 화면 오른쪽 기둥으로 뜨면: 내 등이 화면을 채우고 콩이가 기둥에 가리지 않게, 나를 오른쪽(기둥 뒤)에 두는 쪽 먼저
+      if (choiceColumn(cam.aspect) != null && ndcX(s.pos, s.look, pp, 1, cam.fov, cam.aspect) < ndcX(s.pos, s.look, p, 0.45, cam.fov, cam.aspect)) s.block += BEHIND_COST;
       if (!s.block) return s;
       if (!best || s.block < best.block) best = s;
     }
@@ -332,9 +367,9 @@ export class Pet {
     this.idleT = 0;
     const p = this.e.m.position;
     this.e.m.rotation.y = Math.atan2(g.player.position.x - p.x, g.player.position.z - p.z);
-    g.audio.play('plant');
-    g.player.unico.playAction('heart', 1.2);
-    g.fx.pop(p.x, p.z, '💕');
+    const pp = g.player.position;
+    g.player.unico.facing = Math.atan2(p.x - pp.x, p.z - pp.z);
+    g.player.unico.playAction('pet', 1.3, (n) => { if (n === 0) { g.audio.play('plant'); g.fx.pop(p.x, p.z, '💕'); } g.juice?.pop?.(this.e.m, 0.07, 0.3); });
     g.onEvent?.('pet');
   }
 }

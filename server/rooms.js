@@ -1,5 +1,5 @@
 /** 방/플레이어 관리 (전송 계층 독립 - 테스트 가능) */
-import { sanitizeContrib, rollGoal, addContrib, nextGoal, goalMsg, rateOk, contribKey, GOAL_FLUSH_MS } from './goal.js';
+import { sanitizeContrib, rollGoal, addContrib, finishGoal, missedGoals, goalMsg, rateOk, contribKey, GOAL_FLUSH_MS } from './goal.js';
 const ADJ = ['부지런한', '느긋한', '씩씩한', '상냥한', '엉뚱한', '졸린', '반짝이는', '호기심많은', '용감한', '수줍은'];
 const NOUN = ['당근', '토마토', '옥수수', '딸기', '양배추', '새싹', '트랙터', '밀짚모자', '우유', '달걀'];
 
@@ -112,7 +112,6 @@ export class Rooms {
     if (wantRoom && this.rooms.has(wantRoom) && !this.rooms.get(wantRoom).full) return this.rooms.get(wantRoom);
     for (let i = 1; i <= this.maxRooms; i++) {
       const name = this.roomName(i);
-      if (wantRoom && wantRoom !== name && this.rooms.has(wantRoom)) continue;
       let r = this.rooms.get(name);
       if (!r) { r = new Room(name, this.maxPlayers); this.rooms.set(name, r); }
       if (!r.full) return r;
@@ -126,6 +125,7 @@ export class Rooms {
     const p = new Player(ws, sanitizeName(name), room);
     p.l = sanitizeLook(look);
     p.clientId = validClientId(clientId) ? clientId : '';
+    p.needPast = true;
     p.needGoal = true; // 다음 tick 에 지금 목표를 알려 줌 (welcome 은 index.js 가 만듦)
     room.players.set(p.id, p);
     return p;
@@ -205,8 +205,7 @@ export class Rooms {
         p.room.goalDirty = true;
         if (res.done) {
           p.room.goalDone.push({ goal: { ...done }, tally: { ...st.tally } });
-          const next = nextGoal(done);
-          if (next) p.room.goalState = { goal: next, tally: {} };
+          p.room.goalState = finishGoal(st);
         }
         return;
       }
@@ -218,10 +217,12 @@ export class Rooms {
   goalTick(r, t) {
     if (!r.size) return;
     const st = r.goalNow(t);
+    const just = new Set(r.goalDone.map((d) => d.goal.key)); // 지금 모두에게 알리는 목표
     for (const d of r.goalDone.splice(0)) {
       for (const p of r.players.values()) p.send({ t: 'goal_done', key: d.goal.key, seq: d.goal.seq, target: d.goal.target, mine: d.tally[contribKey(p)] || 0 });
     }
     const msg = goalMsg(st.goal, st.tally);
+    for (const p of r.players.values()) if (p.needPast) { p.needPast = false; p.send(msg); for (const d of missedGoals(st, p)) if (!just.has(d.key)) p.send(d); p.needGoal = false; } // 나가 있는 동안 다 채워진 목표
     if (r.goalDirty && t - r.goalSentAt >= GOAL_FLUSH_MS) {
       r.goalDirty = false; r.goalSentAt = t;
       r.broadcast(msg);

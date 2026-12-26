@@ -32,7 +32,9 @@
   width: min(calc(92vw / var(--ui-zoom, 1)), 380px); padding: 12px 14px 12px; border-radius: 18px; color: var(--wood-d, #6a4024);
   background: linear-gradient(180deg, #fffdf7 0%, #f6efe0 100%);
   box-shadow: 0 0 0 3px var(--wood-hi, #f0c995), 0 0 0 6px var(--wood, #9a6438), 0 0 0 8px var(--wood-d, #6a4024), 0 14px 26px rgba(20,14,10,0.3);
-  animation: lvl-card-in 0.42s cubic-bezier(.3,1.5,.5,1) both; word-break: keep-all; overflow-wrap: anywhere; }
+  animation: lvl-card-in 0.42s cubic-bezier(.3,1.5,.5,1) both; word-break: keep-all; overflow-wrap: anywhere;
+  /* 낮은 화면(노트북 640px 안팎): 아래로 넘쳐 단추가 안 보이지 않게 카드 안에서 스크롤 */
+  max-height: calc(100vh / var(--ui-zoom, 1) - var(--obj-b, 150px) - 28px); max-height: calc(100dvh / var(--ui-zoom, 1) - var(--obj-b, 150px) - 28px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .lvl-card.out { animation: lvl-card-out 0.26s ease-in both; }
 .lvl-head { display: flex; align-items: center; gap: 10px; margin: 0 30px 8px 0; }
 .lvl-big { font-family: var(--display); font-size: 26px; color: #fff; padding: 2px 12px; border-radius: 12px; background: linear-gradient(180deg, #ffe08a, var(--gold) 55%, #eaa91d); text-shadow: 0 2px 0 #a8650a; box-shadow: 0 3px 0 var(--gold-d, #c98a12); }

@@ -2,7 +2,7 @@ import { cloneMaterial } from '../surface.js';
 import { josa } from '../sim/josa.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RanchSim, ANIMAL_PRICES, BARN, TROUGH_MAX, RANCH_LEVELS } from '../sim/ranch.js';
+import { RanchSim, ANIMAL_PRICES, BARN, TROUGH_MAX, RANCH_LEVELS, CARE_ALL_LV } from '../sim/ranch.js';
 import { Processor, RANCH_RECIPES, WORKSHOP_PRICES } from '../sim/farmcraft.js';
 import { ITEMS } from '../sim/items.js';
 import { processorPanel } from './farmcraft_view.js';
@@ -10,6 +10,21 @@ import { signTexture, attachSign } from './koat_view.js';
 import { LAYOUT } from '../world.js';
 import { PRODUCTS, ANIMALS } from '../sim/crops.js';
 import { makeLabel } from '../label.js';
+
+/** 젖 짜기·털 깎기 길이(초) */
+const GATHER_T = 1.35;
+/** 돌보는 동안 동물이 다가와 서는 거리(m): 가위·빗이 옆구리에 닿음. 다가오는 데 걸리는 시간(초) */
+const REACH = { chicken: 0.75, cow: 1.02, sheep: 0.95 }, REACH_T = 0.3;
+/** 젖 짤 때 앞에 놓는 양동이 (한 개를 옮겨 가며 씀, 우유가 담긴 윗면까지 그리기 2번) */
+function milkPail(scene) {
+  const g = new THREE.Group(), tin = new THREE.MeshStandardMaterial({ color: 0xb9c4cc, roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.17, 0.13, 0.24, 14, 1, true).translate(0, 0.12, 0), new THREE.TorusGeometry(0.17, 0.012, 5, 16).rotateX(Math.PI / 2).translate(0, 0.24, 0)].map((q) => q.toNonIndexed())), tin);
+  const milk = new THREE.Mesh(new THREE.CircleGeometry(0.155, 14).rotateX(-Math.PI / 2).translate(0, 0.17, 0), new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.3 }));
+  body.castShadow = true;
+  g.add(body, milk); g.name = 'milkPail';
+  scene.add(g);
+  return g;
+}
 
 /** 목장 생산물 모양 (손에 든 크기, 지오메트리·재질은 한 번만 만들어 함께 씀 → 끝나도 해제하지 않음) */
 let PROD_KIT = null;
@@ -48,7 +63,7 @@ import { BUY_SOUND } from '../reward.js';
 
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const BABY = { cow: '송아지', sheep: '어린 양', chicken: '병아리' };
-import { mgResult } from '../../ui/minigame_frame.js';
+import { mgResult, mgLoadFail } from '../../ui/minigame_frame.js';
 
 /**
  * 동물 종류 → 모델. 젖소·양은 뼈대 애니메이션(CC0, Quaternius), 닭은 저폴리 암탉(blender hen, 코드로 다리·머리 움직임).
@@ -63,6 +78,8 @@ const RADIUS = { q_cow: 0.75, q_sheep: 0.5, hen: 0.25, chicken: 0.25, q_horse: 0
 const WALK_RATE = { q_sheep: 1.7 };
 /** 이보다 먼(m) 동물은 뼈대 동작을 4프레임에 한 번 계산 */
 const FAR_ANIM = 30;
+const MID_ANIM = 18;
+const RECHECK = 30; // 가만히 있는 동물의 장애물 확인 간격 (프레임)
 /** 늦게 온 구경 동물이 나타날 자리: 플레이어에게서 이만큼(m) 떨어지고 화면 밖. 못 찾으면 다음 확인 때 다시 (이 횟수 뒤엔 가장 먼 자리) */
 const HIDE_NEAR = 8, HIDE_TRIES = 15;
 const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
@@ -100,6 +117,8 @@ const ANIMAL_LIST = [
   { type: 'sheep' }, { type: 'sheep' }, { type: 'sheep' },
   { type: 'chicken' }, { type: 'chicken' }, { type: 'chicken' }, { type: 'chicken' },
 ];
+
+const _hand = new THREE.Vector3();
 
 /** 목장: 동물 배회 + 사료/수확 상호작용 */
 export class RanchView {
@@ -251,13 +270,18 @@ export class RanchView {
       const a = list[i], pa = a.m.position;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j], pb = b.m.position;
-        const dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz), min = (a.rad || 0.5) + (b.rad || 0.5);
+        const dx = pb.x - pa.x, dz = pb.z - pa.z, min = (a.rad || 0.5) + (b.rad || 0.5), d2 = dx * dx + dz * dz;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2);
         // 한 번에 확 밀지 않고 몇 프레임에 걸쳐 비켜섬
-        if (d < min && d > 1e-4) { const push = (min - d) * 0.15, ux = dx / d, uz = dz / d; pa.x -= ux * push; pa.z -= uz * push; pb.x += ux * push; pb.z += uz * push; }
+        if (d > 1e-4) { const push = (min - d) * 0.15, ux = dx / d, uz = dz / d; pa.x -= ux * push; pa.z -= uz * push; pb.x += ux * push; pb.z += uz * push; }
       }
+      // 가만히 있는 동물은 이미 밖에 있음 → 반 초마다만 다시 봄 (그새 꾸미기 소품이 놓였을 수 있음)
+      if (pa.x === a.cx && pa.z === a.cz && (a.cN = (a.cN || 0) + 1) < RECHECK) continue;
+      a.cN = 0;
       v.set(pa.x, 0, pa.z);
       W.resolveCollision(v, a.rad || 0.5);
-      pa.x = v.x; pa.z = v.z;
+      pa.x = a.cx = v.x; pa.z = a.cz = v.z;
     }
   }
 
@@ -305,8 +329,8 @@ export class RanchView {
       const fx = Math.sin(e.m.rotation.y), fz = Math.cos(e.m.rotation.y);
       for (const o of this._all || []) {
         if (o === e) continue;
-        const ox = o.m.position.x - p.x, oz = o.m.position.z - p.z, od = Math.hypot(ox, oz);
-        if (od < (e.rad || 0.5) + (o.rad || 0.5) + 0.7 && (ox * fx + oz * fz) / (od || 1) > 0.5) { target *= 0.15; break; }
+        const ox = o.m.position.x - p.x, oz = o.m.position.z - p.z, near = (e.rad || 0.5) + (o.rad || 0.5) + 0.7, od2 = ox * ox + oz * oz;
+        if (od2 < near * near && (ox * fx + oz * fz) / (Math.sqrt(od2) || 1) > 0.5) { target *= 0.15; break; }
       }
       e.vel = (e.vel || 0) + (target - (e.vel || 0)) * (1 - Math.exp(-dt * 4));
       const step = Math.min(d, e.vel * dt);
@@ -333,15 +357,20 @@ export class RanchView {
   _anim(e, d) {
     e.animAcc = (e.animAcc || 0) + d;
     const c = this.game.camera?.position, p = e.m.position;
-    if (c && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 > FAR_ANIM * FAR_ANIM && (e.animN = ((e.animN || 0) + 1) % 4)) return;
+    const d2 = c ? (c.x - p.x) ** 2 + (c.z - p.z) ** 2 : 0;
+    const every = d2 > FAR_ANIM * FAR_ANIM ? 4 : d2 > MID_ANIM * MID_ANIM && this.game.quality?.level === 'low' ? 2 : 1; // 저사양은 18m 부터 두 프레임에 한 번
+    if (every > 1 && (e.animN = ((e.animN || 0) + 1) % every)) return;
     e.mixer.update(e.animAcc);
     e.animAcc = 0;
   }
 
   async eggCatch() {
     const g = this.game;
-    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js'); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
-    const r = await playEggCatch(g);
+    if (this._eggBusy) return; // 코드를 받는 동안 E 를 또 눌러도 한 판만
+    this._eggBusy = true;
+    const { playEggCatch } = await import('../../ui/minigames/egg_catch.js').catch((e) => { this._eggBusy = false; mgLoadFail(g, e); return {}; }); // 미니게임 코드는 처음 할 때 받음 (첫 화면 내려받기에서 뺌)
+    if (!playEggCatch) return;
+    const r = await playEggCatch(g).finally(() => { this._eggBusy = false; });
     if (!r.over) return;
     g.economy.addProduct('egg', r.eggs);
     g.economy.earn(r.coins);
@@ -356,14 +385,14 @@ export class RanchView {
 
   pet(e) {
     const g = this.game;
-    if (e.a) { const r = this.sim.pet(e.a, g.world.day); if (r) { this._face(e); this._careFx(e, r, '💕'); this._levelCheck(); } }
+    let r = null;
+    if (e.a) { r = this.sim.pet(e.a, g.world.day); if (r) { this._face(e); this._careFx(e, r, '💕'); this._levelCheck(); } }
     e.petT = 2.2;
     e.wait = Math.max(e.wait, 2.2);
     e.m.rotation.y = Math.atan2(g.player.position.x - e.m.position.x, g.player.position.z - e.m.position.z);
     this._call(e, 0.9);
-    g.audio.play('pop', 0.5);
-    g.player.unico.playAction('heart', 1.2);
-    if (!e.a) g.fx.pop(e.m.position.x, e.m.position.z, '💕');
+    this._face(e);
+    g.player.unico.playAction('pet', 1.3, (n) => { if (n === 0) { g.audio.play('pop', 0.5); if (r || !e.a) this._heart(e, r); } g.juice.pop(e.m, 0.07, 0.3); }); // 손이 닿을 때마다 몸을 살짝 움찔
   }
 
   /** 동물 울음 한 번 (그 자리에서, 멀면 작게). delay 초 뒤 */
@@ -389,6 +418,8 @@ export class RanchView {
   update(dt, playerPos) {
     const g = this.game, day = g.world.day, S = this.sim;
     this.t += dt;
+    this._stepIn(dt);
+    if (this.pail?.visible && (this.pailT -= dt) <= 0) this.pail.visible = false;
     // 뒤에서 받는 구경 동물: 1초마다 도착했는지 보고 화면 밖에 풀어 놓음 (받은 것을 다 풀면 멈춤)
     if (!this._visDone && (this._visT = (this._visT || 0) - dt) <= 0) {
       this._visT = 1;
@@ -404,6 +435,9 @@ export class RanchView {
     for (const r of S.tick(threat ? 0 : dt, day)) g.ui.toast(`${ANIMALS[r.type].emoji} ${r.name}의 ${PRODUCTS[r.product].name}${josa(PRODUCTS[r.product].name, '이/가')} 준비됐어요!`, { type: 'info', key: 'ranch-ready' });
     for (const a of S.lastGrown) { g.ui.toast(`🎉 ${BABY[a.type]} ${a.name}${josa(a.name, '이/가')} 다 자랐어요!`); g.audio.play('win', 0.8); }
     if (S.lastAutoFed.length && !this._autoTip) { this._autoTip = true; g.ui.toast('🌾 여물통 자동 급이: 배고픈 동물이 알아서 사료를 먹었어요'); }
+    if (this._heartSync) { this._heartSync = false; g.onEvent('animalheart', Math.max(0, ...S.animals.map((a) => S.hearts(a)))); } // 불러온 뒤 한 번: 그동안 못 센 하트
+    if (S.lastAutoFed.length) g.onEvent('feed', S.lastAutoFed.length); // 여물통으로 먹인 것도 '사료 주기'
+    for (const a of S.lastHeartUp) this._heartUp(a, S.hearts(a));
     // 목장 가공소 숙성
     for (const i of this.work.tick(dt)) { const id = this.work.slots[i]?.id; if (id) g.ui.toast(`🧀 ${ITEMS[id].name}${josa(ITEMS[id].name, '이/가')} 다 됐어요! 목장 가공소에서 꺼내세요`); }
     this.wheels.forEach((m, k) => { m.visible = k < 1 + this.work.slots.filter(Boolean).length; });
@@ -464,18 +498,31 @@ export class RanchView {
     return { d: bd, label: `${nm}: ${act.label}`, key: 'collect', onInteract: () => this.collect(best) };
   }
 
+  /** 손에서 모이 한 줌 */
+  _tossFeed(x, y, z) { const g = this.game; g.fx.toss(g.player.unico.handPoint(_hand), x, y, z, { n: 7, spread: 0.4, time: 0.34, color: 0xe8c66a }); }
+
   /** 동물 쪽 바라보기 */
   _face(e) { const g = this.game; g.player.unico.facing = Math.atan2(e.m.position.x - g.player.position.x, e.m.position.z - g.player.position.z); }
 
+  /** 손이 닿는 순간 떠오르는 하트 (더 친해졌으면 반짝이는 하트) */
+  _heart(e, r) {
+    const g = this.game, p = e.m.position;
+    if (r?.heartUp) g.fx.pop(p.x, p.z, '💖'); else g.fx.pop(p.x, p.z, '💕');
+  }
+
   _careFx(e, r, what) {
     const g = this.game;
-    g.fx.pop(e.m.position.x, e.m.position.z, r.heartUp ? '💖' : '💕');
-    if (r.heartUp) {
-      g.audio.play('win', 0.8);
-      g.ui.toast(`💖 ${e.a.name}${josa(e.a.name, '와/과')} 더 친해졌어요! 하트 ${r.hearts}개${r.hearts === 3 ? ' · 이제 생산물이 2개씩!' : r.hearts === 4 ? ' · 가끔 특별한 생산물을 줘요!' : ''}`);
-      g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
-    } else g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
+    if (r.heartUp) this._heartUp(e.a, r.hearts);
+    else g.ui.toast(`${what} ${e.a.name} 기분이 좋아 보여요 ${'♥'.repeat(r.hearts)}`);
     g.onEvent('animalcare');
+  }
+
+  /** 하트가 오름 (쓰다듬기·빗질·사료·여물통 모두): 알림과 단짝 목표 */
+  _heartUp(a, hearts) {
+    const g = this.game;
+    g.audio.play('win', 0.8);
+    g.ui.toast(`💖 ${a.name}${josa(a.name, '와/과')} 더 친해졌어요! 하트 ${hearts}개${hearts === 3 ? ' · 이제 생산물이 2개씩!' : hearts === 4 ? ' · 가끔 특별한 생산물을 줘요!' : ''}`);
+    g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
   }
 
   /** 빗질: 빗을 들고 쓱쓱 */
@@ -483,14 +530,41 @@ export class RanchView {
     const g = this.game, r = this.sim.brush(e.a, g.world.day);
     if (!r) return;
     this._face(e);
-    g.player.unico.playAction('brush', 1.4);
+    g.player.unico.playAction('brush', 1.2, (n) => {
+      if (n === 0) this._heart(e, r);
+      g.fx.burst(e.m.position.x, (e.top || 1) * 0.6, e.m.position.z, e.a.type === 'sheep' ? 0xffffff : 0xd8c8a8, 5);
+      g.juice.pop(e.m, 0.05, 0.3);
+    });
     e.petT = 1.8; e.wait = Math.max(e.wait, 1.8);
+    this._comeClose(e);
     e.m.rotation.y = Math.atan2(g.player.position.x - e.m.position.x, g.player.position.z - e.m.position.z) + Math.PI / 2; // 옆구리를 내줌
-    g.audio.play('bristle'); // 솔질 세 번 (털 날림 380ms 간격과 같은 박자)
+    g.audio.play('bristle'); // 솔질 세 번 (동작 박자 0.38초와 같은 간격)
     this._call(e, 0.6, 1.1);
-    for (let k = 0; k < 3; k++) setTimeout(() => g.fx.burst(e.m.position.x, (e.top || 1) * 0.6, e.m.position.z, e.a.type === 'sheep' ? 0xffffff : 0xd8c8a8, 5), k * 380);
     this._careFx(e, r, '🪮');
     this._levelCheck();
+  }
+
+  /** 모두 돌보기 (목장 Lv.5): 오늘 안 한 빗질·쓰다듬기를 한 번에. 알림은 한 장, 퀘스트·경험치는 하나마다 */
+  careAll() {
+    const g = this.game, day = g.world.day;
+    if (this.sleeping || this.sim.level < CARE_ALL_LV) return 0;
+    let n = 0;
+    const up = new Set();
+    for (const e of this.ents) {
+      if (!e.a) continue;
+      for (const r of [this.sim.brush(e.a, day), this.sim.pet(e.a, day)]) {
+        if (!r) continue;
+        n++;
+        if (r.heartUp) up.add(e.a.name);
+        g.onEvent('animalcare');
+      }
+    }
+    if (!n) return 0;
+    g.audio.play(up.size ? 'win' : 'pop', 0.8);
+    g.ui.toast(`🪮 동물 친구들을 모두 돌봤어요 (${n}번)${up.size ? ` · 💖 ${[...up].slice(0, 3).join('·')}${up.size > 3 ? ` 등 ${up.size}마리` : ''} 하트가 올랐어요` : ''}`);
+    if (up.size) g.onEvent('animalheart', Math.max(...this.sim.animals.map((a) => this.sim.hearts(a))));
+    this._levelCheck();
+    return n;
   }
 
   _levelCheck() {
@@ -499,7 +573,7 @@ export class RanchView {
       const g = this.game;
       const unlock = Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => ITEMS[k].name);
       // 리본이 같은 말을 하므로 알림은 리본이 없을 때만
-      if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🐄 목장 Lv.${lv}!`, Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => `${ITEMS[k].emoji} ${ITEMS[k].name}`));
+      if (g.ui.skillLevelUp) g.ui.skillLevelUp(`🐄 목장 Lv.${lv}!`, Object.entries(RANCH_RECIPES).filter(([, r]) => r.level === lv).map(([k]) => `${ITEMS[k].emoji} ${ITEMS[k].name}`), lv === CARE_ALL_LV ? '이제 축사에서 모두 돌볼 수 있어요' : undefined);
       else { g.audio.play('win'); g.ui.toast(`🐄 목장 숙련도 Lv.${lv}!${unlock.length ? ` 목장 가공소에서 ${unlock.join(', ')}${josa(unlock.join(', '), '을/를')} 만들 수 있어요` : ''}`); }
     }
     this._lv = lv;
@@ -512,14 +586,13 @@ export class RanchView {
     const n = this.sim.fillTrough(eco.inventory.feed);
     if (!n) return g.ui.toast('여물통이 가득 찼어요');
     eco.useFeed(n);
-    g.player.unico.playAction('scatter', 1.2);
-    g.audio.play('scatter');
+    const T = LAYOUT.trough, pp = g.player.position;
+    g.player.unico.facing = Math.atan2(T.x - pp.x, T.z - pp.z);
+    g.player.unico.playAction('scatter', 1.2, () => { g.audio.play('scatter'); this._tossFeed(T.x, 0.5, T.z); });
     // 0.4초 뒤 여물통 가까운 깬 동물이 반가워 울음
-    const T = LAYOUT.trough;
     let near = null, nd = 8;
     for (const e of this.ents) { const d = Math.hypot(e.m.position.x - T.x, e.m.position.z - T.z); if (d < nd) { nd = d; near = e; } }
     if (near && !this.sleeping) this._call(near, 0.7, 0.4);
-    g.fx.burst(LAYOUT.trough.x, 0.5, LAYOUT.trough.z, 0xe8c66a, 12);
     g.ui.toast(`🌾 여물통에 사료 ${n}개를 채웠어요 (${this.sim.trough}/${TROUGH_MAX}) — 배고픈 동물이 알아서 먹어요`);
   }
 
@@ -536,24 +609,33 @@ export class RanchView {
   openBarn() {
     const g = this.game, eco = g.economy, S = this.sim;
     const p = g.ui.openPanel('🐄 우리 목장');
+    let live = []; // 1초마다 남은 시간을 고칠 줄
+    // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로
+    const look = (a) => {
+      const baby = S.isBaby(a), act = S.actionFor(a, g.world.day);
+      const brush = act.type === 'brush';
+      const [ord, cls, st] = baby ? [3, 'grow', `🍼 ${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람`]
+        : a.product ? [1, 'need', `${PRODUCTS[a.product].emoji} 수확 가능`]
+        : a.fedTimer > 0 ? [brush ? 2 : 4, 'ok', `⏳ 생산 중 ${Math.ceil(a.fedTimer)}초`]
+        : [0, 'need', '🌾 배고파요'];
+      return { a, ord, cls, st, brush };
+    };
     const render = () => {
       p.querySelectorAll('.body').forEach((e) => e.remove());
       const body = h('div', 'body');
       const nx = RANCH_LEVELS[S.level];
       body.append(h('div', 'chip', `🪙 ${eco.money.toLocaleString()} · 목장 숙련도 Lv.${S.level}${nx ? ` (${S.xp}/${nx})` : ''} · 여물통 ${S.trough}/${TROUGH_MAX}`));
       body.append(h('p', 'map-tip', '매일 사료·빗질·쓰다듬기로 돌봐 주면 하트가 올라요. ♥3: 생산물 2개 · ♥4~5: 가끔 황금 달걀·특급 우유·고급 양털'));
+      const need = S.careNeed(g.world.day), open = S.level >= CARE_ALL_LV;
+      const all = h('button', open && need && !this.sleeping ? 'gold barn-all' : 'ghost barn-all', !open ? `🔒 모두 돌보기 · 목장 Lv.${CARE_ALL_LV}에 열려요` : this.sleeping ? '💤 동물들이 자고 있어요' : need ? `🪮 모두 돌보기 (빗질·쓰다듬기 ${need}번)` : '✅ 오늘은 모두 돌봐 줬어요');
+      all.disabled = !open || !need || this.sleeping;
+      all.onclick = () => { this.careAll(); render(); };
+      if (S.animals.length) body.append(all);
       const rows = h('div', 'rows barn-rows');
       // 돌봄이 필요한 동물(배고픔 → 수확 → 빗질)을 위로, 상태는 그림+글 칩으로 (색만으로 알리지 않음)
-      const info = S.animals.map((a) => {
-        const baby = S.isBaby(a), act = S.actionFor(a, g.world.day);
-        const brush = act.type === 'brush';
-        const [ord, cls, st] = baby ? [3, 'grow', `🍼 ${BABY[a.type]} · ${Math.floor(S.growth(a) * 100)}% 자람`]
-          : a.product ? [1, 'need', `${PRODUCTS[a.product].emoji} 수확 가능`]
-          : a.fedTimer > 0 ? [brush ? 2 : 4, 'ok', `⏳ 생산 중 ${Math.ceil(a.fedTimer)}초`]
-          : [0, 'need', '🌾 배고파요'];
-        return { a, ord, cls, st, brush };
-      }).sort((x, y) => x.ord - y.ord);
-      for (const { a, cls, st, brush } of info) {
+      const info = S.animals.map(look).sort((x, y) => x.ord - y.ord);
+      live = info.map((x) => ({ ...x }));
+      for (const [k, { a, cls, st, brush }] of info.entries()) {
         const H = S.hearts(a);
         const r = h('div', 'row barn-row', `<span class="ani" aria-hidden="true">${ANIMALS[a.type].emoji}</span>`);
         const nm = h('span', 'nm');
@@ -567,7 +649,7 @@ export class RanchView {
         const hearts = h('span', 'hearts', `${'♥'.repeat(H)}${'♡'.repeat(5 - H)}`);
         hearts.setAttribute('role', 'img'); hearts.setAttribute('aria-label', `하트 ${H}/5`);
         line.append(hearts);
-        line.append(h('span', `st-chip ${cls}`, st));
+        line.append(live[k].el = h('span', `st-chip ${cls}`, st));
         if (brush) line.append(h('span', 'st-chip need', '🪮 빗질 가능'));
         nm.append(lab, line);
         r.append(nm);
@@ -612,22 +694,67 @@ export class RanchView {
       p.append(body);
     };
     render();
+    // 창을 켜 둔 동안 1초마다: 남은 시간만 고치고, 상태가 바뀌면 다시 그림 (이름을 고치는 중이면 미룸)
+    const timer = setInterval(() => {
+      if (g.ui.panel !== p) return clearInterval(timer);
+      const typing = p.contains(document.activeElement) && document.activeElement.classList.contains('name-input');
+      const now = live.map((x) => look(x.a));
+      if (!typing && now.some((n, i) => n.ord !== live[i].ord || n.brush !== live[i].brush)) return render();
+      now.forEach((n, i) => { if (n.st !== live[i].st) { live[i].st = n.st; live[i].el.textContent = n.st; } });
+    }, 1000);
   }
 
   toJSON() { return { ...this.sim.toJSON(), work: this.work.toJSON() }; }
-  load(d) { if (!d) return; this.sim.load(d); this.work.load(d.work); this.sync(); this._lv = this.sim.level; }
+  load(d) { if (!d) return; this.sim.load(d); this.work.load(d.work); this.sync(); this._lv = this.sim.level; this._heartSync = true; }
 
   feed(e) {
     const g = this.game;
     if (!g.economy.useFeed()) return g.ui.toast('사료가 없어요. 장터에서 구매하세요 🛒', { sfx: 'deny' });
-    this.sim.feed(e.a, g.world.day);
+    const fed = this.sim.feed(e.a, g.world.day);
     g.onEvent('feed');
-    g.audio.play('scatter');
-    this._call(e, 0.8, 0.4); // 모이 소리 뒤에 반가운 울음
+    if (fed?.heartUp) this._heartUp(e.a, fed.hearts);
+    this._call(e, 0.8, 0.6); // 모이 소리 뒤에 반가운 울음
     g.player.unico.facing = Math.atan2(e.m.position.x - g.player.position.x, e.m.position.z - g.player.position.z);
-    g.player.unico.playAction('scatter', 1.3);
-    g.fx.burst(e.m.position.x, 0.4, e.m.position.z, 0xe8c66a, 10);
-    g.fx.pop(e.m.position.x, e.m.position.z, '❤️');
+    g.player.unico.playAction('scatter', 1.2, (n) => {
+      const at = e.m.position, pp = g.player.position;
+      g.audio.play('scatter');
+      this._tossFeed(at.x + (pp.x - at.x) * 0.35, 0.08, at.z + (pp.z - at.z) * 0.35); // 동물 바로 앞 땅에
+      if (n === 0) g.fx.pop(at.x, at.z, '❤️');
+    });
+  }
+
+  /** 손이 안 닿게 멀면 동물이 내 쪽으로 한 걸음 (이미 가까우면 그대로) */
+  _comeClose(e) {
+    const at = e.m.position, pp = this.game.player.position, d = Math.hypot(at.x - pp.x, at.z - pp.z), want = REACH[e.a.type] || 1;
+    this._near = d > want ? { e, t: 0, x0: at.x, z0: at.z, x1: pp.x + (at.x - pp.x) * want / d, z1: pp.z + (at.z - pp.z) * want / d } : null;
+    return Math.min(d, want);
+  }
+  _stepIn(dt) {
+    const N = this._near;
+    if (!N) return;
+    N.t = Math.min(REACH_T, N.t + dt);
+    const k = N.t / REACH_T;
+    N.e.m.position.x = N.x0 + (N.x1 - N.x0) * k; N.e.m.position.z = N.z0 + (N.z1 - N.z0) * k;
+    if (k >= 1) this._near = null;
+  }
+
+  /** 얻는 동작: 닭은 줍기, 젖소는 양동이 놓고 짜기, 양은 가위로 깎기. 돌려주는 값: 생산물이 솟을 때까지(초) */
+  _gather(e) {
+    const g = this.game, u = g.player.unico, at = e.m.position, pp = g.player.position;
+    if (e.a.type !== 'cow' && e.a.type !== 'sheep') { u.playAction('plant', 0.8); return 0.3; }
+    // 옆구리를 내주고 그대로 서 있음 (빗질과 같은 자세)
+    e.petT = GATHER_T; e.wait = Math.max(e.wait, GATHER_T);
+    e.m.rotation.y = Math.atan2(pp.x - at.x, pp.z - at.z) + Math.PI / 2;
+    const cow = e.a.type === 'cow', d0 = Math.hypot(at.x - pp.x, at.z - pp.z) || 1, d = this._comeClose(e);
+    const mx = pp.x + (at.x - pp.x) / d0 * d * 0.55, mz = pp.z + (at.z - pp.z) / d0 * d * 0.55;
+    if (cow) { this.pail ||= milkPail(g.world.scene); this.pail.position.set(mx, g.world.heightAt?.(mx, mz) || 0, mz); this.pail.visible = true; this.pailT = GATHER_T; }
+    u.playAction(cow ? 'milk' : 'shear', GATHER_T, (n) => {
+      g.audio.play(cow ? 'scatter' : 'swish', 0.5);
+      if (cow) g.fx.toss({ x: mx, y: 0.62, z: mz }, mx, 0.2, mz, { n: 2, spread: 0.06, time: 0.16, color: 0xffffff });
+      else g.fx.burst(at.x + (pp.x - at.x) * 0.3, (e.top || 1) * 0.6, at.z + (pp.z - at.z) * 0.3, 0xffffff, 5);
+      if (n % 2 === 0) g.juice.pop(e.m, 0.04, 0.24);
+    });
+    return GATHER_T - 0.15;
   }
 
   collect(e) {
@@ -640,7 +767,7 @@ export class RanchView {
     g.onEvent('collect', r.amount);
     if (r.gold) g.onEvent('rgold');
     this._face(e);
-    g.player.unico.playAction(e.a.type === 'chicken' ? 'plant' : 'pull', 0.8);
+    const wait = this._gather(e);
     g.ui.toast(`${P.emoji} ${e.a.name}의 ${P.name} ×${r.amount}${r.gold ? ` + ✨ ${ITEMS[r.gold].name}!` : ''}${r.amount > 1 ? ' (♥3 보너스)' : ''}`);
     g.juice.pop(e.m, 0.2);
     // 얻는 순간: 동물 곁에서 생산물이 솟아 머리 위에 잠깐 → 가방 (모양이 없는 종류는 예전처럼 글자만)
@@ -648,7 +775,7 @@ export class RanchView {
     if (mesh) {
       const at = e.m.position;
       g.fx.itemGet(mesh, g.player, {
-        tier: r.gold ? 2 : 1, emoji: P.emoji, scale: 2.2, delay: 0.3,
+        tier: r.gold ? 2 : 1, emoji: P.emoji, scale: 2.2, delay: wait,
         from: new THREE.Vector3((at.x + g.player.position.x) / 2, 0.5, (at.z + g.player.position.z) / 2),
         onApex: () => { g.audio.play(r.gold ? 'win' : 'harvest'); g.juice?.haptic?.(12); },
       });

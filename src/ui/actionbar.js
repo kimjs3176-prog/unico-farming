@@ -5,6 +5,20 @@ import { coachText, hudParams, initHud, newReveals, isVisible } from '../game/si
 import { touchUI } from '../game/input.js';
 import { ico } from './icons.js';
 
+/** 이 안(m)에 다른 사람·주민이 있으면 감정표현을 그 사람에게 함 */
+const EMOTE_TO = 4;
+/** 감정표현: 가까운 사람 쪽으로, 혼자면 카메라 쪽으로 돌아섬 — 늘 뒷모습만 보이던 것 (사진 찍기에도 좋게) */
+export function faceCamera(g, pose) {
+  const P = g.player, yaw = g.followCam?.yaw, p = P.position;
+  if (!Number.isFinite(yaw) || P.frozen || P.swimming || P.moveTarget || P.unico.riding || P.vel?.lengthSq?.() > 0.05) return;
+  let best = null, who = null, bd = EMOTE_TO;
+  const see = (q, e = null) => { const d = q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity; if (d < bd) { bd = d; best = q; who = e; } };
+  for (const r of g.net?.remote?.values?.() || []) see(r.unico?.group.position);
+  for (const e of g.npcs?.list || []) see(e.u?.group.position, e);
+  P.unico.facing = best ? Math.atan2(best.x - p.x, best.z - p.z) : yaw;
+  if (who && pose) g.npcs.reply?.(who, pose);
+}
+
 /** iPhone·iPad 인가 (iPadOS 사파리는 'Macintosh' 로 알려서 터치 점 수로 가림) */
 export function isIOS(nav = typeof navigator !== 'undefined' ? navigator : null) {
   const ua = nav?.userAgent || '';
@@ -74,6 +88,8 @@ export const ActionbarUI = {
     this.autoBtn = mk('auto', '자동', () => game.autoplay.toggle(), 'auto');
     this.autoBtn.title = '오토플레이 (P)';
     // ☰ 메뉴(휴대폰)에만: 도움말 (넓은 화면은 오른쪽 위 버튼). 환경설정은 폰에서도 미니맵 아래 ⚙ 가 늘 보여 메뉴에 두지 않음 (12-17)
+    this.menuQuest = mk('quest', '퀘스트', () => this.openQuests());
+    this.menuQuest.classList.add('mob-only'); // 폰은 오른쪽 위 퀘스트 단추가 없어 여기로
     mk('help', '도움말', () => this.openHelp()).classList.add('mob-only');
     if (canFullscreen()) {
       this.fsBtn = secondary(mk('fullscreen', '전체 화면', () => toggleFullscreen()));
@@ -133,15 +149,17 @@ export const ActionbarUI = {
   toggleEmotes() {
     if (this.emoteMenu) { this.emoteMenu.remove(); this.emoteMenu = null; return; }
     // [동작, 자체 아이콘, 이름]
-    const EMOTES = [['cheer', 'star', '깡총'], ['wave', 'wave', '인사'], ['heart', 'heart', '하트'], ['think', 'talk', '생각'], ['present', 'chart', '발표'], ['megaphone', 'megaphone', '외치기']];
+    const EMOTES = [['cheer', 'star', '깡충'], ['wave', 'wave', '인사'], ['heart', 'heart', '하트'], ['think', 'talk', '생각'], ['present', 'chart', '발표'], ['megaphone', 'megaphone', '외치기']];
     const m = h('div', 'emote-menu');
     for (const [pose, icon, name] of EMOTES) {
       const b = h('button', '', `${ico(icon)}<small>${name}</small>`);
-      b.onclick = () => { this.game.player.unico.playAction(pose, 2.5); this.game.audio.play('click'); m.remove(); this.emoteMenu = null; };
+      b.onclick = () => { faceCamera(this.game, pose); this.game.player.unico.playAction(pose, 2.5); this.game.audio.play('click'); m.remove(); this.emoteMenu = null; };
       m.append(b);
     }
     const hat = h('button', '', `${ico('hat')}<small>모자</small>`);
-    hat.onclick = () => { const u = this.game.player.unico; u.setOutfit({ hat: u.outfit.hat === 'straw' ? null : 'straw' }); m.remove(); this.emoteMenu = null; };
+    hat.onclick = () => { const G = this.game; G.home.wear({ hat: G.outfitNow().hat === 'straw' ? null : 'straw' }); // 옷장과 같은 길: 저장되고 다른 사람에게도 보임
+      if (G.outfitNow().hat && G.player.unico.acc?.strawHat && !G.player.unico.acc.strawHat.visible) this.toast('모자를 썼지만 지금 입은 코스튬에 가려져 안 보여요. 옷장에서 바꿔 입을 수 있어요');
+      m.remove(); this.emoteMenu = null; };
     m.append(hat);
     this.root.append(m);
     this.emoteMenu = m;
@@ -258,6 +276,7 @@ export const ActionbarUI = {
     const open = this.root.classList.contains('bar-open');
     const pending = this._pendingBounce || [];
     this.barToggle?.classList.toggle('dot', !open && (pending.length > 0 || !!this.hasClaimable?.()));
+    this.menuQuest?.classList?.toggle('dot', !!this.hasClaimable?.());
     const moreNew = open && !this.bar.classList.contains('more-page') && !this.bar.classList.contains('one-page') && pending.some((b) => b.classList.contains('ab-secondary'));
     this.barMore?.classList?.toggle('dot', moreNew);
   },

@@ -43,7 +43,7 @@ test('여러 레벨을 한 번에 올라도 사이 레벨 해금을 모두 종�
   assert.equal(cardAction([{ kind: 'rod' }]), null);
   // Lv.6 위는 레벨 선물 (꾸미기 보관함으로) → 꾸미기 버튼
   const g7 = unlocksBetween(6, 7);
-  assert.deepEqual(g7.map((x) => x.kind), ['gift']);
+  assert.deepEqual(g7.map((x) => x.kind), ['decor', 'gift']); // 특별 소품(작은 사일로·장식 닭장)도 그때 열림
   assert.deepEqual(cardAction(g7), { label: '🪑 꾸미기', open: 'decor' });
 });
 

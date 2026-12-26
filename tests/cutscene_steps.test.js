@@ -231,3 +231,16 @@ test('반려견 이름 카드 구도: 낮은 카메라(0.6m)·반려견은 카�
     assert.ok(Math.abs(Math.atan2(Math.sin(f.yaw - toCam), Math.cos(f.yaw - toCam))) < 1e-6, '카메라를 똑바로');
   }
 });
+
+test('인트로 첫 장면: 전경에서 강아지 앞으로 내려가는 길이 우리 집을 지나지 않음 (폰에서 화면이 지붕으로 꽉 차던 것)', () => {
+  const H = LAYOUT.home, CLEAR = 4.5, ROOF = 6, STEPS = 40;
+  for (const { aspect } of Object.values(ASPECTS)) {
+    const g = mockGame(aspect), steps = introSteps(g);
+    const vista = steps.filter((s) => s.cam)[1].cam[0], s = steps.find((x) => x.face);
+    const f = faceShot(s, new THREE.Vector3(...vista), fovFor(aspect), aspect, null, { clear: [], prev: null });
+    for (let i = 0; i <= STEPS; i++) {
+      const t = i / STEPS, [x, y, z] = vista.map((v, k) => v + (f.pos[k] - v) * t);
+      assert.ok(y > ROOF || Math.hypot(x - H.x, z - H.z) > CLEAR, `(${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)})`);
+    }
+  }
+});

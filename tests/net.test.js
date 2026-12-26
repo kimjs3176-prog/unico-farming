@@ -244,3 +244,14 @@ test('net: 장부 장애로 잠깐 차단되면 다음 날까지 기다린다고
   net.switchRoom('2번 농장');
   assert.doesNotMatch(toasts.at(-1), /오전 9시/);
 });
+
+test('net: 고른 방이 꽉 차 다른 방에 들어가면 알려 주고, 끊겨도 들어간 방으로 다시 접속', (t) => {
+  const { net, last, tick, toasts } = setup(t);
+  net.connect('1번 농장');
+  last().welcome('2번 농장');
+  assert.equal(toasts.filter((x) => x.includes('1번 농장') && x.includes('2번 농장')).length, 1);
+  tick(20000);
+  last().drop();
+  tick(400000);
+  assert.match(last().url, /room=2/);
+});

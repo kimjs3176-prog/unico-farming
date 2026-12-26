@@ -6,7 +6,7 @@ import { POSTCARD_TOTAL } from '../../game/sim/postcards.js';
 const HINTS = {
   sunrise: '마을 북서쪽 · 스마트팜에서 북서쪽으로',
   wind: '마을 남서쪽 · 호수 서쪽 능선',
-  meadow: '마을 남쪽 · 트랙터 밭에서 남쪽으로',
+  meadow: '마을 남쪽 · 우리 집에서 남쪽으로',
   west: '마을 서쪽 · 스마트팜 남서쪽 능선',
 };
 const PALETTES = {

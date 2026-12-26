@@ -6,6 +6,8 @@
  */
 
 export const PASS_SCORE = 60;
+/** 별 1·2·3 기준: 다 맞히고 보통 빠르기면 별 셋 (빠르기 15점은 0.2초 안에 답해야 만점이라 100 은 닿을 수 없었음) */
+export const KOAT_STARS = [PASS_SCORE, 85, 93];
 
 export const DIVISIONS = [
   {
@@ -25,7 +27,7 @@ export const DIVISIONS = [
     id: 'seed', name: '종자사업본부', emoji: '🌾', color: 0xd9b44a,
     teams: ['종자사업팀(종자종합처리센터)', '종묘사업팀', '종자산업진흥팀'],
     summary: '유망 신품종을 빠르게 보급하고, 종자 정선·검사로 품질을 관리하며 종자산업을 육성해요.',
-    game: { type: 'sort', title: '종자 정선·품질검사', how: '제한 시간 안에 불량 종자(깨진 것·병든 것·이물질)만 골라내세요. 좋은 종자를 버리면 감점!' },
+    game: { type: 'sort', title: '종자 정선·품질검사', how: '제한 시간 안에 불량 종자(깨진 것·병든 것·이물질·잡초 씨)만 골라내세요. 좋은 종자를 버리면 감점!' },
   },
   {
     id: 'smart', name: '스마트농업본부', emoji: '📡', color: 0x30b6aa,
@@ -192,5 +194,5 @@ export class StampBook {
     return TOUR_REWARD;
   }
   toJSON() { return { stamps: this.stamps, best: this.best, rewarded: this.rewarded }; }
-  load(d) { if (d) { this.stamps = d.stamps || {}; this.best = d.best || {}; this.rewarded = !!d.rewarded; } }
+  load(d) { if (d) { this.stamps = Object.fromEntries(Object.entries(d.stamps || {}).filter(([id, v]) => v && divisionById(id))); this.best = d.best || {}; this.rewarded = !!d.rewarded; } }
 }

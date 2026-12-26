@@ -608,3 +608,15 @@ test('장터 여우 앞치마·낚시꾼 고양이 모자와 찌는 기존 옷 �
   cat.update(1 / 60, camAt(5));
   assert.ok(cat.rodTip(new THREE.Vector3())?.toArray().every(Number.isFinite), 'rod tip remains on the animated hand prop');
 });
+
+test('감정 그림: 이름표 위로 올라가고, 말풍선이 떠 있으면 숨김 (겹치지 않게)', async () => {
+  const cam = camAt(6);
+  const u = new Unico(null, { palette: 'merchant', name: '이름' });
+  u.playAction('wave', 2);
+  u.update(1 / 60, cam);
+  assert.equal(u.emote.visible, true);
+  assert.ok(u.emote.position.y - u.labelY > 0.3, `${u.emote.position.y - u.labelY}`);
+  u.say('안녕!', 2);
+  u.update(1 / 60, cam);
+  assert.equal(u.emote.visible, false);
+});

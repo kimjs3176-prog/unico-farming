@@ -1,7 +1,7 @@
 // Game 믹스인: 게임 이벤트 → 퀘스트 진행·보상·경험치, 계절 도전, 마을 별점·편지, 도감 완성 보상
 // main.js 에서 Object.assign(Game.prototype, …) 으로 붙임 (축약 메서드라 this 는 Game)
 import { CATEGORY_NAMES, ITEMS } from './sim/items.js';
-import { BOOK_CATS_3D } from './sim/collection.js';
+import { BOOK_CATS, BOOK_CATS_3D } from './sim/collection.js';
 import { checkTitles, TITLES } from './sim/titles.js';
 import { FARM_LEVELS } from './sim/farm.js';
 import { VILLAGERS } from './sim/villagers.js';
@@ -39,8 +39,8 @@ function giveDecor(g, id, n = 1) {
 function giveCostume(g, id) {
   const c = g.costume;
   if (!c || !COSTUME[id] || c.has(id)) return false;
-  if (typeof c.grant === 'function') return c.grant(id) !== false;
-  c.owned.add(id);
+  if (typeof c.grant === 'function') { if (c.grant(id) === false) return false; } else c.owned.add(id);
+  g.onEvent?.('costume', c.owned.size); // 선물로 받은 옷도 '옷장 수집가' 에
   return true;
 }
 
@@ -52,6 +52,17 @@ export const GameProgress = {
    * 도감 등록 후: 진행 퀘스트, 이정표 선물, 카테고리 완성 보상, 칭호
    * 한 번에 받은 것은 보상 카드 하나로 모음 (다른 창이 열려 있으면 알림 하나 + 창을 닫은 뒤 카드)
    */
+  /**
+   * 상자·반려견·정자에서 받은 물건: 물고기·곤충·과일이면 도감에도 (따거나 잡았을 때처럼)
+   * @returns 처음 얻은 것이면 true
+   */
+  discover(id) {
+    if (!BOOK_CATS.includes(ITEMS[id]?.cat)) return false;
+    const isNew = !!this.collection?.add?.(id, { day: this.world?.day ?? 1 })?.isNew;
+    if (isNew) this.afterCollect();
+    return isNew;
+  },
+
   afterCollect() {
     const C = this.collection;
     const quests = [];
@@ -346,7 +357,7 @@ export const GameProgress = {
     if (rw?.costume) {
       const id = rw.costume.find((c) => COSTUME[c] && !this.costume?.has(c));
       if (id) { giveCostume(this, id); this.flags.starGift3 = `${COSTUME[id].icon} ${COSTUME[id].name}`; }
-      else this.economy.earn(1000); // 모두 가졌으면 코인으로
+      else { this.economy.earn(1000); this.flags.starGift3 = '🪙 1,000코인 (옷은 이미 다 모았어요)'; } // 모두 가졌으면 코인으로
     }
     if (rw?.title && this.npcs?.grantTitle) this.npcs.grantTitle(rw.title);
     if (s >= 4) this.world?.addStatue?.();
@@ -365,7 +376,7 @@ export const GameProgress = {
   /** 별 다섯: 마을 사람들이 차례로 축하 (컷신) */
   townFinale() {
     const list = this.npcs?.list || [];
-    const lines = { guide: '별 다섯 개 마을이야! 다 네 덕분이야 🎉', merchant: '장터 손님이 두 배로 늘었어요. 고마워요!', granny: '이 늙은 곰도 마을이 이렇게 북적이니 기쁘구나', researcher: '데이터로 봐도 최고의 마을이에요!', kid: '이장님! 이장님! 나랑 놀아 줘!', fisher: '오늘은 축하 기념으로 큰 놈을 낚아야겠다냥' };
+    const lines = { guide: '별 다섯 개 마을이야! 다 네 덕분이야 🎉', merchant: '장터 손님이 두 배로 늘었어. 고마워!', granny: '이 늙은 곰도 마을이 이렇게 북적이니 기쁘구나', researcher: '데이터로 봐도 최고의 마을이거든!', kid: '이장님! 이장님! 나랑 놀아 줘!', fisher: '오늘은 축하 기념으로 큰 놈을 낚아야겠지' };
     const steps = [{ cam: [[6, 14, 18], [0, 0, -2], 2.2] }];
     for (const e of list) {
       const t = lines[e.id];
@@ -373,9 +384,21 @@ export const GameProgress = {
       // 멀리 있는 주민(6m 넘게)은 혼자 얼굴 구도 (둘을 담으면 화면이 너무 넓어짐)
       const a = e.u.group?.position || e.u.position, b = this.player.position;
       const near = a && b && Math.hypot(a.x - b.x, a.z - b.z) <= FINALE_WITH_M;
-      steps.push(near ? { face: e.u, with: this.player.unico, emote: 'cheer' } : { face: e.u, emote: 'cheer' }, { say: [{ speaker: e.u, name: e.name, color: '#6dbb4f', emote: 'cheer', text: t }] });
+      // 'cheer' 는 한 바퀴 도는 동작이라 말할 때 등이 보임 → 콩콩 뛰는 'glad'
+      steps.push(near ? { face: e.u, with: this.player.unico, emote: 'glad' } : { face: e.u, emote: 'glad' }, { say: [{ speaker: e.u, name: e.name, color: '#6dbb4f', emote: 'glad', text: t }] });
     }
-    steps.push({ run: () => { this.player.unico?.playAction?.('cheer', 2); } });
+    // 마지막: 내 유니코 앞에서 올려다보며 폭죽 + 만세 (싱겁게 끝나지 않게)
+    const p = this.player.position, y = this.player.unico?.group?.position.y ?? p.y ?? 0;
+    steps.push(
+      { run: () => { if (this.player.unico) this.player.unico.facing = 0; } },
+      { cam: [[p.x + 1.6, y + 1.1, p.z + 6.4], [p.x, y + 2.3, p.z], 1.2] },
+      { run: () => {
+        this.player.unico?.playAction?.('lift', 2.6);
+        this.audio?.play?.('levelup');
+        this.fx?.fireworks?.(p.x, p.z - 3, this.quality?.level);
+      } },
+      { wait: 3.4 },
+    );
     return this.cinema?.play ? this.cinema.play(steps) : Promise.resolve();
   },
 
@@ -391,7 +414,7 @@ export const GameProgress = {
   progressAfterLoad() {
     const q = this.quests;
     if (typeof this.flags.lvGift !== 'number') this.levelGifts(5, q.level, { quiet: true }); // 예전 저장: Lv.6 위 선물을 조용히
-    this.checkTown({ silent: true });
+    this.checkTown({ silent: typeof this.flags.townStar !== 'number' }); // 별을 처음 세는 예전 저장만 조용히
     this._syncChallenges(this.world.day, { quiet: true });
   },
 

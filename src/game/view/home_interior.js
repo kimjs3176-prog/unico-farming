@@ -210,7 +210,7 @@ export function buildRoom(level, mats, opts = {}) {
   for (const sx of [-1, 1]) g.add(box(0.42, 0.06, 0.42, MAT.wood, tx + sx * 0.95, 0.45, tz), box(0.06, 0.45, 0.42, MAT.woodD, tx + sx * 1.15, 0.68, tz));
   solid(tx, tz, 1.25, 1.25);
   // 스탠드 조명 (밤에 켜짐)
-  const lx = W / 2 - 0.5, lz = 0.6;
+  const lx = W / 2 - 0.5, lz = level >= 2 ? -1.2 : 0.6; // 3단계 집은 문이 앞으로 와서 문간을 막지 않게
   g.add(cyl(0.18, 0.22, 0.06, MAT.woodD, lx, 0.03, lz), cyl(0.03, 0.03, 1.4, MAT.woodD, lx, 0.72, lz), cyl(0.18, 0.28, 0.3, mats.lampMat, lx, 1.5, lz));
   solid(lx, lz, 0.4, 0.4);
   // 단계별 추가
@@ -221,7 +221,8 @@ export function buildRoom(level, mats, opts = {}) {
     g.add(box(0.75, 0.9, 1.6, MAT.wood, ux, 0.45, uz), box(0.8, 0.06, 1.65, MAT.stone, ux, 0.93, uz));
     g.add(cyl(0.2, 0.2, 0.22, MAT.gray, ux, 1.08, uz - 0.35), box(0.05, 0.6, 0.3, MAT.dark, ux - 0.36, 1.25, uz + 0.4));
     solid(ux, uz, 0.8, 1.65);
-    for (const [px, pz] of [[W / 2 - 0.45, D / 2 - 0.5], [-W / 2 + 1.2, -D / 2 + 0.35]]) { g.add(cyl(0.18, 0.14, 0.3, MAT.pot, px, 0.15, pz), ball(0.26, MAT.leaf, px, 0.48, pz), ball(0.17, MAT.green, px + 0.1, 0.66, pz)); solid(px, pz, 0.4, 0.4); }
+    for (const [px, pz] of [...(level >= 2 ? [] : [[W / 2 - 0.45, D / 2 - 0.3]]), [-W / 2 + 1.2, -D / 2 + 0.35]]) { // 3단계는 그 자리가 계단
+      g.add(cyl(0.18, 0.14, 0.3, MAT.pot, px, 0.15, pz), ball(0.26, MAT.leaf, px, 0.48, pz), ball(0.17, MAT.green, px + 0.1, 0.66, pz)); solid(px, pz, 0.4, 0.4); }
     // 벽 액자 (KOAT 색 무늬)
     g.add(box(0.8, 0.55, 0.04, MAT.woodD, -W / 2 + 0.02, 1.9, -0.6)); g.children[g.children.length - 1].rotation.y = Math.PI / 2;
     g.add(box(0.02, 0.42, 0.66, MAT.teal, -W / 2 + 0.05, 1.9, -0.6));
@@ -235,6 +236,7 @@ export function buildRoom(level, mats, opts = {}) {
     g.add(box(0.5, 0.08, 0.14, MAT.woodD, fx, 0.1, fz + 0.38)); // 장작
     solid(fx, fz, 1.45, 0.65);
     for (let k = 0; k < 6; k++) g.add(box(0.9, 0.18, 0.4, MAT.wood, W / 2 - 0.55, 0.09 + k * 0.36, D / 2 - 0.6 - k * 0.38));
+    for (const sx of [-0.4, 0.4]) { const b = box(0.07, 0.16, 2.9, MAT.woodD, W / 2 - 0.55 + sx, 0.92, D / 2 - 1.55); b.rotation.x = Math.atan2(0.36, 0.38); g.add(b); } // 계단 옆판 (디딤판이 떠 보이지 않게)
     solid(W / 2 - 0.55, D / 2 - 1.55, 0.95, 2.4);
   }
   // 🏆 트로피 선반 두 단 (책상 위 벽): 도감 탭을 다 채우면 하나씩 (물고기 액자 · 곤충 표본 상자 · 과일 바구니 · 황금 벼 다발)
@@ -247,8 +249,8 @@ export function buildRoom(level, mats, opts = {}) {
     g.add(box(0.96, 0.24, 0.07, FMAT.hill, bx, 1.72, -D / 2 + 0.06), ball(0.08, FMAT.sun, bx + 0.28, 2.03, -D / 2 + 0.08));
     furnAt.painting = { x: bx, y: 1.9, z: -D / 2 + 0.2 };
   }
-  if (own.has('clock')) { // 창문과 달력 사이 벽 (책상 위 벽은 트로피 선반)
-    const kx = (wx + 0.65 + cx - 0.3) / 2, ky = 1.85;
+  if (own.has('clock')) { // 달력 위 벽 (창문과 달력 사이는 좁아 커튼·달력에 반쯤 가렸음)
+    const kx = cx, ky = 2.55;
     const c = cyl(0.25, 0.25, 0.06, FMAT.frame, kx, ky, -D / 2 + 0.05, 20); c.rotation.x = Math.PI / 2; g.add(c);
     const f = cyl(0.2, 0.2, 0.07, MAT.white, kx, ky, -D / 2 + 0.06, 20); f.rotation.x = Math.PI / 2; g.add(f);
     g.add(box(0.03, 0.15, 0.02, MAT.dark, kx, ky + 0.06, -D / 2 + 0.1), box(0.11, 0.03, 0.02, MAT.dark, kx + 0.05, ky, -D / 2 + 0.1));

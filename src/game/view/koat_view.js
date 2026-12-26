@@ -24,6 +24,10 @@ export function signTexture(text, sub, bg = '#ffffff', fg = '#231916', w = 1024,
   return t;
 }
 
+/** 간판은 빛을 안 받는 재질이라 밤에 저 혼자 하얗게 빛나 번짐 → 어두울수록 낮춤 (글자는 여전히 읽힘) */
+const SIGNS = [], SIGN_NIGHT = 0.55;
+export const signLight = (daylight) => SIGN_NIGHT + (1 - SIGN_NIGHT) * Math.min(1, Math.max(0, daylight ?? 1));
+
 /** 모델 안 SignBoard 박스 앞면에 글자 판을 붙임 (GLB 에 UV 가 없어 별도 평면) */
 export function attachSign(model, tex, aspect) {
   const sb = model.getObjectByName('SignBoard');
@@ -32,7 +36,9 @@ export function attachSign(model, tex, aspect) {
   const box = new THREE.Box3().setFromObject(sb);
   const size = box.getSize(new THREE.Vector3());
   const wid = Math.max(size.x, size.z), hgt = size.y;
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.97, hgt * 0.9), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  SIGNS.push(mat);
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.97, hgt * 0.9), mat);
   const c = box.getCenter(new THREE.Vector3());
   const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
   plane.position.copy(c).addScaledVector(fwd, (size.x > size.z ? size.z : size.x) / 2 + 0.012);
@@ -41,6 +47,10 @@ export function attachSign(model, tex, aspect) {
   void aspect;
 }
 
+const FAR_NPC = 35; // 담당 유니코를 덜 자주 움직이는 거리 (m)
+
+/** 밤 본관 유리창 밝기 (더 세면 하얗게 탐) */
+const GLASS_GLOW = 0.55;
 /**
  * KOAT 체험관: 본관(기획운영본부·홍보관) + 본부별 체험 부스 6곳 + 안내데스크 + 스탬프 투어
  */
@@ -53,11 +63,14 @@ export class KoatView {
     // 본관
     this.hq = W.place('koat_hq', K.hq.x, K.hq.z, 0, 0.85); // 안쪽 부스 앞이 막히지 않게 조금 작게, 뒤로
     attachSign(this.hq, signTexture('한국농업기술진흥원 KOAT', '체험관 · 기획운영본부 · 홍보실', '#ffffff', '#1f6f69', 1536, 192));
+    // 본관 유리창: 밤에는 안쪽 불이 켜짐 (이 건물만 쓰는 재질)
+    this.hq.traverse((o) => { if (o.isMesh && o.material.name === 'hq_glass') { o.material = this.glass = cloneMaterial(o.material); this.glass.emissive.setHex(0xffc887); this.glass.emissiveIntensity = 0; } });
     // 입구 표지
     const gateSign = W.place('sign', K.gate.x + 2.2, K.gate.z, 0.15, 1.3, { collide: false });
     const gl = makeLabel('🏢 KOAT 체험관', { color: '#ffffff', bg: 'rgba(36,157,146,0.95)', size: 40 });
     gl.position.set(K.gate.x + 2.2, 2.2, K.gate.z + 0.6);
     W.scene.add(gl);
+    this.gateLabel = gl;
     void gateSign;
     // 부스
     this.booths = K.booths.map((b) => {
@@ -70,9 +83,9 @@ export class KoatView {
       roof?.traverse((o) => { if (o.isMesh) { o.material = cloneMaterial(o.material); o.material.color.setHex(d.color); } });
       attachSign(m, signTexture(`${d.emoji} ${d.name}`, d.game.title, '#ffffff', '#231916'));
       const fwd = new THREE.Vector3(Math.sin(b.rot), 0, Math.cos(b.rot));
-      // 부스 담당 유니코 (네 발, 본부 색 갈기)
+      // 부스 담당 유니코 (네 발, 본부 색 갈기). 이름표는 없음: 바로 뒤 간판과 같은 말이고 글자를 가림
       PALETTES[`koat_${d.id}`] = { body: 0xffffff, snout: 0xf7e1ec, mane: d.color, maneD: new THREE.Color(d.color).multiplyScalar(0.8).getHex(), hoof: new THREE.Color(d.color).multiplyScalar(0.75).getHex() };
-      const npc = new Unico(game.assets, { name: `${d.emoji} ${d.name.replace('본부', '')} 담당`, labelColor: '#231916', labelBg: 'rgba(255,255,255,0.92)', palette: `koat_${d.id}`, outfit: OUTFIT[d.id] || {} });
+      const npc = new Unico(game.assets, { palette: `koat_${d.id}`, outfit: OUTFIT[d.id] || {} });
       npc.group.position.set(b.x - fwd.x * 0.3, 0.16, b.z - fwd.z * 0.3);
       npc.facing = npc.yaw = b.rot;
       W.scene.add(npc.group);
@@ -115,6 +128,10 @@ export class KoatView {
 
   update(dt, playerPos) {
     this.t += dt;
+    this.gateLabel.visible = !this.game.cinema?.locked; // 컷신에서는 부스 간판을 가리지 않게
+    const sl = signLight(this.game.world?.daylight);
+    if (Math.abs(sl - (this._sl ?? 1)) > 0.01) { this._sl = sl; for (const m of SIGNS) m.color.setScalar(sl); }
+    if (this.glass) this.glass.emissiveIntensity = (this.game.world?.nightK || 0) * GLASS_GLOW;
     const cam = this.game.followCam.camera;
     let best = null;
     for (const b of this.booths) {
@@ -129,9 +146,13 @@ export class KoatView {
       this._gaze(b.npc, b, dn, playerPos, b.rot, dt);
       b.idle += dt;
       if (b.idle > 9) { b.idle = Math.random() * 3; b.npc.playAction(dn < 6 ? 'heart' : 'present', 1.8); }
-      b.npc.update(dt, cam);
+      // 멀리(35m 넘게) 있으면 시간을 모아 세 프레임에 한 번만 (화면에서 작아 티가 안 남)
+      b.acc = (b.acc || 0) + dt;
+      if (dn > FAR_NPC && (b.skip = ((b.skip || 0) + 1) % 3)) continue;
+      b.npc.update(b.acc, cam);
+      b.acc = 0;
     }
-    if (this.drone) { this.drone.position.y = 2.9 + Math.sin(this.t * 2) * 0.15; this.drone.traverse((o) => { if (/^Rotor/.test(o.name)) o.rotation.y += dt * 40; }); }
+    if (this.drone) { this.drone.position.y = 2.9 + Math.sin(this.t * 2) * 0.15; if (!this._rotors?.length) { this._rotors = []; this.drone.traverse((o) => { if (/^Rotor/.test(o.name)) this._rotors.push(o); }); } for (const o of this._rotors) o.rotation.y += dt * 40; }
     const dp = this.desk.group.position;
     const dd = Math.hypot(dp.x - playerPos.x, dp.z - playerPos.z);
     this._gaze(this.desk, (this._deskG ||= {}), dd, playerPos, 0, dt);
@@ -173,6 +194,17 @@ export class KoatView {
     if (r.newStamp) { g.onEvent('koatstamp', 1); g.onEvent('koatall', this.book.count); }
     if (r.passed) r.card = this.tech.unlockNext(id); // 통과할 때마다 그 본부 기술 카드 한 장 (결과 창이 알려 줌)
     return r;
+  }
+
+  /**
+   * 외부 체험 부스(특허)를 엶: 처음이면 스탬프·보상, 그 뒤로는 누를 때마다 그 본부 카드 한 장 (코인은 처음만)
+   * @returns { newStamp, card } card 는 새로 열린 카드 또는 null
+   */
+  visitLink(id) {
+    if (!this.book.stamps[id]) return this.record(id, 100);
+    const card = this.tech.unlockNext(id);
+    if (card) this.game.saveTimer = Math.max(this.game.saveTimer || 0, 9);
+    return { newStamp: false, card };
   }
 
   /** 기술 카드 하나를 엶 (드론 방제 미니게임 등) → 새로 열렸으면 카드, 알림 */

@@ -10,6 +10,8 @@ const WINTER_FLY_RARITY = 3;
  * 낚시: 찌를 던지면 기다렸다가 '입질'(찌가 쑥 들어감) 순간에 맞춰 당기기
  * 상태: idle → waiting(가짜 입질 nibble 0~2회) → bite(반응 창) → caught | escaped
  */
+/** 낚시꾼이 오늘 부탁한 물고기는 이만큼 더 자주 (드문 물고기 의뢰도 하루 안에 해 볼 만하게) */
+export const WANT_MULT = 3;
 export const BITE_WINDOW = 0.75; // 초
 
 export class FishingSim {
@@ -20,13 +22,13 @@ export class FishingSim {
    * @param ctx.lake 낚시터(호수)면 호수 전용 물고기 등장, ctx.rare 희귀 확률 배수(낚싯대·떡밥), ctx.bait 떡밥: 입질이 빨라짐
    * @param ctx.season 계절 id (주면 제철 ×3·철 지남 ×0.25, 안 주면 계절과 무관하게)
    */
-  cast({ night = false, raining = false, paddy = false, lake = false, cold = false, rare = 1, bait = false, season } = {}) {
+  cast({ night = false, raining = false, paddy = false, lake = false, cold = false, rare = 1, bait = false, season, want = null } = {}) {
     this.state = 'waiting';
     this.t = 0;
     this.biteAt = bait ? 1.2 + this.rng() * 2.2 : 2 + this.rng() * 4;
     this.nibbles = Math.floor(this.rng() * (bait ? 2 : 3));
     this.nextNibble = this.biteAt * (0.3 + this.rng() * 0.3);
-    this.ctx = { night, raining, paddy, lake, cold, rare, season };
+    this.ctx = { night, raining, paddy, lake, cold, rare, season, want };
     this.fish = this.roll();
     return this.fish;
   }
@@ -57,6 +59,7 @@ export class FishingSim {
       if (it.cold) w *= c.cold || c.season === 'winter' ? COLD_ON : COLD_OFF;
       if (it.rain && c.raining) w *= 2.5;
       if (c.season) w *= seasonWeight(k, c.season); // 제철 ×3 (빙어·열목어는 겨울에 추운 날 배수 위에 ×3)
+      if (k === c.want) w *= WANT_MULT;
       return w;
     });
     let x = this.rng() * weights.reduce((a, b) => a + b, 0);

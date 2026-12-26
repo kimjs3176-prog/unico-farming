@@ -13,6 +13,7 @@ import { unreadLetters } from '../letters.js';
 import { kstDay, STREAK_DAYS } from '../../game/sim/attendance.js';
 import { CROPS } from '../../game/sim/crops.js';
 import { ITEMS } from '../../game/sim/items.js';
+import { villagerName } from '../../game/species.js';
 import { postcardsPanel } from './postcards.js';
 
 const BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
@@ -102,6 +103,18 @@ export function rewardChip(r) {
   return [`🪙${r.money}`, `✨${r.xp} XP`, r.item?.icon].filter(Boolean).join(' · ');
 }
 
+/** 이웃 여섯: 하트·오늘 인사·선물·부탁 (부탁은 받아 둔 것만 보여 줌, 여기서 새로 만들지 않음) */
+export function neighbours(V, day) {
+  const list = Object.keys(V.state).map((id) => {
+    const s = V.state[id], q = s.request?.day === day ? s.request : null;
+    return { id, name: villagerName(id) || id, hearts: V.hearts(id), talk: s.lastTalk === day, gift: s.lastGift === day, favor: !q ? '📝 부탁은 만나서 들어요' : q.done ? '✅ 부탁' : `📝 ${V.describeRequest(q, id)}` };
+  });
+  return { list, total: list.reduce((n, x) => n + x.hearts, 0), max: list.length * 5 };
+}
+
+/** 장을 마친 선물: '100🪙 · 🥕 당근 씨앗 4개' */
+export const chapterGift = (c) => [`${c.reward.money}🪙`, ...Object.entries(c.reward.seeds || {}).map(([k, n]) => `${CROPS[k].emoji} ${CROPS[k].name} 씨앗 ${n}개`)].join(' · ');
+
 export const QuestsPanel = {
   /** 오늘 출석 도장 창 (card: { lines } 받은 선물 글) */
   openAttendance(card) {
@@ -122,6 +135,7 @@ export const QuestsPanel = {
     const p = this.openPanel('📜 퀘스트');
     p.classList.add('qpanel');
     const rec = h('div', 'mg-records', `<h3>🎮 미니게임 최고 기록</h3><div class="rows">${recordsHtml()}</div>`);
+    let openNb = false; // 이웃 칸 펼침
     let openAch = false, openDone = false; // 업적·완료 칸 펼침 (다시 그려도 유지)
     let townOpen = tab === 'town';
     const openedRoutes = new Map();
@@ -150,8 +164,9 @@ export const QuestsPanel = {
     const mail = h('details', 'lt-box');
     const paintMail = () => {
       const got = g.flags.letters?.got?.length || 0, unread = unreadLetters(g.flags).length;
-      mail.style.display = got ? '' : 'none';
-      if (!got) return;
+      const on = got > 0 && tabNow === 'story'; // 다른 탭에서는 그 탭 내용이 바로 보이게
+      mail.style.display = on ? '' : 'none';
+      if (!on) return;
       mail.innerHTML = '';
       mail.append(h('summary', '', `📬 편지함 <span class="qprog">${unread ? `새 편지 ${unread}` : got}</span>`));
       mail.append(this.letterList());
@@ -269,7 +284,7 @@ export const QuestsPanel = {
         b.onclick = () => {
           if (q.kind === 'weekly') { tabs.querySelector('[data-tab="season"]').click(); tabs.querySelector('[data-tab="season"]').focus(); }
           else if (q.kind === 'star') this.openQuests('town');
-          else this.closePanel();
+          else { this.closePanel(); g.guide?.whereTo?.(); } // 멀면 데려다주고, 가까우면 어디인지 반짝
         };
         focusCard.append(b);
       }
@@ -288,6 +303,11 @@ export const QuestsPanel = {
         d.append(h('p', 'qroute-info', r.info));
         if (rows.children.length) d.append(rows);
         else d.append(h('p', 'qroute-empty', '지금 표시할 목표가 없어요. 이야기를 이어 가거나 자유롭게 둘러봐요.'));
+        if (r.id === 'village' && g.villagers) {
+          const N = neighbours(g.villagers, g.world.day), list = h('div', 'rows');
+          for (const x of N.list) list.append(h('div', 'row nb-row', `<span class="nm">${esc(x.name)} <span class="hearts" role="img" aria-label="하트 ${x.hearts}/5">${'♥'.repeat(x.hearts)}${'♡'.repeat(5 - x.hearts)}</span><br><small>${x.talk ? '✅ 인사' : '💬 인사 전'} · ${x.gift ? '✅ 선물' : '🎁 선물 전'} · ${x.favor}</small></span>`));
+          d.append(fold('qdone', '💛 이웃', `하트 ${N.total}/${N.max}`, list, () => openNb, (v) => { openNb = v; }));
+        }
         wrap.append(d);
       }
       tabBody.insertBefore(wrap, rec);
@@ -326,6 +346,7 @@ export const QuestsPanel = {
       if (cur) {
         const pr = chapterProgress(Q, cur);
         wrap.append(h('h3', 'qhead', `📖 ${cur.n}장 ${cur.title} <span class="qprog">${pr.done}/${pr.total}</span>`));
+        wrap.append(h('div', 'wk-note ch-gift', `🎁 장을 마치면 ${esc(chapterGift(cur))}`));
         const rows = h('div', 'rows'), done = h('div', 'rows');
         for (const id of cur.ids) {
           const x = BY_ID[id], m = QMETA[id];
