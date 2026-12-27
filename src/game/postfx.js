@@ -97,7 +97,7 @@ export class PostFX {
     if (!this.envOn) { ENV.get(scene)?.dispose(); ENV.delete(scene); scene.environment = null; }
     else if (ENV.has(scene)) scene.environment = ENV.get(scene).texture;
     else this.rebuildEnvironment();
-    scene.environmentIntensity = 0.32;
+    scene.environmentIntensity = 0.38;
   }
 
   /** 환경맵 굽기. WebGL 컨텍스트가 복구되면 렌더 타깃 내용이 비므로 다시 부름 */
