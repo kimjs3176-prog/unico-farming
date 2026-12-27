@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadUnicoMesh, prebuildTemplates } from './unico.js';
 import { SPECIES_IDS } from './species.js';
 import { loadSettings, resolveQuality } from './quality.js';
-import { enhanceMaterial, kindOf, seasonRole, LEAF_ROLE, addSoilGlow, WOOD_NIGHT } from './surface.js';
+import { enhanceMaterial, kindOf, calibratePbrMaterial, seasonRole, LEAF_ROLE, addSoilGlow, WOOD_NIGHT } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 부품이 많은 움직이는 모델: 같은 부모 아래 같은 질감 종류의 부품을 정점 색으로 합쳐 그리기 횟수 감소 */
@@ -290,9 +290,8 @@ function prepare(scene, { fur = false, soft = false, spots = null } = {}) {
     if (o.material?.name === 'soil' && /^WheelbarrowMesh/.test(o.name)) o.geometry.translate(0, 0.02, 0); // 수레 흙: 통 윗면과 같은 높이라 깜박이던 것
     const m = o.material;
     if (m) {
-      // 캐주얼 플랫 룩: 거칠기 높게, 금속성 제거
-      m.roughness = soft ? 0.6 : Math.max(m.roughness ?? 0.8, 0.7);
-      m.metalness = 0;
+      // SimReady PBR 기준값으로 재질별 거칠기·금속성 보정 (부드러운 목장 동물은 soft=true 로 0.6 유지)
+      calibratePbrMaterial(m, fur ? 'fur' : kindOf(m.name), { soft });
       if (m.transparent) m.depthWrite = false;
       const glows = m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01;
       if (glows) m.toneMapped = false;

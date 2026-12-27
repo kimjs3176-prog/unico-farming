@@ -137,6 +137,39 @@ export function kindOf(name = '') {
 }
 
 /**
+ * 재질별 물리 기반(PBR) 기준값 (NVIDIA SimReady OmniPBR 참조, 스타일라이즈드 화풍 보정)
+ *  - rough: 기본 거칠기 / metal: 금속성
+ *  - rVar: 표면 결(surfK)에 따른 거칠기 변조 폭 (어두운 틈은 거칠고 밝은 결은 매끈)
+ *  - bump: 화면 공간 미분(dFdx/dFdy) 미세 요철 세기 (저사양 SURF_DETAIL.oct <= 2 에서는 생략)
+ */
+export const PBR_PRESET = {
+  wood:    { rough: 0.76, metal: 0.0,  rVar: 0.24, bump: 0.24 },
+  roof:    { rough: 0.68, metal: 0.04, rVar: 0.26, bump: 0.34 },
+  paint:   { rough: 0.66, metal: 0.02, rVar: 0.20, bump: 0.10 },
+  stone:   { rough: 0.84, metal: 0.02, rVar: 0.30, bump: 0.30 },
+  foliage: { rough: 0.80, metal: 0.0,  rVar: 0.16, bump: 0.14 },
+  soil:    { rough: 0.90, metal: 0.0,  rVar: 0.18, bump: 0.22 },
+  hay:     { rough: 0.86, metal: 0.0,  rVar: 0.18, bump: 0.26 },
+  metal:   { rough: 0.42, metal: 0.35, rVar: 0.44, bump: 0.14 },
+  fur:     { rough: 0.78, metal: 0.0,  rVar: 0.0,  bump: 0.0  },
+  base:    { rough: 0.76, metal: 0.0,  rVar: 0.14, bump: 0.06 },
+};
+
+/** 재질 종류에 맞춰 거칠기·금속성을 물리 기준값으로 보정 (부드러운 목장 동물은 기존 0.6 유지) */
+export function calibratePbrMaterial(m, kind = kindOf(m?.name), { soft = false } = {}) {
+  if (!m) return m;
+  if (soft) {
+    m.roughness = 0.6;
+    m.metalness = 0;
+    return m;
+  }
+  const p = PBR_PRESET[kind] || PBR_PRESET.base;
+  m.roughness = p.rough;
+  m.metalness = p.metal;
+  return m;
+}
+
+/**
  * 계절 잎 색 (foliage 이고 역할이 있을 때만 끼움)
  *  - 밝기를 지키며 계절 색으로 (너무 어두워지지 않게 하한 0.8: 노랑이 올리브색이 되지 않게)
  *  - 활엽수 30% 는 red, 그중 절반은 red2 (가을: 빨강·녹슨 색)
@@ -278,8 +311,9 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       vOP = position; // 바인드 포즈 기준 좌표: 뼈대 애니메이션에도 무늬가 몸에 붙어 다님
       vSN = normalize(mat3(modelMatrix) * objectNormal);`);
     const leafHead = leaf ? 'varying vec2 vLeaf; varying vec3 vBW; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform vec3 uLeafR; uniform vec3 uLeafR2; uniform vec4 uLeafAmt; uniform float uWither; uniform float uBlossom; uniform vec3 uBloomA; uniform vec3 uBloomB;\n' : '';
+    const pbr = PBR_PRESET[kind] || PBR_PRESET.base;
     sh.fragmentShader = 'varying vec3 vOP; uniform float uNearOn; uniform float uContact; uniform float uRim; uniform float uSpots; uniform float uSurfSnow; uniform float uSurfWet; uniform float uSurfFloor; uniform vec3 uSeeCam; uniform vec3 uSeeTarget; uniform float uSeeOn; uniform float uSeeR;\n' + leafHead + noise(SURF_DETAIL.oct) + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float snowW = 1.0, warmW = 1.0;
+      float snowW = 1.0, warmW = 1.0, snowCov = 0.0;
       if (uNearOn > 0.5) { // 카메라 코앞에 선 주민·나무가 화면을 통째로 가리지 않게
         float nd = smoothstep(${NEAR_FADE.a.toFixed(2)}, ${NEAR_FADE.b.toFixed(2)}, distance(vSW, uSeeCam));
         if (nd < 1.0 && nd <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
@@ -303,6 +337,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
         }
       }` : ''}
       ${(KIND_CODE[kind] || KIND_CODE.base).replace('LEAF_SEASON', leaf ? LEAF_SEASON : '')}
+      float surfK = k;
       ${kind === 'fur' ? `if (uSpots > 0.0) { // 얼룩 (젖소 등): 유니폼 분기라 얼룩 없는 털은 노이즈를 계산하지 않음
         float spt = smoothstep(0.5, 0.53, sfbm(vOP * uSpots + vec3(3.7, 1.3, 8.1)));
         #ifdef USE_COLOR
@@ -312,7 +347,7 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       }` : ''}
       ${kind !== 'fur' ? `// 눈 오는 날: 위를 향한 면에 서서히 눈이 쌓임 (눈이 없으면 노이즈 계산을 건너뜀, 유니폼 분기라 모든 조각이 같은 길)
       if (uSurfSnow > 0.001) {
-        float snowCov = min(1.0, uSurfSnow * snowW * smoothstep(0.45, 0.85, vSN.y) * smoothstep(0.25, 0.6, sfbm(vSW * 1.7) + uSurfSnow * 0.35 * snowW));
+        snowCov = min(1.0, uSurfSnow * snowW * smoothstep(0.45, 0.85, vSN.y) * smoothstep(0.25, 0.6, sfbm(vSW * 1.7) + uSurfSnow * 0.35 * snowW));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), snowCov);
       }` : ''}
       float wetW = 0.0;
@@ -326,10 +361,39 @@ export function enhanceMaterial(m, kind = kindOf(m.name), { contact = true, rim 
       }` : ''}
       k *= mix(1.0, mix(0.62, 1.0, smoothstep(0.0, 0.32, vSW.y - uSurfFloor)), uContact);
       diffuseColor.rgb *= k;`);
-    if (kind !== 'fur') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    if (kind !== 'fur') {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      ${pbr.rVar > 0 ? `roughnessFactor = clamp(roughnessFactor * (1.0 + ${(pbr.rVar * 0.55).toFixed(3)} - ${pbr.rVar.toFixed(3)} * clamp(surfK, 0.5, 1.35)), 0.14, 0.98);` : ''}
+      if (snowCov > 0.001) roughnessFactor = mix(roughnessFactor, 0.46, snowCov * 0.75);
       roughnessFactor *= 1.0 - 0.4 * wetW;`);
+      if (pbr.bump > 0 && SURF_DETAIL.oct > 2) {
+        // 화면 공간 미분(dFdx/dFdy)으로 기존 surfK 결을 미세 법선 요철로 변환 (추가 노이즈·텍스처 비용 0)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        vec3 dPdx = -dFdx(vViewPosition);
+        vec3 dPdy = -dFdy(vViewPosition);
+        vec3 r1 = cross(dPdy, normal);
+        vec3 r2 = cross(normal, dPdx);
+        float det = dot(dPdx, r1);
+        if (abs(det) > 1e-6) {
+          float dkx = clamp(dFdx(surfK), -0.35, 0.35);
+          float dky = clamp(dFdy(surfK), -0.35, 0.35);
+          vec3 sGrad = sign(det) * (dkx * r1 + dky * r2);
+          float bScale = ${pbr.bump.toFixed(3)} * (1.0 - snowCov * 0.7) * (1.0 - wetW * 0.35);
+          normal = normalize(abs(det) * normal - bScale * sGrad);
+        }
+      }`);
+      }
+    }
     if (kind === 'soil' || kind === 'wood') { // 밤: 푸른 달빛이 갈색을 거의 비추지 못해 밭·통나무가 까맣던 것
       addSoilGlow(sh, kind === 'wood' ? WOOD_NIGHT : 1);
+    }
+    if (kind === 'foliage') { // 잎 가장자리 햇빛 투과광 (역광·측광에서 풍성한 입체감, 눈 덮인 잎은 약화)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          float leafFres = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.5);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(0.14, 0.16, 0.08) * leafFres * smoothstep(-0.2, 0.7, vSN.y) * (1.0 - snowCov);
+        }`);
     }
     if (kind === 'fur' || rim > 0) { // 테두리 빛: 털(동물)만 셰이더에 넣고 세기는 유니폼 (재질마다 셰이더를 나누지 않음)
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
