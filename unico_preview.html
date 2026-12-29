@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-  <div id="info">?species=fox,cat · view=front|side|back|three|top · expr=happy|talk|startle · pose=walk|&lt;동작&gt; · unicorn=1 · lod=1 · dist=9 · skin=lod|full · mask=1 · nolabel · portraits=1</div>
+  <div id="info">?species=fox,cat · view=front|side|back|three|top · expr=happy|talk|startle · pose=walk|&lt;동작&gt; · unicorn=1 · lod=1 · dist=9 · skin=lod|full · mask=1 · nolabel · portraits=1 · style=story|tall (시험 비율·얼굴)</div>
   <script type="module">
     // 개발 서버(npm run dev)에서 /unico_preview.html 로 열기 — 주민 동물·유니코를 한 줄로 세워 보기 (배포 빌드에는 포함 안 됨)
     // ?portraits=1 이면 2D 초상화 표 (종 × 감정, 대화창 크기 112px·64px)
@@ -25,6 +25,7 @@
     import { Unico, loadUnicoMesh } from './src/game/unico.js';
     import { SPECIES, SPECIES_IDS, VILLAGER_SPECIES, villagerName } from './src/game/species.js';
     import { speciesSVG } from './src/ui/portrait_species.js';
+    import { STORY_PRESETS, warpVillager, storyFace } from './src/game/story_style.js';
 
     const q = new URLSearchParams(location.search);
     const list = (q.get('species') || SPECIES_IDS.join(',')).split(',').filter((s) => SPECIES[s]);
@@ -55,10 +56,14 @@
       const forceSkin = q.get('skin'), mask = q.has('mask'), nolabel = q.has('nolabel') || mask;
       if (mask) document.getElementById('info').remove();
       const M = '/models/';
+      // style=story|tall: 시험용 동화책 비율·얼굴 (story_style.js — 불러온 메시만 바꿈, bin·게임은 그대로)
+      const style = STORY_PRESETS[q.get('style')];
+      const tf = style ? { transform: (r) => warpVillager(r, style) } : {};
+      if (style) for (const sp of list) storyFace(SPECIES[sp].face, sp);
       await Promise.all([
         loadUnicoMesh(M + 'unico_biped.bin', 'biped'), loadUnicoMesh(M + 'unico_biped_lod.bin', 'biped_lod'),
         loadUnicoMesh(M + 'unico_body.bin', 'quad'), loadUnicoMesh(M + 'unico_body_lod.bin', 'quad_lod'),
-        ...list.flatMap((sp) => [loadUnicoMesh(`${M}villager_${sp}_lod.bin`, `v_${sp}_lod`), useLod ? null : loadUnicoMesh(`${M}villager_${sp}.bin`, `v_${sp}`)].filter(Boolean)),
+        ...list.flatMap((sp) => [loadUnicoMesh(`${M}villager_${sp}_lod.bin`, `v_${sp}_lod`, tf), useLod ? null : loadUnicoMesh(`${M}villager_${sp}.bin`, `v_${sp}`, tf)].filter(Boolean)),
       ]);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -98,10 +103,11 @@
       });
       const span = Math.max(4, chars.length * gap);
       const camera = new THREE.PerspectiveCamera(dist ? 45 : 32, innerWidth / innerHeight, 0.1, 200);
-      const d = dist || span * 1.25 + 2;
+      const zoom = Number(q.get('zoom')) || 1; // zoom=3: 얼굴 가까이 (머리 높이를 봄)
+      const d = (dist || span * 1.25 + 2) / zoom;
       if (view === 'top') camera.position.set(0, d * 0.9, d * 0.45);
-      else camera.position.set(0, dist ? d * Math.sin(0.45) : 1.4, dist ? d * Math.cos(0.45) : d);
-      camera.lookAt(0, 1.0, 0);
+      else camera.position.set(0, dist ? d * Math.sin(0.45) : zoom > 1 ? 1.45 : 1.4, dist ? d * Math.cos(0.45) : d);
+      camera.lookAt(0, zoom > 1 ? 1.35 : 1.0, 0);
       let last = performance.now(), frames = 0;
       renderer.setAnimationLoop((now) => {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
