@@ -7,6 +7,7 @@ import { loadUnicoMesh, prebuildTemplates } from './unico.js';
 import { SPECIES_IDS } from './species.js';
 import { loadSettings, resolveQuality } from './quality.js';
 import { enhanceMaterial, kindOf, calibratePbrMaterial, seasonRole, LEAF_ROLE, addSoilGlow, WOOD_NIGHT } from './surface.js';
+import { GROUND_AO } from './ground_ao_meta.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** 부품이 많은 움직이는 모델: 같은 부모 아래 같은 질감 종류의 부품을 정점 색으로 합쳐 그리기 횟수 감소 */
@@ -49,6 +50,7 @@ export const HEAD_SCALE = { q_cow: 1.25, q_horse: 1.25, q_donkey: 1.25, q_alpaca
 const SKIN_SPHERE_PAD = 1.5;
 
 const BASE = (import.meta.env?.BASE_URL || '/') + 'models/';
+const TEXTURES = (import.meta.env?.BASE_URL || '/') + 'textures/';
 
 // 캐릭터 몸 메시 받는 순서 (UNC2 bin): 첫 화면은 저해상도(LOD) 전부 + 주인공 + 인트로 화자(안내 강아지)·스폰 근처를 돌아다니는 꼬마 토끼 원본
 // 품질 낮음(휴대폰)은 주민이 9m 안에서만 원본 몸이라 따라가기 카메라에선 늘 저해상도 → 꼬마 토끼 원본도 나중에 (맨 먼저)
@@ -110,6 +112,17 @@ export class Assets {
     return this.loader.parseAsync(buf, BASE);
   }
 
+  /** 구운 땅 음영 그림 (없거나 못 받으면 null → 둥근 얼룩으로 대신) */
+  async loadGroundAo() {
+    if (!GROUND_AO.key || typeof Image === 'undefined') return;
+    try {
+      const img = new Image();
+      img.src = `${TEXTURES}ground_ao.png?v=${GROUND_AO.key}`;
+      await img.decode();
+      this.groundAo = img;
+    } catch (e) { console.warn('땅 음영 그림 로드 실패 (둥근 얼룩으로 대신):', e?.message || e); }
+  }
+
   async loadAll(onProgress) {
     let done = 0;
     // 주민 동물: LOD 6종 + 원본 2종(낮음은 1종). 실패해도 게임은 계속 (그 주민은 예전 유니콘으로 대체)
@@ -119,6 +132,7 @@ export class Assets {
     const total = ENV_MODELS.length + PACK_MODELS.length + ANIMATED_MODELS.length + 3 + villagers.length;
     const tick = () => { done++; onProgress?.(done / total); };
     await Promise.all([
+      this.loadGroundAo(),
       // 네 발 유니콘(KOAT 담당) 원본은 나중에 (loadDeferred) — 그때까지 저해상도 몸
       loadUnicoMesh(`${BASE}unico_body_lod.bin`, 'quad_lod').then(tick),
       loadUnicoMesh(`${BASE}unico_biped.bin`, 'biped').then(tick),

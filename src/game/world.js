@@ -15,6 +15,8 @@ import { createLampHalos, setLampHalo, setLampPools, isLampBulb } from './lamp_h
 import { peekTownStar } from './save.js';
 import { marketLights } from './view/market_lights.js';
 import { lakeDockArt } from './view/lake_dock_art.js';
+import { AO_MOVERS, AO_MIN_HEIGHT, aoKeyStart, aoKeyAdd, groundAoUsable } from './sim/ground_ao.js';
+import { GROUND_AO } from './ground_ao_meta.js';
 
 /** 마을 별 4개 동상 자리 후보 (장터 앞 광장 큰길 옆: 기본 카메라가 앞에서 봄, 길·소품을 피한 첫 빈자리) */
 export const STATUE_SPOTS = [[-4.6, -5.6], [-4.8, -7.2], [4.6, -12.6], [-5.8, -9.2], [-5.6, -13.4], [5.2, -13.6], [4.2, -15.6], [-4.6, -16.4]];
@@ -260,7 +262,9 @@ export class World {
     this.scene.background = new THREE.Color(0xbfe4ff);
     this.scene.fog = new THREE.Fog(0xbfe4ff, 45, 110);
     this.obstacles = []; // {x,z,r} 원형 충돌체
-    this.aoSpots = []; // 지면에 구울 부드러운 그림자
+    this.aoSpots = []; // 지면에 구울 부드러운 그림자 (구운 음영 그림을 못 쓸 때)
+    this.aoCasters = []; // 구운 음영에 들어가는 물체 (땅을 칠한 뒤 비움)
+    this.aoKey = aoKeyStart(); // 배치 열쇠: 구울 때와 같아야 구운 그림을 씀
     this.staticObjs = []; // 움직이지 않는 장식 → 재질별로 병합해 드로우콜 절감
     this.boxes = []; // {x0,z0,x1,z1}
     this.animated = []; // update(dt) 를 갖는 객체
@@ -538,13 +542,24 @@ export class World {
       ctx.fillStyle = '#e9f7f5'; ctx.beginPath(); ctx.arc(P(cx), P(cz), M(2.1), 0, 7); ctx.fill();
       ctx.fillStyle = '#6dbb4f'; ctx.beginPath(); ctx.arc(P(cx), P(cz), M(0.9), 0, 7); ctx.fill();
     }
-    // 굽는 AO: 나무·건물·소품 밑을 부드럽게 어둡게
-    soft(M(0.6), () => {
-      for (const a of this.aoSpots) {
-        ctx.fillStyle = `rgba(30,45,20,${a.k})`;
-        ctx.beginPath(); ctx.ellipse(P(a.x), P(a.z), M(a.rx), M(a.rz ?? a.rx), 0, 0, 7); ctx.fill();
-      }
-    });
+    // 굽는 AO: 나무·건물·소품 밑을 부드럽게 어둡게.
+    // 실제 모양대로 미리 구운 그림(tools/ground-ao)이 지금 배치와 맞으면 그것을, 아니면 물체마다 둥근 얼룩을 칠함
+    globalThis.__unicoAoDump?.(this, heightAt); // 굽는 스크립트가 장면을 받아 감 (평소엔 없음)
+    this.groundAoBaked = groundAoUsable(GROUND_AO, this.aoKey, this.assets.groundAo);
+    if (this.groundAoBaked) {
+      const e = GROUND_AO.extent;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.assets.groundAo, P(-e / 2), P(-e / 2), M(e), M(e));
+    } else {
+      if (GROUND_AO.key && this.assets.groundAo) console.warn('땅 음영 그림이 지금 배치와 달라 쓰지 않음 → npm run bake:ao 로 다시 구우세요');
+      soft(M(0.6), () => {
+        for (const a of this.aoSpots) {
+          ctx.fillStyle = `rgba(30,45,20,${a.k})`;
+          ctx.beginPath(); ctx.ellipse(P(a.x), P(a.z), M(a.rx), M(a.rz ?? a.rx), 0, 0, 7); ctx.fill();
+        }
+      });
+    }
+    this.aoCasters = null;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
@@ -594,7 +609,8 @@ export class World {
     if (!dynamic && !DYNAMIC.has(name)) this.staticObjs.push(m);
     const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), cc = bb.getCenter(new THREE.Vector3());
     (this.placed ||= []).push({ name, x: cc.x, z: cc.z, hx: sz.x / 2, hz: sz.z / 2, h: sz.y, collide }); // 배치 점검용 기록
-    if (sz.y > 0.4) this.aoSpots.push({ x: cc.x, z: cc.z, rx: sz.x * 0.62 + 0.25, rz: sz.z * 0.62 + 0.25, k: Math.min(0.42, 0.16 + sz.y * 0.05) });
+    if (sz.y > AO_MIN_HEIGHT && this.aoCasters && !AO_MOVERS.has(name)) { this.aoCasters.push(m); this.aoKey = aoKeyAdd(this.aoKey, name, x, z, rotY, scale); }
+    if (sz.y > AO_MIN_HEIGHT) this.aoSpots.push({ x: cc.x, z: cc.z, rx: sz.x * 0.62 + 0.25, rz: sz.z * 0.62 + 0.25, k: Math.min(0.42, 0.16 + sz.y * 0.05) });
     if (collide) {
       const box = bb;
       const size = box.getSize(new THREE.Vector3());

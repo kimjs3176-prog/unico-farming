@@ -14,6 +14,8 @@
     "test": "node --test",
     "check:gen": "node scripts/check-gen.mjs",
     "bake:icons": "node scripts/bake-item-icons.mjs",
+    "bake:ao": "node scripts/bake-ground-ao.mjs",
+    "bake:vertex-ao": "node scripts/bake-vertex-ao.mjs",
     "smoke": "node scripts/smoke.mjs dist",
     "models:compress": "node scripts/compress-models.mjs",
     "models:unico": "node scripts/build-unico-mesh.mjs",
