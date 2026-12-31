@@ -17,14 +17,24 @@ import { dedup, prune, dequantize } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 
 const DIR = path.resolve('public/models');
-/** 굽는 파일: 가지·잎 층이 서로 가리는 나무·통나무·바위 묶음. 덤불·바위 단품(볼록해서 달라지는 게 없음)과 건물·상자(큰 평면이라 얼룩져 보임)는 넣지 않음 */
-export const FILES = ['q_nature.glb'];
+/**
+ * 굽는 파일: 부품이 서로 가리는 모델 — 나무 묶음, 건물(처마 밑·문틀·기둥 사이), 쌓인 상자·통.
+ * 덤불·바위 단품(볼록해서 달라지는 게 없음), 건초(겹친 껍질이라 전체가 어두워짐), 캐릭터·동물(움직임)은 넣지 않음
+ */
+export const FILES = ['q_nature.glb', 'q_farm.glb', 'k_props.glb', 'market.glb', 'koat_hq.glb', 'booth.glb', 'dock.glb', 'smartfarm.glb', 'thresher.glb'];
+/** 건물·소품은 벽이 큰 평면이라 기준을 느슨하게: 정점의 절반은 '안 가려짐', 가장 어두운 곳도 덜 어둡게 → 벽 전체가 칙칙해지지 않고 처마 밑·틈만 어두워짐 */
+const FLAT = { floor: 0.62, rank: 0.45 };
+const TUNE = { 'q_nature.glb': null };
 /** 가장 가려진 정점의 밝기 (선형 값). 0.42 = 화면에서 약 68% 밝기: 틈이 까맣게 뭉개지지 않게 */
 export const AO_FLOOR = 0.42;
 /** 모델마다 이 순위(밝은 쪽 85%)의 정점을 '안 가려짐'으로 봄 → 잎이 겹친 나무도 전체가 어두워지지 않고 틈·안쪽만 어두워짐 */
 export const AO_OPEN_RANK = 0.85;
 /** 굽지 않는 재질: 꽃잎·열매처럼 밝아야 하는 작은 것 */
-const SKIP_MATERIAL = /^(petal|berry|lily|mushroom|cream)/;
+const SKIP_MATERIAL = /^(petal|berry|lily|mushroom)|glass|light|lamp|glow|screen|led|water/i;
+/** 나무 묶음의 버섯 속살(cream)만 건너뜀. 건물의 흰 테두리(cream)는 구움 */
+const SKIP_IN = { 'q_nature.glb': /^cream/ };
+/** 비치거나 스스로 빛나는 재질은 굽지 않음 */
+const skips = (name, mat) => !mat || SKIP_MATERIAL.test(mat.getName()) || SKIP_IN[name]?.test(mat.getName()) || mat.getAlphaMode() !== 'OPAQUE' || mat.getEmissiveFactor().some((v) => v > 0.01);
 /** 자리 맞춤 칸 크기 (m)와, 같은 정점으로 보는 거리. 양자화 오차(모델 크기 / 65535)보다 넉넉히 큼 */
 const CELL = 0.002, NEAR = 0.0015;
 const cellOf = (v) => Math.floor(v / CELL);
@@ -74,25 +84,26 @@ for (const name of files) {
   const baked = JSON.parse(fs.readFileSync(out, 'utf8'));
 
   // 2. 자리(1.5mm 안)로 맞춰 색에 곱함. 같은 자리의 정점(각진 모서리에서 갈라진 것)은 평균 → 모서리에서 색이 끊기지 않음
+  const { floor, rank } = name in TUNE ? { floor: AO_FLOOR, rank: AO_OPEN_RANK } : FLAT;
   let done = 0, missed = 0, darkest = 1, sum = 0;
   for (const top of root.getDefaultScene().listChildren()) {
     const points = baked[top.getName()] || [];
     const find = lookup(points);
     const sorted = points.map((q) => q[3]).sort((x, y) => x - y);
-    const open = Math.max(0.05, sorted[Math.floor(sorted.length * AO_OPEN_RANK)] ?? 1);
+    const open = Math.max(0.05, sorted[Math.floor(sorted.length * rank)] ?? 1);
     top.traverse((node) => {
       const mesh = node.getMesh();
       if (!mesh) return;
       const m = node.getWorldMatrix();
       for (const prim of mesh.listPrimitives()) {
-        if (SKIP_MATERIAL.test(prim.getMaterial()?.getName() || '')) continue;
+        if (skips(name, prim.getMaterial())) continue;
         const pos = prim.getAttribute('POSITION'), old = prim.getAttribute('COLOR_0'), n = pos.getCount();
         const C = new Uint8Array(n * 3), p = [], c = [];
         for (let i = 0; i < n; i++) {
           pos.getElement(i, p);
           const hit = find(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]);
           if (hit === null) missed++;
-          const ao = hit === null ? 1 : Math.min(1, hit / open), v = AO_FLOOR + (1 - AO_FLOOR) * ao;
+          const ao = hit === null ? 1 : Math.min(1, hit / open), v = floor + (1 - floor) * ao;
           darkest = Math.min(darkest, v); sum += v; done++;
           if (old) old.getElement(i, c); else c[0] = c[1] = c[2] = 1;
           for (let k = 0; k < 3; k++) C[i * 3 + k] = Math.round(Math.min(1, c[k] * v) * 255);
@@ -103,7 +114,7 @@ for (const name of files) {
     });
   }
   if (missed > done * 0.01) throw new Error(`${name}: 자리를 못 맞춘 정점이 너무 많음 (${missed}/${done})`);
-  root.setExtras({ ...root.getExtras(), vertexAo: { floor: AO_FLOOR, tool: 'blender/bake_vertex_ao.py' } });
+  root.setExtras({ ...root.getExtras(), vertexAo: { floor, tool: 'blender/bake_vertex_ao.py' } });
   await doc.transform(dedup(), prune());
   await io.write(file, doc);
   const after = await io.read(file);

@@ -12,6 +12,9 @@ import { GROUND_AO } from '../src/game/ground_ao_meta.js';
 const MAX_PNG_KB = 260;
 /** 정점 음영을 구운 뒤 나무 묶음 파일 크기 상한 (KB) */
 const MAX_NATURE_KB = 720;
+/** 건물·소품 정점 밝기 평균의 하한: 이보다 어두우면 벽 전체가 칙칙해 보임 (처음 구웠을 때 0.68 → 본청 흰 벽이 회색이 됐음) */
+const BUILDING_MEAN_MIN = 0.8;
+const BUILDINGS = ['q_farm', 'k_props', 'market', 'koat_hq', 'booth', 'dock', 'thresher'];
 /** 줄기·바위 정점 밝기 평균의 범위: 너무 밝으면 굽지 않은 것, 너무 어두우면 전체가 칙칙해짐 */
 const TRUNK_MEAN = [0.55, 0.97];
 
@@ -89,4 +92,24 @@ test('나무 묶음 모델은 → 줄기·바위까지 정점 음영이 구워�
   const mean = sum / n;
   assert.ok(mean >= TRUNK_MEAN[0] && mean <= TRUNK_MEAN[1], `줄기·바위 평균 밝기 ${mean.toFixed(3)}`);
   assert.ok(fs.statSync(file).size <= MAX_NATURE_KB * 1024, `${(fs.statSync(file).size / 1024).toFixed(0)}KB`);
+});
+
+test('건물·소품 모델은 → 정점 음영이 구워져 있되, 벽 전체가 칙칙해지지 않을 만큼 밝음', async () => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  for (const name of BUILDINGS) {
+    const root = (await io.read(`public/models/${name}.glb`)).getRoot();
+    assert.ok(root.getExtras().vertexAo, `${name}: 구웠다는 표시`);
+    let sum = 0, n = 0, darkest = 255;
+    for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
+      const col = prim.getAttribute('COLOR_0');
+      if (!col) continue;
+      const a = col.getArray();
+      for (let i = 0; i < a.length; i++) { sum += a[i] / 255; darkest = Math.min(darkest, a[i]); }
+      n += a.length;
+    }
+    assert.ok(n > 0, `${name}: 정점 색 없음`);
+    assert.ok(sum / n >= BUILDING_MEAN_MIN, `${name}: 평균 밝기 ${(sum / n).toFixed(3)}`);
+    assert.ok(darkest < 250, `${name}: 어두워진 곳이 없음`);
+  }
 });
